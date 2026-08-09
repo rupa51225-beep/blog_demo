@@ -1,28 +1,705 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Create Post</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="/css/style.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Create Post — Blog</title>
+  <meta name="description" content="Write and publish a new blog post with rich formatting and a feature image." />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <!-- Quill snow theme -->
+  <link href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    :root {
+      --white: #ffffff; --off-white: #f7f8fa; --light-gray: #f0f2f5;
+      --divider: #e4e7ec;
+      --dark-900: #111318; --dark-800: #1e2128; --dark-700: #2c313a;
+      --dark-500: #4b5263; --dark-400: #6b7280; --dark-300: #9ca3af;
+      --green-700: #15803d; --green-600: #16a34a; --green-500: #22c55e;
+      --green-400: #4ade80; --green-100: #dcfce7; --green-50: #f0fdf4;
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--off-white);
+      color: var(--dark-900);
+      min-height: 100vh;
+    }
+
+    /* ── PAGE WRAPPER ── */
+    .page-wrapper {
+      max-width: 800px;
+      margin: 0 auto;
+      padding: 36px 20px 80px;
+    }
+
+    /* ── PAGE HEADER ── */
+    .page-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+    .page-header-icon {
+      width: 44px; height: 44px;
+      border-radius: 12px;
+      background: var(--green-50);
+      border: 1px solid var(--green-100);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.25rem;
+      color: var(--green-600);
+      flex-shrink: 0;
+    }
+    .page-header h1 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--dark-900);
+      letter-spacing: -.02em;
+      margin-bottom: 2px;
+    }
+    .page-header p {
+      font-size: .82rem;
+      color: var(--dark-400);
+    }
+
+    /* ── FORM CARD ── */
+    .form-card {
+      background: var(--white);
+      border: 1px solid var(--divider);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+    .form-card-accent {
+      height: 4px;
+      background: linear-gradient(90deg, var(--green-600), var(--green-400));
+    }
+    .form-card-body { padding: 32px 32px 28px; }
+
+    /* ── FORM FIELDS ── */
+    .form-group { margin-bottom: 22px; }
+    .form-label {
+      display: block;
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--dark-700);
+      margin-bottom: 7px;
+      letter-spacing: .01em;
+    }
+    .form-label span {
+      color: var(--green-600);
+      font-size: .75rem;
+      font-weight: 500;
+      margin-left: 4px;
+    }
+    .form-input {
+      width: 100%;
+      padding: 11px 14px;
+      font-family: 'Inter', sans-serif;
+      font-size: .92rem;
+      color: var(--dark-900);
+      background: var(--off-white);
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+    .form-input:focus {
+      border-color: var(--green-600);
+      box-shadow: 0 0 0 3px rgba(22,163,74,.12);
+      background: var(--white);
+    }
+    .form-input::placeholder { color: var(--dark-300); }
+
+    /* ── FEATURE IMAGE UPLOAD ── */
+    .image-upload-zone {
+      border: 2px dashed var(--divider);
+      border-radius: 12px;
+      padding: 28px 20px;
+      text-align: center;
+      background: var(--off-white);
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+    }
+    .image-upload-zone:hover,
+    .image-upload-zone.drag-over {
+      border-color: var(--green-500);
+      background: var(--green-50);
+    }
+    .image-upload-zone input[type="file"] {
+      position: absolute;
+      inset: 0;
+      opacity: 0;
+      cursor: pointer;
+    }
+    .image-upload-icon {
+      font-size: 2rem;
+      color: var(--dark-300);
+      margin-bottom: 8px;
+    }
+    .image-upload-zone p {
+      font-size: .84rem;
+      color: var(--dark-400);
+      margin-bottom: 4px;
+    }
+    .image-upload-zone small {
+      font-size: .75rem;
+      color: var(--dark-300);
+    }
+    .image-preview-wrap {
+      display: none;
+      margin-top: 12px;
+      position: relative;
+    }
+    .image-preview-wrap img {
+      width: 100%;
+      max-height: 240px;
+      object-fit: cover;
+      border-radius: 10px;
+      border: 1px solid var(--divider);
+    }
+    .image-preview-remove {
+      position: absolute;
+      top: 8px; right: 8px;
+      background: rgba(0,0,0,.55);
+      border: none;
+      color: #fff;
+      border-radius: 50%;
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      font-size: .85rem;
+      transition: background .15s;
+    }
+    .image-preview-remove:hover { background: rgba(220,38,38,.85); }
+
+    /* ── QUILL EDITOR ── */
+    .quill-wrapper {
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: box-shadow .15s, border-color .15s;
+    }
+    .quill-wrapper:focus-within {
+      border-color: var(--green-600);
+      box-shadow: 0 0 0 3px rgba(22,163,74,.12);
+    }
+    .quill-wrapper .ql-toolbar {
+      border: none;
+      border-bottom: 1px solid var(--divider);
+      background: var(--off-white);
+      font-family: 'Inter', sans-serif;
+    }
+    .quill-wrapper .ql-container {
+      border: none;
+      font-family: 'Inter', sans-serif;
+      font-size: .93rem;
+      min-height: 260px;
+    }
+    .quill-wrapper .ql-editor {
+      min-height: 260px;
+      padding: 16px;
+      line-height: 1.75;
+      color: var(--dark-900);
+    }
+    .quill-wrapper .ql-editor.ql-blank::before {
+      color: var(--dark-300);
+      font-style: normal;
+      font-size: .92rem;
+    }
+
+    .form-hint {
+      display: flex;
+      justify-content: space-between;
+      font-size: .75rem;
+      color: var(--dark-300);
+      margin-top: 5px;
+    }
+
+    /* ── DIVIDER ── */
+    .section-divider { height: 1px; background: var(--divider); margin: 24px 0; }
+
+    /* ── ACTIONS ── */
+    .form-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn-submit {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 11px 28px;
+      font-family: 'Inter', sans-serif;
+      font-size: .9rem;
+      font-weight: 700;
+      color: #fff;
+      background: var(--green-600);
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background .15s, transform .15s, box-shadow .15s;
+      box-shadow: 0 2px 10px rgba(22,163,74,.22);
+    }
+    .btn-submit:hover {
+      background: var(--green-700);
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(22,163,74,.3);
+    }
+    .btn-cancel {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 11px 20px;
+      font-family: 'Inter', sans-serif;
+      font-size: .88rem;
+      font-weight: 600;
+      color: var(--dark-500);
+      background: var(--white);
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      text-decoration: none;
+      transition: all .15s;
+    }
+    .btn-cancel:hover {
+      background: var(--light-gray);
+      border-color: var(--dark-300);
+      color: var(--dark-900);
+    }
+
+    /* ── TIPS SIDEBAR ── */
+    .tips-card {
+      background: var(--green-50);
+      border: 1px solid var(--green-100);
+      border-radius: 12px;
+      padding: 18px 20px;
+      margin-top: 20px;
+    }
+    .tips-card h4 {
+      font-size: .82rem;
+      font-weight: 700;
+      color: var(--green-700);
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .tips-list {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    .tips-list li {
+      font-size: .8rem;
+      color: var(--green-700);
+      display: flex;
+      align-items: flex-start;
+      gap: 7px;
+      line-height: 1.45;
+    }
+    .tips-list li::before {
+      content: '✓';
+      font-weight: 700;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* ── CATEGORY SELECT ── */
+    .form-select {
+      width: 100%;
+      padding: 11px 14px;
+      font-family: 'Inter', sans-serif;
+      font-size: .92rem;
+      color: var(--dark-900);
+      background: var(--off-white);
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      outline: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath fill='%236b7280' d='M7.247 11.14L2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 36px;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+      cursor: pointer;
+    }
+    .form-select:focus {
+      border-color: var(--green-600);
+      box-shadow: 0 0 0 3px rgba(22,163,74,.12);
+      background-color: var(--white);
+    }
+
+    /* ── TAG CHIP INPUT ── */
+    .tag-input-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 12px;
+      background: var(--off-white);
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      min-height: 46px;
+      cursor: text;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+    .tag-input-wrap:focus-within {
+      border-color: var(--green-600);
+      box-shadow: 0 0 0 3px rgba(22,163,74,.12);
+      background: var(--white);
+    }
+    .tag-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      background: var(--green-50);
+      border: 1px solid var(--green-100);
+      color: var(--green-700);
+      font-size: .78rem;
+      font-weight: 600;
+      padding: 3px 10px 3px 10px;
+      border-radius: 50px;
+      white-space: nowrap;
+      animation: chipIn .15s ease;
+    }
+    @keyframes chipIn { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .tag-chip button {
+      background: none;
+      border: none;
+      cursor: pointer;
+      padding: 0;
+      line-height: 1;
+      color: var(--green-600);
+      font-size: .85rem;
+      display: flex;
+      align-items: center;
+    }
+    .tag-chip button:hover { color: #dc2626; }
+    .tag-text-input {
+      border: none;
+      outline: none;
+      background: transparent;
+      font-family: 'Inter', sans-serif;
+      font-size: .88rem;
+      color: var(--dark-900);
+      flex: 1;
+      min-width: 120px;
+    }
+    .tag-text-input::placeholder { color: var(--dark-300); }
+
+    /* ── TAG SUGGESTIONS ── */
+    .tag-suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 5px;
+      margin-top: 7px;
+    }
+    .tag-suggestion-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      font-size: .72rem;
+      font-weight: 600;
+      color: var(--dark-400);
+      background: var(--white);
+      border: 1px dashed var(--divider);
+      padding: 2px 10px;
+      border-radius: 50px;
+      cursor: pointer;
+      transition: all .15s;
+      user-select: none;
+    }
+    .tag-suggestion-pill:hover {
+      background: var(--green-50);
+      border-color: var(--green-400);
+      color: var(--green-700);
+    }
+    .tag-suggestion-pill.used {
+      opacity: .3;
+      pointer-events: none;
+    }
+  </style>
 </head>
-
 <body>
-    <%- include('../partials/header') %>
-        <a href="/posts" class="btn btn-info">Back to Posts</a>
+  <%- include('../partials/header') %>
 
-        <form action="/posts" method="POST" class="w-75 m-auto shadow p-5">
-            <h1>Create New Post</h1>
-            <label for="title">Title:</label>
-            <input type="text" id="title" name="title" class="form-control" required />
-            <br />
-            <label for="content">Content:</label>
-            <textarea id="content" name="content" rows="10" class="form-control" required></textarea>
-            <br />
-            <button type="submit" class="btn btn-primary">Create Post</button>
+  <div class="page-wrapper">
+
+    <!-- Page header -->
+    <div class="page-header">
+      <div class="page-header-icon"><i class="bi bi-pencil-square"></i></div>
+      <div>
+        <h1>Write a New Post</h1>
+        <p>Share your thoughts with the community</p>
+      </div>
+    </div>
+
+    <!-- Form card -->
+    <div class="form-card">
+      <div class="form-card-accent"></div>
+      <div class="form-card-body">
+        <form action="/posts" method="POST" id="create-post-form">
+
+          <!-- Title -->
+          <div class="form-group">
+            <label class="form-label" for="title">
+              Post Title <span>required</span>
+            </label>
+            <input
+              type="text"
+              id="title"
+              name="title"
+              class="form-input"
+              placeholder="Give your post a clear, catchy title…"
+              required
+            />
+            <div class="form-hint">
+              <span>Keep it short and descriptive</span>
+            </div>
+          </div>
+
+          <!-- Feature Image -->
+          <div class="form-group">
+            <label class="form-label" for="featureImageFile">
+              Feature Image <span>optional</span>
+            </label>
+            <input type="hidden" id="featureImageData" name="featureImage" />
+            <div class="image-upload-zone" id="imageUploadZone">
+              <input type="file" id="featureImageFile" accept="image/*" />
+              <div class="image-upload-icon"><i class="bi bi-image"></i></div>
+              <p>Drag & drop an image here, or <strong>browse</strong></p>
+              <small>PNG, JPG, GIF, WebP · Max 5 MB</small>
+            </div>
+            <div class="image-preview-wrap" id="imagePreviewWrap">
+              <img id="imagePreview" src="" alt="Feature image preview" />
+              <button type="button" class="image-preview-remove" id="removeImageBtn" title="Remove image">
+                <i class="bi bi-x"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- Category + Tags row -->
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px;">
+
+            <!-- Category -->
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label" for="categoryId">
+                Category <span>optional</span>
+              </label>
+              <select id="categoryId" name="categoryId" class="form-select">
+                <option value="">— No category —</option>
+                <% categories.forEach(cat => { %>
+                  <option value="<%= cat.id %>"><%= cat.name %></option>
+                <% }) %>
+              </select>
+            </div>
+
+            <!-- Tags -->
+            <div class="form-group" style="margin-bottom:0;">
+              <label class="form-label">Tags <span>optional</span></label>
+              <!-- Hidden input carries comma-separated tag names -->
+              <input type="hidden" id="tags" name="tags" />
+              <div class="tag-input-wrap" id="tagInputWrap">
+                <input
+                  type="text"
+                  class="tag-text-input"
+                  id="tagTextInput"
+                  placeholder="Type a tag, press Enter…"
+                  autocomplete="off"
+                />
+              </div>
+              <!-- Suggested tags from DB -->
+              <% if (tags && tags.length > 0) { %>
+                <div class="tag-suggestions" id="tagSuggestions">
+                  <% tags.forEach(tag => { %>
+                    <span
+                      class="tag-suggestion-pill"
+                      data-tag="<%= tag.name %>"
+                      onclick="addSuggestion(this)"
+                    >#<%= tag.name %></span>
+                  <% }) %>
+                </div>
+              <% } %>
+            </div>
+
+          </div>
+
+          <!-- Rich Text Content -->
+          <div class="form-group">
+            <label class="form-label" for="content">
+              Content <span>required</span>
+            </label>
+            <!-- Hidden textarea that holds the HTML value submitted -->
+            <textarea id="content" name="content" style="display:none;"></textarea>
+            <div class="quill-wrapper">
+              <div id="quill-editor"></div>
+            </div>
+            <div class="form-hint">
+              <span>Use the toolbar to format your content</span>
+            </div>
+          </div>
+
+          <div class="section-divider"></div>
+
+          <!-- Actions -->
+          <div class="form-actions">
+            <button type="submit" class="btn-submit" id="submit-post-btn">
+              <i class="bi bi-send"></i> Publish Post
+            </button>
+            <a href="/posts" class="btn-cancel">
+              <i class="bi bi-x"></i> Cancel
+            </a>
+          </div>
+
         </form>
-</body>
+      </div>
+    </div>
 
+    <!-- Writing tips -->
+    <div class="tips-card">
+      <h4><i class="bi bi-lightbulb"></i> Writing tips</h4>
+      <ul class="tips-list">
+        <li>Use a clear and specific title so readers know what to expect</li>
+        <li>Add a feature image to make your post stand out visually</li>
+        <li>Use headings and bullet points to structure long content</li>
+        <li>Proofread before publishing — first impressions matter</li>
+      </ul>
+    </div>
+
+  </div>
+
+  <!-- Quill JS -->
+  <script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
+  <script>
+    // ── Quill editor setup ──
+    const quill = new Quill('#quill-editor', {
+      theme: 'snow',
+      placeholder: 'Start writing your post here…',
+      modules: {
+        toolbar: [
+          [{ header: [1, 2, 3, false] }],
+          ['bold', 'italic', 'underline', 'strike'],
+          [{ color: [] }, { background: [] }],
+          [{ list: 'ordered' }, { list: 'bullet' }],
+          [{ indent: '-1' }, { indent: '+1' }],
+          ['blockquote', 'code-block'],
+          ['link', 'image'],
+          ['clean']
+        ]
+      }
+    });
+
+    // Sync Quill HTML → hidden textarea before submit
+    document.getElementById('create-post-form').addEventListener('submit', function (e) {
+      const content = quill.root.innerHTML.trim();
+      if (content === '<p><br></p>' || content === '') {
+        e.preventDefault();
+        quill.root.focus();
+        alert('Content cannot be empty.');
+        return;
+      }
+      document.getElementById('content').value = content;
+    });
+
+    // ── Feature image preview ──
+    const fileInput   = document.getElementById('featureImageFile');
+    const hiddenImg   = document.getElementById('featureImageData');
+    const previewWrap = document.getElementById('imagePreviewWrap');
+    const previewImg  = document.getElementById('imagePreview');
+    const removeBtn   = document.getElementById('removeImageBtn');
+    const uploadZone  = document.getElementById('imageUploadZone');
+
+    if (fileInput) {
+      fileInput.addEventListener('change', function () {
+        if (this.files && this.files[0]) {
+          const reader = new FileReader();
+          reader.onload = e => {
+            previewImg.src = e.target.result;
+            if (hiddenImg) hiddenImg.value = e.target.result;
+            previewWrap.style.display = 'block';
+            uploadZone.style.display = 'none';
+          };
+          reader.readAsDataURL(this.files[0]);
+        }
+      });
+    }
+
+    if (removeBtn) {
+      removeBtn.addEventListener('click', function () {
+        if (fileInput) fileInput.value = '';
+        if (hiddenImg) hiddenImg.value = '';
+        previewImg.src = '';
+        previewWrap.style.display = 'none';
+        uploadZone.style.display = 'block';
+      });
+    }
+
+    // Drag-over highlight
+    uploadZone.addEventListener('dragover', () => uploadZone.classList.add('drag-over'));
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+    uploadZone.addEventListener('drop', () => uploadZone.classList.remove('drag-over'));
+
+    // ── Tag chip input ──
+    const tagWrap      = document.getElementById('tagInputWrap');
+    const tagTextInput = document.getElementById('tagTextInput');
+    const tagsHidden   = document.getElementById('tags');
+    let tags = [];
+
+    function syncHidden() {
+      tagsHidden.value = tags.join(',');
+    }
+
+    function addTag(raw) {
+      const parts = raw.split(/[,#\s]+/).filter(Boolean);
+      parts.forEach(part => {
+        const val = part.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+        if (!val || tags.includes(val)) return;
+        tags.push(val);
+        const chip = document.createElement('span');
+        chip.className = 'tag-chip';
+        chip.innerHTML = `#${val} <button type="button" aria-label="Remove tag"><i class="bi bi-x"></i></button>`;
+        chip.querySelector('button').addEventListener('click', () => {
+          tags = tags.filter(t => t !== val);
+          chip.remove();
+          syncHidden();
+        });
+        tagWrap.insertBefore(chip, tagTextInput);
+      });
+      syncHidden();
+    }
+
+    function addSuggestion(el) {
+      const tagName = el.getAttribute('data-tag');
+      if (tagName) {
+        addTag(tagName);
+        el.classList.add('used');
+      }
+    }
+
+    tagTextInput.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ',') {
+        e.preventDefault();
+        addTag(this.value);
+        this.value = '';
+      } else if (e.key === 'Backspace' && this.value === '' && tags.length) {
+        const last = tags[tags.length - 1];
+        tags.pop();
+        tagWrap.querySelector(`.tag-chip:last-of-type`)?.remove();
+        syncHidden();
+      }
+    });
+
+    tagTextInput.addEventListener('blur', function () {
+      if (this.value.trim()) { addTag(this.value); this.value = ''; }
+    });
+
+    tagWrap.addEventListener('click', () => tagTextInput.focus());
+  </script>
+</body>
 </html>

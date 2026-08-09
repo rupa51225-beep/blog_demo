@@ -1,15 +1,108 @@
-<header>
-    <nav class="p-4 d-flex nav bg-light ">
-        <a href="/" class="nav-link">Home</a>
-            <% if (userId) { %>
-                <a href="/posts" class="nav-link mx-2">
-                <%= username.toUpperCase() %>
-            </a>
-                <a href="/auth/logout" class="nav-link">Logout</a>
-                <% } else { %>
-                    <a href="/auth/login" class="nav-link mx-2">Login</a>
-                    <!-- <a href="/auth/register" class="nav-link">Register</a> -->
-                    <% } %>
-                      
-    </nav>
+<header class="site-header">
+  <div class="nav-container">
+    <!-- Brand Logo -->
+    <a href="/" class="brand-logo">
+      <div class="brand-icon"><i class="bi bi-pencil-fill"></i></div>
+      Blog<span>.</span>
+    </a>
+
+    <!-- Integrated Search & Filter Form (Single Row) -->
+    <form class="nav-search-form" action="/" method="GET">
+      <div class="nav-search-field">
+        <i class="bi bi-search"></i>
+        <input type="text" name="search" id="navSearchInput"
+          placeholder="Search..."
+          value="<%= typeof searchQuery !== 'undefined' ? searchQuery : '' %>" />
+      </div>
+
+      <div class="nav-search-divider"></div>
+
+      <div class="nav-search-select">
+        <i class="bi bi-tag-fill"></i>
+        <select name="category" aria-label="Filter by category">
+          <option value="">Category</option>
+          <%
+            let catList = (typeof categories !== 'undefined' && categories && categories.length > 0)
+              ? categories
+              : ((typeof globalCategories !== 'undefined' && globalCategories) ? globalCategories : []);
+          %>
+          <% if (catList && catList.length > 0) { %>
+            <% catList.forEach(cat => { %>
+              <option value="<%= cat.id %>" <%= typeof selectedCategory !== 'undefined' && selectedCategory == cat.id ? 'selected' : '' %>>
+                <%= cat.name %>
+              </option>
+            <% }) %>
+          <% } %>
+        </select>
+      </div>
+
+      <div class="nav-search-divider"></div>
+
+      <div class="nav-search-select">
+        <i class="bi bi-sort-down"></i>
+        <select name="sort" aria-label="Sort articles">
+          <option value="latest"    <%= typeof sortOption !== 'undefined' && sortOption === 'latest'    ? 'selected' : '' %>>Latest</option>
+          <option value="popular"   <%= typeof sortOption !== 'undefined' && sortOption === 'popular'   ? 'selected' : '' %>>Popular</option>
+          <option value="discussed" <%= typeof sortOption !== 'undefined' && sortOption === 'discussed' ? 'selected' : '' %>>Discussed</option>
+        </select>
+      </div>
+
+      <button type="submit" class="nav-search-btn" title="Search">
+        <i class="bi bi-search"></i>
+      </button>
+    </form>
+
+    <!-- Navigation Menu -->
+    <ul class="nav-menu">
+      <li><a href="/" class="nav-link-item <%= typeof title !== 'undefined' && title === 'Home' ? 'active' : '' %>">Home</a></li>
+      <li><a href="/#articles" class="nav-link-item">Articles</a></li>
+      <li><a href="/contact" class="nav-link-item <%= typeof title !== 'undefined' && title === 'Contact Us' ? 'active' : '' %>">Contact</a></li>
+    </ul>
+
+    <!-- Right Actions -->
+    <div class="nav-right-actions">
+      <% if (typeof userId !== 'undefined' && userId) { %>
+        <a href="/posts/new" class="nav-link-item" style="color:var(--primary-green);font-weight:700;display:inline-flex;align-items:center;gap:4px;">
+          <i class="bi bi-plus-square-fill"></i> Write
+        </a>
+        <div class="user-dropdown-wrapper">
+          <button class="user-dropdown-btn" type="button" onclick="toggleUserDropdown(event)">
+            <i class="bi bi-person-circle"></i>
+            <span><%= typeof username !== 'undefined' ? username : 'Account' %></span>
+            <i class="bi bi-chevron-down dropdown-arrow"></i>
+          </button>
+          <div class="user-dropdown-menu" id="userDropdownMenu">
+            <div class="user-dropdown-header">
+              <strong><%= typeof username !== 'undefined' ? username : 'User' %></strong>
+              <span>Account Settings</span>
+            </div>
+            <div class="user-dropdown-divider"></div>
+            <a href="/profile/<%= userId %>" class="user-dropdown-item"><i class="bi bi-person-badge"></i> View Profile</a>
+            <a href="/profile/<%= userId %>#bookmarks" class="user-dropdown-item"><i class="bi bi-bookmark-fill"></i> Saved Bookmarks</a>
+            <a href="/profile/edit" class="user-dropdown-item"><i class="bi bi-sliders"></i> Edit Profile</a>
+            <a href="/auth/change-password" class="user-dropdown-item"><i class="bi bi-shield-lock"></i> Change Password</a>
+            <div class="user-dropdown-divider"></div>
+            <a href="/auth/logout" class="user-dropdown-item text-danger"><i class="bi bi-box-arrow-right"></i> Logout</a>
+          </div>
+        </div>
+      <% } else { %>
+        <a href="/auth/login" class="nav-link-item">Login</a>
+      <% } %>
+      <a href="/contact" class="btn-pill-green"><i class="bi bi-chat-dots-fill"></i> Get in Touch</a>
+    </div>
+  </div>
 </header>
+
+<script>
+  function toggleUserDropdown(event) {
+    event.stopPropagation();
+    const menu = document.getElementById('userDropdownMenu');
+    if (menu) menu.classList.toggle('show');
+  }
+  document.addEventListener('click', function(event) {
+    const menu = document.getElementById('userDropdownMenu');
+    if (menu && menu.classList.contains('show')) {
+      if (!event.target.closest('.user-dropdown-wrapper')) menu.classList.remove('show');
+    }
+  });
+</script>

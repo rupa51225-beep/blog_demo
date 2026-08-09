@@ -1,8 +1,10 @@
 const auth = (req, res, next) => {
     if (!req.session.userId) {
-        return res.redirect('auth/login')
-
+        if (req.xhr || req.headers.accept?.includes("application/json") || req.headers["content-type"]?.includes("application/json")) {
+            return res.status(401).json({ error: "Unauthorized. Please log in." });
+        }
+        return res.redirect('/auth/login');
     }
-    next()
-}
+    next();
+};
 export default auth;

@@ -77,21 +77,45 @@ const forgetPassword = async (req, res) => {
         res.render("auth/forget-password", { message: "Email is not found " })
     }
 }
-const showChangePassword = (req, res) => {
-    const { emial } = req.body;
-    res.render("auth/change-password", { email, message: null })
-}
+const showChangePassword = async (req, res) => {
+    let email = req.query.email || req.body?.email || "";
+    if (!email && req.session.userId) {
+        const user = await prisma.user.findUnique({
+            where: { id: req.session.userId },
+            select: { email: true }
+        });
+        if (user) {
+            email = user.email;
+        }
+    }
+    res.render("auth/change-password", { email, message: null });
+};
+
 const changePassword = async (req, res) => {
-    const { email, password, confirmPassword } = req.body;
+    let { email, password, confirmPassword } = req.body;
+    if (!email && req.session.userId) {
+        const user = await prisma.user.findUnique({
+            where: { id: req.session.userId },
+            select: { email: true }
+        });
+        if (user) {
+            email = user.email;
+        }
+    }
+
+    if (!email) {
+        return res.render("auth/change-password", { email: "", message: "User email not found. Please log in or request a password reset." });
+    }
+
     if (password !== confirmPassword) {
-        return res.render("auth/change-password", { email, message: "Passwords do not match" })
+        return res.render("auth/change-password", { email, message: "Passwords do not match" });
     }
 
     const hashedPassword = await bcrypt.hash(password, 10);
     await prisma.user.update({
         where: { email },
         data: { password: hashedPassword }
-    })
-    res.redirect("auth/login")
-}
+    });
+    res.redirect("/auth/login");
+};
 export default { showRegister, showLogin, register, login, logout, showForgetPassword, forgetPassword, showChangePassword, changePassword };

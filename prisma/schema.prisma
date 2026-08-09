@@ -1,8 +1,6 @@
 // This is your Prisma schema file,
 // learn more about it in the docs: https://pris.ly/d/prisma-schema
 
-// Get a free hosted Postgres database in seconds: `npx create-db`
-
 generator client {
   provider = "prisma-client"
   output   = "../generated/prisma"
@@ -12,20 +10,107 @@ datasource db {
   provider = "postgresql"
 }
 
-model User{
-  id   Int  @id @default(autoincrement())
+model User {
+  id        Int        @id @default(autoincrement())
   username  String
-  phone String?
-  email String @unique
-  password String 
+  phone     String?
+  email     String     @unique
+  password  String 
+  posts     Post[]
+  comments  Comment[]
+  reactions Reaction[]
+  bookmarks Bookmark[]
+  commentLikes CommentLike[]
+  following  Follow[]   @relation("Follower")
+  followers  Follow[]   @relation("Following")
+}
+
+model Post {
+  id           Int        @id @default(autoincrement())
+  title        String
+  content      String
+  featureImage String?
+  viewsCount   Int        @default(0)
+  categoryId   Int?
+  category     Category?  @relation(fields: [categoryId], references: [id])
+  tags         Tag[]
+  author       User       @relation(fields: [authorId], references: [id])
+  authorId     Int
+  createdAt    DateTime   @default(now())
+  comments     Comment[]
+  reactions    Reaction[]
+  bookmarks    Bookmark[]
+}
+
+model Category {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  slug  String @unique
   posts Post[]
 }
 
-model Post{
-  id    Int @id @default(autoincrement())
-  title  String
-  content String
-  author User @relation(fields:[authorId],references:[id])
-  authorId Int
+model Tag {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  slug  String @unique
+  posts Post[]
+}
+
+model Comment {
+  id        Int           @id @default(autoincrement())
+  content   String
+  postId    Int
+  post      Post          @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  Int
+  author    User          @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  parentId  Int?
+  parent    Comment?      @relation("CommentReplies", fields: [parentId], references: [id], onDelete: Cascade)
+  replies   Comment[]     @relation("CommentReplies")
+  likes     CommentLike[]
+  createdAt DateTime      @default(now())
+}
+
+model CommentLike {
+  id        Int      @id @default(autoincrement())
+  commentId Int
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   createdAt DateTime @default(now())
+
+  @@unique([commentId, userId])
+}
+
+model Reaction {
+  id        Int      @id @default(autoincrement())
+  type      String   // e.g. "LIKE", "HEART", "FIRE"
+  postId    Int
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  authorId  Int
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([postId, authorId, type])
+}
+
+model Bookmark {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  postId    Int
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  createdAt DateTime @default(now())
+
+  @@unique([userId, postId])
+}
+
+model Follow {
+  id          Int      @id @default(autoincrement())
+  followerId  Int
+  follower    User     @relation("Follower", fields: [followerId], references: [id], onDelete: Cascade)
+  followingId Int
+  following   User     @relation("Following", fields: [followingId], references: [id], onDelete: Cascade)
+  createdAt   DateTime @default(now())
+
+  @@unique([followerId, followingId])
 }

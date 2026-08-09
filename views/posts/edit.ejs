@@ -2,27 +2,911 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Edit Post</title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <link rel="stylesheet" href="/css/style.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Edit Post — Blog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <!-- Quill snow theme -->
+  <link href="https://cdn.quilljs.com/1.3.7/quill.snow.css" rel="stylesheet" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    :root {
+      --white: #ffffff;
+      --off-white: #f7f8fa;
+      --light-gray: #f0f2f5;
+      --divider: #e4e7ec;
+      --dark-900: #111318;
+      --dark-800: #1e2128;
+      --dark-700: #2c313a;
+      --dark-500: #4b5263;
+      --dark-400: #6b7280;
+      --dark-300: #9ca3af;
+      --green-700: #15803d;
+      --green-600: #16a34a;
+      --green-500: #22c55e;
+      --green-400: #4ade80;
+      --green-100: #dcfce7;
+      --green-50: #f0fdf4;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--off-white);
+      color: var(--dark-900);
+      min-height: 100vh;
+    }
+
+    .page-wrapper {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 36px 20px 80px;
+    }
+
+    .page-header {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      margin-bottom: 28px;
+    }
+
+    .page-header-icon {
+      width: 44px;
+      height: 44px;
+      border-radius: 12px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.25rem;
+      color: #b45309;
+      flex-shrink: 0;
+    }
+
+    .page-header h1 {
+      font-size: 1.35rem;
+      font-weight: 800;
+      color: var(--dark-900);
+      letter-spacing: -.02em;
+      margin-bottom: 2px;
+    }
+
+    .page-header p {
+      font-size: .82rem;
+      color: var(--dark-400);
+    }
+
+    .breadcrumb-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: .78rem;
+      color: var(--dark-300);
+      margin-bottom: 20px;
+    }
+
+    .breadcrumb-row a {
+      color: var(--green-600);
+      text-decoration: none;
+      font-weight: 500;
+    }
+
+    .breadcrumb-row a:hover {
+      text-decoration: underline;
+    }
+
+    .breadcrumb-row i {
+      font-size: .7rem;
+    }
+
+    .form-card {
+      background: var(--white);
+      border: 1px solid var(--divider);
+      border-radius: 16px;
+      overflow: hidden;
+    }
+
+    .form-card-accent {
+      height: 4px;
+      background: linear-gradient(90deg, #d97706, #fbbf24);
+    }
+
+    .form-card-body {
+      padding: 32px 32px 28px;
+    }
+
+    .form-group {
+      margin-bottom: 22px;
+    }
+
+    .form-label {
+      display: block;
+      font-size: .82rem;
+      font-weight: 600;
+      color: var(--dark-700);
+      margin-bottom: 7px;
+      letter-spacing: .01em;
+    }
+
+    .form-label span {
+      color: var(--green-600);
+      font-size: .75rem;
+      font-weight: 500;
+      margin-left: 4px;
+    }
+
+    .form-input,
+    .form-textarea {
+      width: 100%;
+      padding: 11px 14px;
+      font-family: 'Inter', sans-serif;
+      font-size: .92rem;
+      color: var(--dark-900);
+      background: var(--off-white);
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+
+    .form-input:focus,
+    .form-textarea:focus {
+      border-color: #d97706;
+      box-shadow: 0 0 0 3px rgba(217, 119, 6, .1);
+      background: var(--white);
+    }
+
+    .form-input::placeholder,
+    .form-textarea::placeholder {
+      color: var(--dark-300);
+    }
+
+    /* ── FEATURE IMAGE UPLOAD ── */
+    .image-upload-zone {
+      border: 2px dashed var(--divider);
+      border-radius: 12px;
+      padding: 22px 20px;
+      text-align: center;
+      background: var(--off-white);
+      cursor: pointer;
+      transition: border-color .2s, background .2s;
+      position: relative;
+    }
+    .image-upload-zone:hover, .image-upload-zone.drag-over {
+      border-color: #d97706;
+      background: #fffbeb;
+    }
+    .image-upload-zone input[type="file"] {
+      position: absolute; inset: 0; opacity: 0; cursor: pointer;
+    }
+    .image-upload-icon { font-size: 1.8rem; color: var(--dark-300); margin-bottom: 6px; }
+    .image-upload-zone p { font-size: .84rem; color: var(--dark-400); margin-bottom: 3px; }
+    .image-upload-zone small { font-size: .75rem; color: var(--dark-300); }
+    .image-preview-wrap { margin-top: 12px; position: relative; }
+    .image-preview-wrap img {
+      width: 100%; max-height: 220px; object-fit: cover;
+      border-radius: 10px; border: 1px solid var(--divider);
+    }
+    .image-preview-remove {
+      position: absolute; top: 8px; right: 8px;
+      background: rgba(0,0,0,.55); border: none; color: #fff;
+      border-radius: 50%; width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: .85rem; transition: background .15s;
+    }
+    .image-preview-remove:hover { background: rgba(220,38,38,.85); }
+    .current-image-label {
+      font-size: .75rem; color: var(--dark-400); margin-bottom: 8px;
+      display: flex; align-items: center; gap: 5px;
+    }
+    /* ── QUILL EDITOR ── */
+    .quill-wrapper {
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      overflow: hidden;
+      transition: box-shadow .15s, border-color .15s;
+    }
+    .quill-wrapper:focus-within {
+      border-color: #d97706;
+      box-shadow: 0 0 0 3px rgba(217,119,6,.1);
+    }
+    .quill-wrapper .ql-toolbar {
+      border: none;
+      border-bottom: 1px solid var(--divider);
+      background: var(--off-white);
+      font-family: 'Inter', sans-serif;
+    }
+    .quill-wrapper .ql-container {
+      border: none; font-family: 'Inter', sans-serif;
+      font-size: .93rem; min-height: 240px;
+    }
+    .quill-wrapper .ql-editor {
+      min-height: 240px; padding: 16px;
+      line-height: 1.75; color: var(--dark-900);
+    }
+    .quill-wrapper .ql-editor.ql-blank::before {
+      color: var(--dark-300); font-style: normal; font-size: .92rem;
+    }
+
+    .form-hint {
+      font-size: .75rem;
+      color: var(--dark-300);
+      margin-top: 5px;
+    }
+
+    .section-divider {
+      height: 1px;
+      background: var(--divider);
+      margin: 24px 0;
+    }
+
+    .form-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .btn-submit {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 11px 28px;
+      font-family: 'Inter', sans-serif;
+      font-size: .9rem;
+      font-weight: 700;
+      color: #fff;
+      background: #d97706;
+      border: none;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: background .15s, transform .15s, box-shadow .15s;
+      box-shadow: 0 2px 10px rgba(217, 119, 6, .2);
+    }
+
+    .btn-submit:hover {
+      background: #b45309;
+      transform: translateY(-1px);
+      box-shadow: 0 4px 16px rgba(217, 119, 6, .3);
+    }
+
+    .btn-cancel {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 11px 20px;
+      font-family: 'Inter', sans-serif;
+      font-size: .88rem;
+      font-weight: 600;
+      color: var(--dark-500);
+      background: var(--white);
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      text-decoration: none;
+      transition: all .15s;
+    }
+
+    .btn-cancel:hover {
+      background: var(--light-gray);
+      border-color: var(--dark-300);
+      color: var(--dark-900);
+    }
+
+    .btn-delete-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 11px 20px;
+      margin-left: auto;
+      font-family: 'Inter', sans-serif;
+      font-size: .88rem;
+      font-weight: 600;
+      color: #dc2626;
+      background: #fff1f1;
+      border: 1px solid #fecaca;
+      border-radius: 10px;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .btn-delete-trigger:hover {
+      background: #dc2626;
+      color: #ffffff;
+      border-color: #dc2626;
+      box-shadow: 0 4px 12px rgba(220, 38, 38, .2);
+      transform: translateY(-1px);
+    }
+
+    /* ── SWEETALERT-STYLE DELETE MODAL ── */
+    .custom-delete-modal-backdrop {
+      display: none;
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 99999;
+      background: rgba(30, 30, 50, 0.55);
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+
+    .custom-delete-modal-backdrop.active,
+    .custom-delete-modal-backdrop.open {
+      display: flex;
+      animation: customModalFadeIn 0.2s ease-out;
+    }
+
+    @keyframes customModalFadeIn {
+      from { opacity: 0; }
+      to   { opacity: 1; }
+    }
+
+    .custom-delete-modal-card {
+      background: #ffffff !important;
+      border-radius: 20px !important;
+      padding: 48px 36px 36px !important;
+      width: 100% !important;
+      max-width: 420px !important;
+      text-align: center !important;
+      position: relative !important;
+      box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2) !important;
+      animation: customModalSlideUp 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    @keyframes customModalSlideUp {
+      from { transform: translateY(30px) scale(0.92); opacity: 0; }
+      to   { transform: translateY(0)    scale(1);    opacity: 1; }
+    }
+
+    .custom-delete-modal-close {
+      position: absolute !important;
+      top: 14px !important;
+      right: 14px !important;
+      width: 30px !important;
+      height: 30px !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      background: none !important;
+      border: none !important;
+      font-size: 1rem !important;
+      color: #adb5bd !important;
+      cursor: pointer !important;
+      border-radius: 50% !important;
+      transition: all 0.15s ease !important;
+    }
+
+    .custom-delete-modal-close:hover {
+      background: #f1f3f5 !important;
+      color: #495057 !important;
+    }
+
+    /* Amber warning icon — SweetAlert2 style */
+    .custom-delete-modal-icon-wrap {
+      position: relative;
+      width: 86px;
+      height: 86px;
+      margin: 0 auto 24px;
+    }
+
+    .custom-delete-modal-icon {
+      width: 86px !important;
+      height: 86px !important;
+      border-radius: 50% !important;
+      background: #fff !important;
+      border: 3px solid #f0a500 !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      font-size: 2.6rem !important;
+      font-weight: 900 !important;
+      color: #f0a500 !important;
+      box-shadow: none !important;
+      animation: iconBounce 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) 0.15s both;
+    }
+
+    @keyframes iconBounce {
+      from { transform: scale(0.5); opacity: 0; }
+      to   { transform: scale(1);   opacity: 1; }
+    }
+
+    .custom-delete-modal-icon i {
+      line-height: 1;
+    }
+
+    .custom-delete-modal-title {
+      font-size: 1.45rem !important;
+      font-weight: 700 !important;
+      color: #343a40 !important;
+      letter-spacing: -0.01em !important;
+      margin-bottom: 10px !important;
+      line-height: 1.3 !important;
+    }
+
+    .custom-delete-modal-subtitle {
+      font-size: 0.93rem;
+      color: #868e96;
+      line-height: 1.6;
+      margin-bottom: 36px;
+    }
+
+    .custom-delete-modal-actions {
+      display: flex !important;
+      gap: 14px !important;
+      align-items: center !important;
+      justify-content: center !important;
+      width: 100% !important;
+    }
+
+    .btn-modal-cancel {
+      flex: 1 !important;
+      padding: 12px 20px !important;
+      font-family: 'Inter', sans-serif !important;
+      font-size: 0.95rem !important;
+      font-weight: 600 !important;
+      color: #495057 !important;
+      background: #e9ecef !important;
+      border: none !important;
+      border-radius: 8px !important;
+      cursor: pointer !important;
+      transition: background 0.15s ease !important;
+      text-align: center !important;
+      text-decoration: none !important;
+    }
+
+    .btn-modal-cancel:hover {
+      background: #dee2e6 !important;
+      color: #212529 !important;
+    }
+
+    .btn-modal-confirm {
+      flex: 1 !important;
+      padding: 12px 20px !important;
+      font-family: 'Inter', sans-serif !important;
+      font-size: 0.95rem !important;
+      font-weight: 700 !important;
+      color: #ffffff !important;
+      background: #e05757 !important;
+      border: none !important;
+      border-radius: 8px !important;
+      cursor: pointer !important;
+      transition: background 0.15s ease, transform 0.15s ease !important;
+      display: flex !important;
+      align-items: center !important;
+      justify-content: center !important;
+      gap: 6px !important;
+      text-decoration: none !important;
+    }
+
+    .btn-modal-confirm:hover {
+      background: #c0392b !important;
+      transform: translateY(-1px) !important;
+    }
+
+    .edit-note {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      background: #fffbeb;
+      border: 1px solid #fde68a;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-top: 20px;
+      font-size: .81rem;
+      color: #92400e;
+      line-height: 1.5;
+    }
+
+    .edit-note i {
+      font-size: 1rem;
+      flex-shrink: 0;
+      margin-top: 1px;
+    }
+
+    /* ── CATEGORY SELECT ── */
+    .form-select {
+      width: 100%;
+      padding: 11px 14px;
+      font-family: 'Inter', sans-serif;
+      font-size: .92rem;
+      color: var(--dark-900);
+      background: var(--off-white);
+      border: 1px solid var(--divider);
+      border-radius: 10px;
+      outline: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 16 16'%3E%3Cpath fill='%236b7280' d='M7.247 11.14L2.451 5.658C1.885 5.013 2.345 4 3.204 4h9.592a1 1 0 0 1 .753 1.659l-4.796 5.48a1 1 0 0 1-1.506 0z'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 14px center;
+      padding-right: 36px;
+      transition: border-color .15s, box-shadow .15s;
+      cursor: pointer;
+    }
+    .form-select:focus {
+      border-color: #d97706;
+      box-shadow: 0 0 0 3px rgba(217,119,6,.1);
+      background-color: var(--white);
+    }
+
+    /* ── TAG CHIP INPUT ── */
+    .tag-input-wrap {
+      display: flex; flex-wrap: wrap; align-items: center;
+      gap: 6px; padding: 8px 12px;
+      background: var(--off-white); border: 1px solid var(--divider);
+      border-radius: 10px; min-height: 46px; cursor: text;
+      transition: border-color .15s, box-shadow .15s, background .15s;
+    }
+    .tag-input-wrap:focus-within {
+      border-color: #d97706;
+      box-shadow: 0 0 0 3px rgba(217,119,6,.1);
+      background: var(--white);
+    }
+    .tag-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      background: #fffbeb; border: 1px solid #fde68a;
+      color: #92400e; font-size: .78rem; font-weight: 600;
+      padding: 3px 10px; border-radius: 50px; white-space: nowrap;
+      animation: chipIn .15s ease;
+    }
+    @keyframes chipIn { from { transform: scale(.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+    .tag-chip button {
+      background: none; border: none; cursor: pointer; padding: 0;
+      line-height: 1; color: #b45309; font-size: .85rem;
+      display: flex; align-items: center;
+    }
+    .tag-chip button:hover { color: #dc2626; }
+    .tag-text-input {
+      border: none; outline: none; background: transparent;
+      font-family: 'Inter', sans-serif; font-size: .88rem;
+      color: var(--dark-900); flex: 1; min-width: 120px;
+    }
+    .tag-text-input::placeholder { color: var(--dark-300); }
+  </style>
 </head>
 
-<body class="p-5">
-    <%- include('../partials/header') %>
-        <a href="/posts" class="btn btn-success">Back to Posts</a>
+<body>
+  <%- include('../partials/header') %>
 
-        <form action="/posts/edit/<%= post.id %>" method="POST" class="w-75 m-auto shadow p-5">
-            <h1>Edit Post</h1>
-            <label for="title">Title:</label>
-            <input type="text" id="title" name="title" value="<%= post.title %>" class="form-control" required>
-            <br>
-            <label for="content">Content:</label>
-            <textarea id="content" name="content" rows="10" class="form-control" required><%= post.content %></textarea>
-            <br>
-            <button type="submit" class="btn btn-primary">Update Post</button>
-        </form>
+    <div class="page-wrapper">
+
+      <div class="breadcrumb-row">
+        <a href="/">Home</a>
+        <i class="bi bi-chevron-right"></i>
+        <a href="/posts">My Posts</a>
+        <i class="bi bi-chevron-right"></i>
+        <span>Edit</span>
+      </div>
+
+      <div class="page-header">
+        <div class="page-header-icon"><i class="bi bi-pencil"></i></div>
+        <div>
+          <h1>Edit Post</h1>
+          <p>Update your post — changes will be visible immediately</p>
+        </div>
+      </div>
+
+      <div class="form-card">
+        <div class="form-card-accent"></div>
+        <div class="form-card-body">
+          <form action="/posts/edit/<%= post.id %>" method="POST" id="edit-post-form">
+
+            <div class="form-group">
+              <label class="form-label" for="title">
+                Post Title <span>required</span>
+              </label>
+              <input type="text" id="title" name="title" class="form-input" value="<%= post.title %>"
+                placeholder="Post title…" required />
+            </div>
+
+            <!-- Category + Tags row -->
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-bottom:22px;">
+
+              <!-- Category -->
+              <div>
+                <label class="form-label" for="categoryId">Category <span>optional</span></label>
+                <select id="categoryId" name="categoryId" class="form-select">
+                  <option value="">— No category —</option>
+                  <% categories.forEach(cat => { %>
+                    <option value="<%= cat.id %>" <%= post.categoryId === cat.id ? 'selected' : '' %>>
+                      <%= cat.name %>
+                    </option>
+                  <% }) %>
+                </select>
+              </div>
+
+              <!-- Tags -->
+              <div>
+                <label class="form-label">Tags <span>optional</span></label>
+                <input type="hidden" id="tags" name="tags" value="<%= post.tags.map(t => t.name).join(',') %>" />
+                <div class="tag-input-wrap" id="tagInputWrap">
+                  <input type="text" class="tag-text-input" id="tagTextInput"
+                    placeholder="Type a tag, press Enter…" autocomplete="off" />
+                </div>
+                <div class="form-hint">Press Enter or comma to add a tag</div>
+              </div>
+
+            </div>
+
+            <!-- Feature Image -->
+            <div class="form-group">
+              <label class="form-label">Feature Image <span>optional</span></label>
+              <input type="hidden" id="featureImageData" name="featureImage" value="<%= post.featureImage || '' %>" />
+
+              <% if (post.featureImage) { %>
+                <div class="current-image-label">
+                  <i class="bi bi-image"></i> Current image — upload a new one to replace it
+                </div>
+                <div class="image-preview-wrap" id="imagePreviewWrap">
+                  <img id="imagePreview" src="<%= post.featureImage %>" alt="Current feature image" />
+                  <button type="button" class="image-preview-remove" id="removeImageBtn" title="Remove / replace">
+                    <i class="bi bi-x"></i>
+                  </button>
+                </div>
+                <div class="image-upload-zone" id="imageUploadZone" style="display:none;">
+                  <input type="file" id="featureImageFile" accept="image/*" />
+                  <div class="image-upload-icon"><i class="bi bi-image"></i></div>
+                  <p>Drag & drop an image, or <strong>browse</strong></p>
+                  <small>PNG, JPG, GIF, WebP · Max 5 MB</small>
+                </div>
+              <% } else { %>
+                <div class="image-upload-zone" id="imageUploadZone">
+                  <input type="file" id="featureImageFile" accept="image/*" />
+                  <div class="image-upload-icon"><i class="bi bi-image"></i></div>
+                  <p>Drag & drop an image here, or <strong>browse</strong></p>
+                  <small>PNG, JPG, GIF, WebP · Max 5 MB</small>
+                </div>
+                <div class="image-preview-wrap" id="imagePreviewWrap" style="display:none;">
+                  <img id="imagePreview" src="" alt="Feature image preview" />
+                  <button type="button" class="image-preview-remove" id="removeImageBtn" title="Remove image">
+                    <i class="bi bi-x"></i>
+                  </button>
+                </div>
+              <% } %>
+            </div>
+
+            <!-- Rich Text Content -->
+            <div class="form-group">
+              <label class="form-label" for="content">
+                Content <span>required</span>
+              </label>
+              <!-- Hidden textarea holds the HTML value on submit -->
+              <textarea id="content" name="content" style="display:none;"><%= post.content %></textarea>
+              <div class="quill-wrapper">
+                <div id="quill-editor"></div>
+              </div>
+              <p class="form-hint">Use the toolbar to format your content, then save changes.</p>
+            </div>
+
+            <div class="section-divider"></div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-submit" id="update-post-btn">
+                <i class="bi bi-check-lg"></i> Save Changes
+              </button>
+              <a href="/posts" class="btn-cancel">
+                <i class="bi bi-x"></i> Discard
+              </a>
+
+              <button type="button" class="btn-delete-trigger" onclick="openDeleteModal()" id="delete-post-btn">
+                <i class="bi bi-trash3"></i> Delete Post
+              </button>
+            </div>
+
+          </form>
+        </div>
+      </div>
+
+      <div class="edit-note">
+        <i class="bi bi-exclamation-triangle"></i>
+        Changes you make will be published immediately and visible to all readers.
+      </div>
+
+    </div>
+
+    <!-- ── SWEETALERT-STYLE DELETE MODAL ── -->
+    <div class="custom-delete-modal-backdrop" id="deleteModal" onclick="closeDeleteOnBackdrop(event)">
+      <div class="custom-delete-modal-card" role="dialog" aria-modal="true" aria-labelledby="deleteModalTitle">
+        <button type="button" class="custom-delete-modal-close" onclick="closeDeleteModal()" aria-label="Close">
+          <i class="bi bi-x-lg"></i>
+        </button>
+
+        <div class="custom-delete-modal-icon-wrap">
+          <div class="custom-delete-modal-icon">
+            <i class="bi bi-exclamation"></i>
+          </div>
+        </div>
+
+        <h2 class="custom-delete-modal-title" id="deleteModalTitle">Are you sure?</h2>
+        <p class="custom-delete-modal-subtitle">You want to delete this post! This action cannot be undone.</p>
+
+        <div class="custom-delete-modal-actions">
+          <button type="button" class="btn-modal-cancel" onclick="closeDeleteModal()" id="modal-cancel-btn">
+            Cancel
+          </button>
+          <form action="/posts/delete/<%= post.id %>" method="POST" style="flex: 1; margin: 0;">
+            <button type="submit" class="btn-modal-confirm" id="modal-confirm-btn">
+              Yes, Delete it!
+            </button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Quill JS -->
+    <script src="https://cdn.quilljs.com/1.3.7/quill.min.js"></script>
+    <script>
+      // ── Quill rich text editor ──
+      const quill = new Quill('#quill-editor', {
+        theme: 'snow',
+        placeholder: 'Edit your post content…',
+        modules: {
+          toolbar: [
+            [{ header: [1, 2, 3, false] }],
+            ['bold', 'italic', 'underline', 'strike'],
+            [{ color: [] }, { background: [] }],
+            [{ list: 'ordered' }, { list: 'bullet' }],
+            [{ indent: '-1' }, { indent: '+1' }],
+            ['blockquote', 'code-block'],
+            ['link', 'image'],
+            ['clean']
+          ]
+        }
+      });
+
+      // Pre-populate Quill with existing post content
+      const existingContent = document.getElementById('content').value;
+      if (existingContent) {
+        quill.root.innerHTML = existingContent;
+      }
+
+      // Sync Quill HTML → hidden textarea before submit
+      document.getElementById('edit-post-form').addEventListener('submit', function (e) {
+        const content = quill.root.innerHTML.trim();
+        if (content === '<p><br></p>' || content === '') {
+          e.preventDefault();
+          quill.root.focus();
+          alert('Content cannot be empty.');
+          return;
+        }
+        document.getElementById('content').value = content;
+      });
+
+      // ── Feature image preview / replace ──
+      const fileInput   = document.getElementById('featureImageFile');
+      const hiddenImg   = document.getElementById('featureImageData');
+      const previewWrap = document.getElementById('imagePreviewWrap');
+      const previewImg  = document.getElementById('imagePreview');
+      const removeBtn   = document.getElementById('removeImageBtn');
+      const uploadZone  = document.getElementById('imageUploadZone');
+
+      if (fileInput) {
+        fileInput.addEventListener('change', function () {
+          if (this.files && this.files[0]) {
+            const reader = new FileReader();
+            reader.onload = e => {
+              previewImg.src = e.target.result;
+              if (hiddenImg) hiddenImg.value = e.target.result;
+              previewWrap.style.display = 'block';
+              uploadZone.style.display = 'none';
+            };
+            reader.readAsDataURL(this.files[0]);
+          }
+        });
+      }
+
+      if (removeBtn) {
+        removeBtn.addEventListener('click', function () {
+          if (fileInput) fileInput.value = '';
+          if (hiddenImg) hiddenImg.value = '';
+          previewImg.src = '';
+          previewWrap.style.display = 'none';
+          uploadZone.style.display = 'block';
+        });
+      }
+
+      if (uploadZone) {
+        uploadZone.addEventListener('dragover', () => uploadZone.classList.add('drag-over'));
+        uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+        uploadZone.addEventListener('drop', () => uploadZone.classList.remove('drag-over'));
+      }
+
+      // ── Tag chip input (pre-populated) ──
+      const tagWrap      = document.getElementById('tagInputWrap');
+      const tagTextInput = document.getElementById('tagTextInput');
+      const tagsHidden   = document.getElementById('tags');
+      let tags = tagsHidden.value ? tagsHidden.value.split(',').filter(Boolean) : [];
+
+      function syncHidden() { tagsHidden.value = tags.join(','); }
+
+      function addChipEl(val) {
+        const chip = document.createElement('span');
+        chip.className = 'tag-chip';
+        chip.dataset.tag = val;
+        chip.innerHTML = `#${val} <button type="button" aria-label="Remove tag"><i class="bi bi-x"></i></button>`;
+        chip.querySelector('button').addEventListener('click', () => {
+          tags = tags.filter(t => t !== val);
+          chip.remove();
+          syncHidden();
+        });
+        tagWrap.insertBefore(chip, tagTextInput);
+      }
+
+      // Render pre-existing tags
+      tags.forEach(addChipEl);
+
+      function addTag(raw) {
+        const parts = raw.split(/[,#\s]+/).filter(Boolean);
+        parts.forEach(part => {
+          const val = part.trim().toLowerCase().replace(/[^a-z0-9-]/g, '');
+          if (!val || tags.includes(val)) return;
+          tags.push(val);
+          addChipEl(val);
+        });
+        syncHidden();
+      }
+
+      tagTextInput.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ',') {
+          e.preventDefault();
+          addTag(this.value);
+          this.value = '';
+        } else if (e.key === 'Backspace' && this.value === '' && tags.length) {
+          const last = tags[tags.length - 1];
+          tags.pop();
+          tagWrap.querySelector(`[data-tag="${last}"]`)?.remove();
+          syncHidden();
+        }
+      });
+
+      tagTextInput.addEventListener('blur', function () {
+        if (this.value.trim()) { addTag(this.value); this.value = ''; }
+      });
+
+      tagWrap.addEventListener('click', () => tagTextInput.focus());
+
+      // ── Delete modal ──
+      function openDeleteModal() {
+        const modal = document.getElementById('deleteModal');
+        modal.classList.add('active', 'open');
+        document.body.style.overflow = 'hidden';
+      }
+
+      function closeDeleteModal() {
+        const modal = document.getElementById('deleteModal');
+        modal.classList.remove('active', 'open');
+        document.body.style.overflow = '';
+      }
+
+      function closeDeleteOnBackdrop(e) {
+        if (e.target === document.getElementById('deleteModal')) {
+          closeDeleteModal();
+        }
+      }
+
+      document.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') {
+          closeDeleteModal();
+        }
+      });
+    </script>
 </body>
 
 </html>

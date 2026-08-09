@@ -2,40 +2,840 @@
 <html lang="en">
 
 <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>
-        <%= title %>
-    </title>
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
-    <link rel="stylesheet" href="/css/style.css" />
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>
+    <%= typeof title !=='undefined' ? title : post.title %> — Blog
+  </title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet" />
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <style>
+    :root {
+      --white: #ffffff;
+      --off-white: #f7f8fa;
+      --light-gray: #f0f2f5;
+      --divider: #e4e7ec;
+      --dark-900: #111318;
+      --dark-800: #1e2128;
+      --dark-700: #2c313a;
+      --dark-500: #4b5263;
+      --dark-400: #6b7280;
+      --dark-300: #9ca3af;
+      --green-700: #15803d;
+      --green-600: #16a34a;
+      --green-500: #22c55e;
+      --green-400: #4ade80;
+      --green-100: #dcfce7;
+      --green-50: #f0fdf4;
+    }
+
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background: var(--off-white);
+      color: var(--dark-900);
+      min-height: 100vh;
+      padding-bottom: 60px;
+    }
+
+    .page-wrapper {
+      max-width: 760px;
+      margin: 0 auto;
+      padding: 36px 20px 80px;
+    }
+
+    .post-article {
+      background: var(--white);
+      border: 1px solid var(--divider);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 20px;
+    }
+
+    .post-article-accent {
+      height: 4px;
+      background: linear-gradient(90deg, var(--green-600), var(--green-400));
+    }
+
+    .post-article-body {
+      padding: 32px 36px 28px;
+    }
+
+    .post-article h1 {
+      font-size: 1.75rem;
+      font-weight: 800;
+      color: var(--dark-900);
+      letter-spacing: -.03em;
+      line-height: 1.25;
+      margin-bottom: 16px;
+    }
+
+    /* ── AUTHOR STRIP ── */
+    .author-strip {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+      padding: 14px 0;
+      margin-bottom: 14px;
+    }
+
+    .author-strip-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex: 1;
+    }
+
+    .author-strip-avatar {
+      width: 44px;
+      height: 44px;
+      border-radius: 50%;
+      background: var(--dark-800);
+      border: 2px solid var(--green-400);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: .9rem;
+      font-weight: 700;
+      color: var(--green-400);
+      flex-shrink: 0;
+      text-decoration: none;
+      transition: transform .15s;
+    }
+
+    .author-strip-avatar:hover {
+      transform: scale(1.07);
+    }
+
+    .author-strip-info {
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .author-strip-name {
+      font-size: .92rem;
+      font-weight: 700;
+      line-height: 1;
+      color: var(--dark-900);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .author-strip-name:hover {
+      color: var(--green-600);
+    }
+
+    .author-verified-badge {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: 16px;
+      height: 16px;
+      flex-shrink: 0;
+      background: var(--green-600);
+      border-radius: 50%;
+      color: #fff;
+      font-size: .55rem;
+      line-height: 1;
+    }
+
+    .author-strip-sub {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: .78rem;
+      color: var(--dark-400);
+    }
+
+    .author-strip-sub span {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .author-strip-sub .sep {
+      color: var(--divider);
+    }
+
+    /* Follow button */
+    .btn-follow {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: .8rem;
+      font-weight: 700;
+      padding: 6px 16px;
+      border-radius: 50px;
+      border: 1.5px solid var(--dark-900);
+      background: transparent;
+      color: var(--dark-900);
+      cursor: pointer;
+      transition: all .18s;
+      white-space: nowrap;
+      text-decoration: none;
+    }
+
+    .btn-follow:hover {
+      background: var(--dark-900);
+      color: #fff;
+    }
+
+    .btn-follow.following {
+      background: var(--green-600);
+      border-color: var(--green-600);
+      color: #fff;
+    }
+
+    .btn-follow.following:hover {
+      background: #dc2626;
+      border-color: #dc2626;
+    }
+
+    /* ── MEDIUM ACTION BAR (INLINE & STICKY) ── */
+    .medium-action-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 10px 0;
+      border-top: 1px solid var(--divider);
+      border-bottom: 1px solid var(--divider);
+      margin: 16px 0 24px;
+    }
+
+    .mbar-left,
+    .mbar-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+    }
+
+    .sbar-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: none;
+      padding: 6px 8px;
+      border-radius: 6px;
+      font-size: .84rem;
+      font-weight: 500;
+      color: var(--dark-500);
+      cursor: pointer;
+      transition: color .15s, background .15s;
+      white-space: nowrap;
+      line-height: 1;
+    }
+
+    .sbar-btn:hover {
+      color: var(--dark-900);
+      background: rgba(0, 0, 0, 0.04);
+    }
+
+    .sbar-btn.active-clap {
+      color: var(--dark-900);
+    }
+
+    .sbar-btn.active-clap svg {
+      fill: var(--dark-900);
+    }
+
+    .sbar-btn.active-bookmark {
+      color: var(--dark-900);
+    }
+
+    /* Content */
+    .post-content {
+      font-size: .98rem;
+      color: var(--dark-700);
+      line-height: 1.85;
+      margin-top: 12px;
+    }
+
+    .feature-image-wrap {
+      width: 100%;
+      max-height: 360px;
+      overflow: hidden;
+    }
+
+    .feature-image-wrap img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* ── STICKY FLOATING BOTTOM BAR ── */
+    .sticky-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 1000;
+      background: #ffffff;
+      border-top: 1px solid #e8e8e8;
+      padding: 8px 24px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      transform: translateY(100%);
+      transition: transform .28s cubic-bezier(0.4, 0, 0.2, 1);
+      box-shadow: 0 -4px 16px rgba(0, 0, 0, 0.04);
+    }
+
+    .sticky-bar.visible {
+      transform: translateY(0);
+    }
+
+    .btn-action {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: .82rem;
+      font-weight: 600;
+      padding: 7px 16px;
+      border-radius: 8px;
+      text-decoration: none;
+      border: none;
+      cursor: pointer;
+      transition: all .15s;
+    }
+
+    .btn-back {
+      color: var(--dark-500);
+      background: var(--white);
+      border: 1px solid var(--divider);
+    }
+
+    .btn-back:hover {
+      border-color: var(--dark-400);
+      color: var(--dark-900);
+      background: var(--light-gray);
+    }
+  </style>
 </head>
 
-<body class="">
-    <%- include('../partials/header') %>
+<body>
+  <%- include('../partials/header') %>
 
-        <div class="card w-75 m-auto mb-5">
-            <div class="card-body">
-                <h5 class="card-title">
-                    <a href="/posts/<%= post.id %>">
-                        <%= post.title %>
+    <div class="page-wrapper" id="postWrapper" data-post-id="<%= post.id %>" data-is-logged="<%= typeof userId !== 'undefined' && userId ? 'true' : 'false' %>">
+
+      <!-- Article -->
+      <div class="post-article">
+        <div class="post-article-accent"></div>
+
+        <% if (post.featureImage) { %>
+          <div class="feature-image-wrap">
+            <img src="<%= post.featureImage %>" alt="<%= post.title %> feature image" />
+          </div>
+          <% } %>
+
+            <div class="post-article-body">
+              <h1>
+                <%= post.title %>
+              </h1>
+
+              <!-- Medium-style Author Strip -->
+              <div class="author-strip" id="authorStrip">
+                <div class="author-strip-left">
+                  <a href="/profile/<%= post.author.id %>" class="author-strip-avatar"
+                    title="<%= post.author.username %>">
+                    <%= post.author.username.charAt(0).toUpperCase() %>
+                  </a>
+                  <div class="author-strip-info">
+                    <a href="/profile/<%= post.author.id %>" class="author-strip-name">
+                      <%= post.author.username %>
+                        <span class="author-verified-badge" title="Author"><i class="bi bi-check"></i></span>
                     </a>
-                </h5>
-                <p class="card-text">
-                    <%= post.content %>
-                </p>
-                <p>
-                    Author:
-                    <a href="/profile/<%= post.author.id %>">
-                        <%= post.author.username %>
+                    <div class="author-strip-sub">
+                      <span><i class="bi bi-clock"></i>
+                        <%= typeof readingTime !=='undefined' ? readingTime : 1 %> min read
+                      </span>
+                      <span class="sep">&middot;</span>
+                      <span><i class="bi bi-calendar3"></i>
+                        <%= post.createdAt.toLocaleDateString('en-US', { month: 'short' , day: 'numeric' ,
+                          year: 'numeric' }) %>
+                      </span>
+                    </div>
+                  </div>
+                </div>
+
+                <% if (typeof userId !=='undefined' && userId && userId !==post.author.id) { %>
+                  <button type="button"
+                    class="btn-follow <%= (typeof isFollowing !== 'undefined' && isFollowing) ? 'following' : '' %>"
+                    id="followBtn" data-author-id="<%= post.author.id %>"
+                    data-following="<%= (typeof isFollowing !== 'undefined' && isFollowing) ? 'true' : 'false' %>"
+                    onclick="handleFollow()"
+                    title="<%= (typeof isFollowing !== 'undefined' && isFollowing) ? 'Unfollow' : 'Follow' %> <%= post.author.username %>">
+                    <% if (typeof isFollowing !=='undefined' && isFollowing) { %>
+                      <i class="bi bi-person-check-fill"></i> Following
+                      <% } else { %>
+                        <i class="bi bi-person-plus"></i> Follow
+                        <% } %>
+                  </button>
+                  <% } else if (typeof userId==='undefined' || !userId) { %>
+                    <a href="/auth/login" class="btn-follow">
+                      <i class="bi bi-person-plus"></i> Follow
                     </a>
-                </p>
-                <p>Post By: <%= post.createdAt.toLocaleDateString() %>
-                </p>
+                    <% } %>
+              </div>
+
+              <!-- Content -->
+              <div class="post-content"><%- post.content %></div>
+
+              <!-- Medium-style Action Bar (Bottom Inline) -->
+              <div class="medium-action-bar" style="margin-top: 32px; margin-bottom: 16px;">
+                <div class="mbar-left">
+                  <button type="button"
+                    class="sbar-btn sbar-clap-btn <%= (typeof userReactions !== 'undefined' && userReactions.LIKE) ? 'active-clap' : '' %>"
+                    onclick="handleReaction('LIKE')" title="Clap">
+                    <svg width="20" height="20" viewBox="0 0 24 24"
+                      fill="<%= (typeof userReactions !== 'undefined' && userReactions.LIKE) ? 'currentColor' : 'none' %>"
+                      stroke="currentColor" stroke-width="1.8">
+                      <path
+                        d="M14.5 2.5c0-1.1-.9-2-2-2s-2 .9-2 2v7l-1.5-2.6a2 2 0 0 0-3.5 2l4 6.9A7 7 0 0 0 21 12V8a2 2 0 0 0-4 0V7a2 2 0 0 0-4 0V2.5z" />
+                    </svg>
+                    <span class="count-LIKE-target">
+                      <%= typeof formatCount==='function' ? formatCount((typeof reactionCounts !=='undefined' ) ?
+                        reactionCounts.LIKE : 0) : ((typeof reactionCounts !=='undefined' ) ? reactionCounts.LIKE : 0)
+                        %>
+                    </span>
+                  </button>
+
+                  <button type="button" class="sbar-btn"
+                    onclick="document.getElementById('comments') ? document.getElementById('comments').scrollIntoView({behavior:'smooth'}) : null"
+                    title="Responses">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="1.8">
+                      <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+                    </svg>
+                    <span class="count-comments-target">
+                      <%= post.comments ? post.comments.length : 0 %>
+                    </span>
+                  </button>
+                </div>
+
+                <div class="mbar-right">
+                  <!-- Bookmark -->
+                  <button type="button"
+                    class="sbar-btn bookmark-btn-target <%= (typeof isBookmarked !== 'undefined' && isBookmarked) ? 'active-bookmark' : '' %>"
+                    onclick="handleBookmark()" title="Save">
+                    <svg width="20" height="20" viewBox="0 0 24 24"
+                      fill="<%= (typeof isBookmarked !== 'undefined' && isBookmarked) ? 'currentColor' : 'none' %>"
+                      stroke="currentColor" stroke-width="1.8">
+                      <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+                    </svg>
+                  </button>
+
+                  <!-- Audio -->
+                  <button type="button" class="sbar-btn" onclick="handleListen()" title="Listen to article">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="1.8">
+                      <circle cx="12" cy="12" r="10" />
+                      <polygon points="10 8 16 12 10 16 10 8" />
+                    </svg>
+                  </button>
+
+                  <!-- Share -->
+                  <button type="button" class="sbar-btn" onclick="handleShare()" title="Share">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      stroke-width="1.8">
+                      <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" />
+                      <polyline points="16 6 12 2 8 6" />
+                      <line x1="12" y1="2" x2="12" y2="15" />
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <!-- Views count -->
+              <div
+                style="display:flex; align-items:center; gap:6px; font-size:.78rem; color:var(--dark-400); margin-bottom:12px;">
+                <i class="bi bi-eye"></i> <span>
+                  <%= post.viewsCount || 1 %> views
+                </span>
+              </div>
+
             </div>
-        </div>
+      </div>
 
-        <a href="/" class="btn btn-primary">Back to Home</a>
+      <!-- ── COMMENTS SECTION ── -->
+      <section id="comments" style="background: var(--white); border: 1px solid var(--divider); border-radius: 16px; padding: 28px 32px; margin-top: 24px;">
+        <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--dark-900); margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
+          <i class="bi bi-chat-left-text" style="color: var(--green-600);"></i>
+          Responses (<%= post.comments ? post.comments.length : 0 %>)
+        </h3>
+
+        <!-- Comment Form -->
+        <% if (typeof userId !== 'undefined' && userId) { %>
+          <form action="/posts/<%= post.id %>/comments" method="POST" style="margin-bottom: 32px;">
+            <div style="display: flex; gap: 12px;">
+              <div style="width: 38px; height: 38px; border-radius: 50%; background: var(--dark-800); color: var(--green-400); font-weight: 700; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                <i class="bi bi-person-fill"></i>
+              </div>
+              <div style="flex: 1;">
+                <textarea name="content" rows="3" class="form-control" placeholder="What are your thoughts?" required style="border-radius: 12px; border: 1px solid var(--divider); padding: 12px; font-size: 0.92rem; resize: vertical; box-shadow: none;"></textarea>
+                <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
+                  <button type="submit" class="btn-action" style="background: var(--green-600); color: #fff; border-radius: 50px; padding: 8px 20px; font-weight: 600;">
+                    Respond
+                  </button>
+                </div>
+              </div>
+            </div>
+          </form>
+        <% } else { %>
+          <div style="background: var(--light-gray); border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 28px;">
+            <p style="margin: 0; font-size: 0.9rem; color: var(--dark-500);">
+              Please <a href="/auth/login" style="color: var(--green-600); font-weight: 700; text-decoration: none;">log in</a> to leave a response.
+            </p>
+          </div>
+        <% } %>
+
+        <!-- Comments List -->
+        <% if (!post.comments || post.comments.length === 0) { %>
+          <p style="color: var(--dark-400); font-size: 0.9rem; font-style: italic; text-align: center; margin: 20px 0;">
+            No responses yet. Be the first to share your thoughts!
+          </p>
+        <% } else { %>
+          <div style="display: flex; flex-direction: column; gap: 24px;">
+            <% post.comments.forEach(comment => { %>
+              <div style="border-bottom: 1px solid var(--divider); padding-bottom: 20px;">
+                <!-- Parent Comment Header -->
+                <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
+                  <div style="display: flex; align-items: center; gap: 10px;">
+                    <div style="width: 34px; height: 34px; border-radius: 50%; background: var(--dark-800); color: var(--green-400); font-weight: 700; font-size: 0.82rem; display: flex; align-items: center; justify-content: center;">
+                      <%= comment.author ? comment.author.username.charAt(0).toUpperCase() : 'U' %>
+                    </div>
+                    <div>
+                      <div style="font-size: 0.88rem; font-weight: 700; color: var(--dark-900);">
+                        <%= comment.author ? comment.author.username : 'User' %>
+                      </div>
+                      <div style="font-size: 0.75rem; color: var(--dark-400);">
+                        <%= new Date(comment.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %>
+                      </div>
+                    </div>
+                  </div>
+                  <% if (typeof userId !== 'undefined' && comment.authorId === userId) { %>
+                    <form action="/posts/comments/<%= comment.id %>/delete" method="POST" style="margin: 0;">
+                      <button type="submit" onclick="return confirm('Delete this response?')" style="background: none; border: none; color: #ef4444; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px;">
+                        <i class="bi bi-trash"></i> Delete
+                      </button>
+                    </form>
+                  <% } %>
+                </div>
+
+                <!-- Comment Content -->
+                <div style="font-size: 0.92rem; color: var(--dark-700); line-height: 1.55; padding-left: 44px; margin-bottom: 10px;">
+                  <%= comment.content %>
+                </div>
+
+                <!-- Comment Action Buttons (Like & Reply) -->
+                <% const isLiked = comment.likes && typeof userId !== 'undefined' && comment.likes.some(l => l.userId === userId); %>
+                <div style="padding-left: 44px; display: flex; align-items: center; gap: 16px;">
+                  <button type="button" id="comment-like-btn-<%= comment.id %>" onclick="handleCommentLike(<%= comment.id %>)" style="background: none; border: none; font-size: 0.82rem; font-weight: 600; color: <%= isLiked ? '#ef4444' : 'var(--dark-400)' %>; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 0;">
+                    <i id="comment-like-icon-<%= comment.id %>" class="bi <%= isLiked ? 'bi-heart-fill' : 'bi-heart' %>"></i>
+                    <span id="comment-like-count-<%= comment.id %>"><%= comment.likes ? comment.likes.length : 0 %></span>
+                  </button>
+
+                  <button type="button" onclick="toggleReplyForm(<%= comment.id %>)" style="background: none; border: none; font-size: 0.82rem; font-weight: 600; color: var(--dark-400); cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 0;">
+                    <i class="bi bi-reply-fill"></i> Reply
+                  </button>
+                </div>
+
+                <!-- Hidden Reply Form -->
+                <div id="reply-form-<%= comment.id %>" style="display: none; margin-left: 44px; margin-top: 14px; padding-top: 12px; border-top: 1px dashed var(--divider);">
+                  <% if (typeof userId !== 'undefined' && userId) { %>
+                    <form action="/posts/<%= post.id %>/comments" method="POST">
+                      <input type="hidden" name="parentId" value="<%= comment.id %>" />
+                      <div style="display: flex; gap: 10px;">
+                        <textarea name="content" rows="2" class="form-control" placeholder="Write a reply to @<%= comment.author ? comment.author.username : 'User' %>..." required style="border-radius: 10px; border: 1px solid var(--divider); padding: 10px; font-size: 0.88rem; resize: vertical; box-shadow: none;"></textarea>
+                      </div>
+                      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+                        <button type="button" onclick="toggleReplyForm(<%= comment.id %>)" style="background: var(--light-gray); border: none; border-radius: 50px; padding: 6px 14px; font-size: 0.8rem; font-weight: 600; color: var(--dark-500); cursor: pointer;">Cancel</button>
+                        <button type="submit" class="btn-action" style="background: var(--green-600); color: #fff; border-radius: 50px; padding: 6px 16px; font-size: 0.8rem; font-weight: 600;">Reply</button>
+                      </div>
+                    </form>
+                  <% } else { %>
+                    <p style="font-size: 0.85rem; color: var(--dark-400); margin: 0;">
+                      Please <a href="/auth/login" style="color: var(--green-600); font-weight: 700;">log in</a> to reply.
+                    </p>
+                  <% } %>
+                </div>
+
+                <!-- Nested Replies List -->
+                <% if (comment.replies && comment.replies.length > 0) { %>
+                  <div style="margin-left: 44px; margin-top: 16px; border-left: 2px solid var(--divider); padding-left: 16px; display: flex; flex-direction: column; gap: 14px;">
+                    <% comment.replies.forEach(reply => { %>
+                      <div>
+                        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
+                          <div style="display: flex; align-items: center; gap: 8px;">
+                            <div style="width: 26px; height: 26px; border-radius: 50%; background: var(--dark-800); color: var(--green-400); font-weight: 700; font-size: 0.72rem; display: flex; align-items: center; justify-content: center;">
+                              <%= reply.author ? reply.author.username.charAt(0).toUpperCase() : 'U' %>
+                            </div>
+                            <span style="font-size: 0.84rem; font-weight: 700; color: var(--dark-900);">
+                              <%= reply.author ? reply.author.username : 'User' %>
+                            </span>
+                            <span style="font-size: 0.72rem; color: var(--dark-400);">
+                              <%= new Date(reply.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) %>
+                            </span>
+                          </div>
+                          <% if (typeof userId !== 'undefined' && reply.authorId === userId) { %>
+                            <form action="/posts/comments/<%= reply.id %>/delete" method="POST" style="margin: 0;">
+                              <button type="submit" onclick="return confirm('Delete reply?')" style="background: none; border: none; color: #ef4444; font-size: 0.75rem; font-weight: 600; cursor: pointer;">
+                                <i class="bi bi-trash"></i>
+                              </button>
+                            </form>
+                          <% } %>
+                        </div>
+                        <div style="font-size: 0.88rem; color: var(--dark-700); line-height: 1.5; padding-left: 34px; margin-bottom: 6px;">
+                          <%= reply.content %>
+                        </div>
+                        <% const isReplyLiked = reply.likes && typeof userId !== 'undefined' && reply.likes.some(l => l.userId === userId); %>
+                        <div style="padding-left: 34px;">
+                          <button type="button" id="comment-like-btn-<%= reply.id %>" onclick="handleCommentLike(<%= reply.id %>)" style="background: none; border: none; font-size: 0.78rem; font-weight: 600; color: <%= isReplyLiked ? '#ef4444' : 'var(--dark-400)' %>; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 0;">
+                            <i id="comment-like-icon-<%= reply.id %>" class="bi <%= isReplyLiked ? 'bi-heart-fill' : 'bi-heart' %>"></i>
+                            <span id="comment-like-count-<%= reply.id %>"><%= reply.likes ? reply.likes.length : 0 %></span>
+                          </button>
+                        </div>
+                      </div>
+                    <% }) %>
+                  </div>
+                <% } %>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </section>
+
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-top:24px;">
+        <a href="/" class="btn-action btn-back"><i class="bi bi-arrow-left"></i> Back to Home</a>
+      </div>
+
+    </div>
+
+    <script>
+      function formatCount(n) {
+        if (n >= 1000000) return (n / 1000000).toFixed(1).replace(/\.0$/, '') + 'M';
+        if (n >= 1000) return (n / 1000).toFixed(1).replace(/\.0$/, '') + 'K';
+        return String(n);
+      }
+
+      async function handleFollow() {
+        const btn = document.getElementById('followBtn');
+        if (!btn) return;
+        const authorId = btn.dataset.authorId;
+        btn.disabled = true;
+
+        try {
+          const res = await fetch('/posts/follow/' + authorId, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }
+          });
+
+          if (!res.ok) {
+            if (res.status === 401) window.location.href = '/auth/login';
+            return;
+          }
+
+          const data = await res.json();
+          if (data.success) {
+            btn.dataset.following = data.isFollowing ? 'true' : 'false';
+            if (data.isFollowing) {
+              btn.classList.add('following');
+              btn.innerHTML = '<i class="bi bi-person-check-fill"></i> Following';
+              btn.title = 'Unfollow';
+            } else {
+              btn.classList.remove('following');
+              btn.innerHTML = '<i class="bi bi-person-plus"></i> Follow';
+              btn.title = 'Follow';
+            }
+          }
+        } catch (err) {
+          console.error('Follow error:', err);
+        } finally {
+          btn.disabled = false;
+        }
+      }
+
+      async function handleReaction(type) {
+        const wrapper = document.getElementById('postWrapper');
+        const isLogged = wrapper ? wrapper.dataset.isLogged === 'true' : false;
+        const postId = wrapper ? wrapper.dataset.postId : null;
+
+        if (!isLogged) {
+          window.location.href = '/auth/login';
+          return;
+        }
+
+        try {
+          const res = await fetch('/posts/' + postId + '/reactions', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ type })
+          });
+
+          if (!res.ok) {
+            if (res.status === 401) window.location.href = '/auth/login';
+            return;
+          }
+
+          const data = await res.json();
+          if (data.success) {
+            document.querySelectorAll('.count-LIKE-target').forEach(el => {
+              el.textContent = formatCount(data.reactionCounts.LIKE || 0);
+            });
+            document.querySelectorAll('.sbar-clap-btn').forEach(btn => {
+              const icon = btn.querySelector('svg');
+              if (data.userReactions.LIKE) {
+                btn.classList.add('active-clap');
+                if (icon) icon.setAttribute('fill', 'currentColor');
+              } else {
+                btn.classList.remove('active-clap');
+                if (icon) icon.setAttribute('fill', 'none');
+              }
+            });
+          }
+        } catch (err) {
+          console.error('Reaction toggle error:', err);
+        }
+      }
+
+      async function handleBookmark() {
+        const wrapper = document.getElementById('postWrapper');
+        const postId = wrapper ? wrapper.dataset.postId : null;
+        const isLogged = wrapper ? wrapper.dataset.isLogged === 'true' : false;
+
+        if (!isLogged) { window.location.href = '/auth/login'; return; }
+
+        try {
+          const res = await fetch('/posts/' + postId + '/bookmark', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }
+          });
+
+          if (!res.ok) {
+            if (res.status === 401) window.location.href = '/auth/login';
+            return;
+          }
+
+          const data = await res.json();
+          if (data.success) {
+            document.querySelectorAll('.bookmark-btn-target').forEach(btn => {
+              const icon = btn.querySelector('svg');
+              if (data.isBookmarked) {
+                btn.classList.add('active-bookmark');
+                if (icon) icon.setAttribute('fill', 'currentColor');
+                btn.title = 'Saved';
+              } else {
+                btn.classList.remove('active-bookmark');
+                if (icon) icon.setAttribute('fill', 'none');
+                btn.title = 'Save';
+              }
+            });
+          }
+        } catch (err) {
+          console.error('Bookmark toggle error:', err);
+        }
+      }
+
+      async function handleShare() {
+        const url = window.location.href;
+        const titleEl = document.querySelector('h1');
+        const title = titleEl ? titleEl.textContent.trim() : document.title;
+        if (navigator.share) {
+          try { await navigator.share({ title, url }); } catch (err) { }
+        } else {
+          try {
+            await navigator.clipboard.writeText(url);
+            alert('Link copied to clipboard!');
+          } catch (err) {
+            prompt('Copy link:', url);
+          }
+        }
+      }
+
+      function handleListen() {
+        if (!window.speechSynthesis) { alert('Text to speech not supported.'); return; }
+        if (window.speechSynthesis.speaking) {
+          window.speechSynthesis.cancel();
+          return;
+        }
+        const content = document.querySelector('.post-content');
+        if (content) {
+          const u = new SpeechSynthesisUtterance(content.innerText);
+          window.speechSynthesis.speak(u);
+        }
+      }
+
+      async function handleCommentLike(commentId) {
+        const wrapper = document.getElementById('postWrapper');
+        const isLogged = wrapper ? wrapper.dataset.isLogged === 'true' : false;
+
+        if (!isLogged) {
+          window.location.href = '/auth/login';
+          return;
+        }
+
+        try {
+          const res = await fetch('/posts/comments/' + commentId + '/like', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }
+          });
+
+          if (!res.ok) {
+            if (res.status === 401) window.location.href = '/auth/login';
+            return;
+          }
+
+          const data = await res.json();
+          if (data.success) {
+            const countEl = document.getElementById('comment-like-count-' + commentId);
+            const iconEl = document.getElementById('comment-like-icon-' + commentId);
+            const btnEl = document.getElementById('comment-like-btn-' + commentId);
+
+            if (countEl) countEl.textContent = data.likesCount;
+            if (iconEl && btnEl) {
+              if (data.isLiked) {
+                iconEl.className = 'bi bi-heart-fill';
+                btnEl.style.color = '#ef4444';
+              } else {
+                iconEl.className = 'bi bi-heart';
+                btnEl.style.color = 'var(--dark-400)';
+              }
+            }
+          }
+        } catch (err) {
+          console.error('Comment like error:', err);
+        }
+      }
+
+      function toggleReplyForm(commentId) {
+        const form = document.getElementById('reply-form-' + commentId);
+        if (!form) return;
+        if (form.style.display === 'none' || !form.style.display) {
+          form.style.display = 'block';
+          const input = form.querySelector('textarea');
+          if (input) input.focus();
+        } else {
+          form.style.display = 'none';
+        }
+      }
+    </script>
 </body>
 
 </html>
