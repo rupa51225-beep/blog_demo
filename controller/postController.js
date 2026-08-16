@@ -1,10 +1,90 @@
 import prisma from "../lib/prisma.js";
-const listPost = async (req, res) => {
-    if (req.session.userId) {
-        return res.redirect('/profile/' + req.session.userId);
+const showArticlesPage = async (req, res) => {
+    try {
+        const searchQuery = req.query.search ? req.query.search.trim() : "";
+        const categoryId = req.query.category ? parseInt(req.query.category) : null;
+        const tagId = req.query.tag ? parseInt(req.query.tag) : null;
+        const sort = req.query.sort || "latest"; // 'latest', 'popular', 'discussed'
+
+        const whereCondition = {};
+        if (searchQuery) {
+            whereCondition.OR = [
+                { title: { contains: searchQuery, mode: 'insensitive' } },
+                { content: { contains: searchQuery, mode: 'insensitive' } },
+            ];
+        }
+        if (categoryId && !isNaN(categoryId)) {
+            whereCondition.categoryId = categoryId;
+        }
+        if (tagId && !isNaN(tagId)) {
+            whereCondition.tags = { some: { id: tagId } };
+        }
+
+        let orderBy = { createdAt: "desc" };
+        if (sort === "popular") {
+            orderBy = { viewsCount: "desc" };
+        } else if (sort === "discussed") {
+            orderBy = { comments: { _count: "desc" } };
+        }
+
+        const currentUserId = req.session.userId;
+
+        const [posts, totalPosts, categories, selectedCategoryObj, selectedTagObj, userBookmarks] = await Promise.all([
+            prisma.post.findMany({
+                where: whereCondition,
+                include: {
+                    author: true,
+                    category: true,
+                    tags: true,
+                    _count: {
+                        select: { comments: true, reactions: true },
+                    },
+                },
+                orderBy,
+            }),
+            prisma.post.count({ where: whereCondition }),
+            prisma.category.findMany({ orderBy: { name: "asc" } }),
+            categoryId && !isNaN(categoryId)
+                ? prisma.category.findUnique({ where: { id: categoryId } })
+                : Promise.resolve(null),
+            tagId && !isNaN(tagId)
+                ? prisma.tag.findUnique({ where: { id: tagId } })
+                : Promise.resolve(null),
+            currentUserId
+                ? prisma.bookmark.findMany({
+                    where: { userId: currentUserId },
+                    select: { postId: true },
+                })
+                : Promise.resolve([]),
+        ]);
+
+        const bookmarkedPostIds = new Set(userBookmarks.map((b) => b.postId));
+
+        const postsWithDetails = posts.map((post) => ({
+            ...post,
+            readingTime: Math.max(1, Math.ceil(post.content.trim().split(/\s+/).length / 200)),
+            isBookmarked: bookmarkedPostIds.has(post.id),
+        }));
+
+        res.render("posts/articles", {
+            title: "Articles",
+            posts: postsWithDetails,
+            categories,
+            selectedCategory: categoryId,
+            selectedCategoryObj,
+            selectedTag: tagId,
+            selectedTagObj,
+            sortOption: sort,
+            totalPosts,
+            searchQuery,
+        });
+    } catch (error) {
+        console.error("Error fetching articles:", error);
+        res.status(500).send("An error occurred while fetching articles");
     }
-    res.redirect('/');
-}
+};
+
+const listPost = showArticlesPage;
 
 
 
@@ -392,6 +472,7 @@ const deletePost = async (req, res) => {
 }
 
 export default {
+    showArticlesPage,
     listPost, showCreateForm, createPost, showEditForm, updatePost, deletePost, showPost, toggleFollow,
     toggleReaction,
     toggleBookmark,

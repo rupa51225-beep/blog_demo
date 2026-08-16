@@ -7,7 +7,7 @@
     </a>
 
     <!-- Integrated Search & Filter Form (Single Row) -->
-    <form class="nav-search-form" action="/" method="GET">
+    <form class="nav-search-form" action="/articles" method="GET">
       <div class="nav-search-field">
         <i class="bi bi-search"></i>
         <input type="text" name="search" id="navSearchInput"
@@ -55,7 +55,7 @@
     <!-- Navigation Menu -->
     <ul class="nav-menu">
       <li><a href="/" class="nav-link-item <%= typeof title !== 'undefined' && title === 'Home' ? 'active' : '' %>">Home</a></li>
-      <li><a href="/#articles" class="nav-link-item">Articles</a></li>
+      <li><a href="/articles" class="nav-link-item <%= typeof title !== 'undefined' && title === 'Articles' ? 'active' : '' %>">Articles</a></li>
       <li><a href="/contact" class="nav-link-item <%= typeof title !== 'undefined' && title === 'Contact Us' ? 'active' : '' %>">Contact</a></li>
     </ul>
 

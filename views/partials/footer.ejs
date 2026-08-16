@@ -19,11 +19,11 @@
         <h4 class="footer-heading">Navigation</h4>
         <ul class="footer-links">
           <li><a href="/"><i class="bi bi-chevron-right" style="font-size: 0.75rem;"></i> Home</a></li>
-          <li><a href="/#articles"><i class="bi bi-chevron-right" style="font-size: 0.75rem;"></i> All Articles</a></li>
+          <li><a href="/articles"><i class="bi bi-chevron-right" style="font-size: 0.75rem;"></i> All Articles</a></li>
           <li><a href="/contact"><i class="bi bi-chevron-right" style="font-size: 0.75rem;"></i> Contact Us</a></li>
           <% if (typeof userId !== 'undefined' && userId) { %>
             <li><a href="/posts/new"><i class="bi bi-chevron-right" style="font-size: 0.75rem;"></i> Write Story</a></li>
-            <li><a href="/posts"><i class="bi bi-chevron-right" style="font-size: 0.75rem;"></i> My Posts</a></li>
+            <li><a href="/articles"><i class="bi bi-chevron-right" style="font-size: 0.75rem;"></i> Explore Articles</a></li>
           <% } else { %>
             <li><a href="/auth/login"><i class="bi bi-chevron-right" style="font-size: 0.75rem;"></i> Login / Register</a></li>
           <% } %>
@@ -34,11 +34,11 @@
       <div>
         <h4 class="footer-heading">Topics</h4>
         <ul class="footer-links">
-          <li><a href="/?category=technology">Tech & Code</a></li>
-          <li><a href="/?category=design">Design & UI</a></li>
-          <li><a href="/?category=lifestyle">Lifestyle</a></li>
-          <li><a href="/?category=tutorials">Tutorials</a></li>
-          <li><a href="/?category=stories">Personal Stories</a></li>
+          <li><a href="/articles?search=tech">Tech & Code</a></li>
+          <li><a href="/articles?search=design">Design & UI</a></li>
+          <li><a href="/articles?search=lifestyle">Lifestyle</a></li>
+          <li><a href="/articles?search=tutorial">Tutorials</a></li>
+          <li><a href="/articles">All Topics</a></li>
         </ul>
       </div>
 

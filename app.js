@@ -43,46 +43,20 @@ app.use(async (req, res, next) => {
 import authRoutes from "./routes/authRoute.js";
 import postRoutes from "./routes/postRoute.js";
 import profileRoutes from "./routes/profileRoute.js";
+import postController from "./controller/postController.js";
+
 app.use("/auth", authRoutes);
 app.use("/posts", postRoutes);
 app.use("/profile", profileRoutes);
+app.get("/articles", postController.showArticlesPage);
 
 app.get("/", async (req, res) => {
   try {
-    const POSTS_PER_PAGE = 6;
-    const page = Math.max(1, parseInt(req.query.page) || 1);
-    const skip = (page - 1) * POSTS_PER_PAGE;
-    const searchQuery = req.query.search ? req.query.search.trim() : "";
-    const categoryId = req.query.category ? parseInt(req.query.category) : null;
-    const tagId = req.query.tag ? parseInt(req.query.tag) : null;
-    const sort = req.query.sort || "latest"; // 'latest', 'popular', 'discussed'
-
-    const whereCondition = {};
-    if (searchQuery) {
-      whereCondition.OR = [
-        { title: { contains: searchQuery, mode: 'insensitive' } },
-        { content: { contains: searchQuery, mode: 'insensitive' } },
-      ];
-    }
-    if (categoryId && !isNaN(categoryId)) {
-      whereCondition.categoryId = categoryId;
-    }
-    if (tagId && !isNaN(tagId)) {
-      whereCondition.tags = { some: { id: tagId } };
-    }
-
-    let orderBy = { createdAt: "desc" };
-    if (sort === "popular") {
-      orderBy = { viewsCount: "desc" };
-    } else if (sort === "discussed") {
-      orderBy = { comments: { _count: "desc" } };
-    }
-
     const currentUserId = req.session.userId;
 
-    const [posts, totalPosts, categories, selectedCategoryObj, selectedTagObj, userBookmarks] = await Promise.all([
+    const [featuredPosts, totalPosts, categories, userBookmarks] = await Promise.all([
       prisma.post.findMany({
-        where: whereCondition,
+        take: 6,
         include: {
           author: true,
           category: true,
@@ -91,18 +65,10 @@ app.get("/", async (req, res) => {
             select: { comments: true, reactions: true },
           },
         },
-        orderBy,
-        skip,
-        take: POSTS_PER_PAGE,
+        orderBy: { createdAt: "desc" },
       }),
-      prisma.post.count({ where: whereCondition }),
+      prisma.post.count(),
       prisma.category.findMany({ orderBy: { name: "asc" } }),
-      categoryId && !isNaN(categoryId)
-        ? prisma.category.findUnique({ where: { id: categoryId } })
-        : Promise.resolve(null),
-      tagId && !isNaN(tagId)
-        ? prisma.tag.findUnique({ where: { id: tagId } })
-        : Promise.resolve(null),
       currentUserId
         ? prisma.bookmark.findMany({
             where: { userId: currentUserId },
@@ -113,28 +79,17 @@ app.get("/", async (req, res) => {
 
     const bookmarkedPostIds = new Set(userBookmarks.map((b) => b.postId));
 
-    // Calculate reading time for each post
-    const postsWithDetails = posts.map((post) => ({
+    const postsWithDetails = featuredPosts.map((post) => ({
       ...post,
       readingTime: Math.max(1, Math.ceil(post.content.trim().split(/\s+/).length / 200)),
       isBookmarked: bookmarkedPostIds.has(post.id),
     }));
 
-    const totalPages = Math.ceil(totalPosts / POSTS_PER_PAGE);
-
     res.render("index", {
       title: "Home",
       posts: postsWithDetails,
       categories,
-      selectedCategory: categoryId,
-      selectedCategoryObj,
-      selectedTag: tagId,
-      selectedTagObj,
-      sortOption: sort,
-      currentPage: page,
-      totalPages,
       totalPosts,
-      searchQuery,
     });
   } catch (error) {
     console.error("Error fetching home posts:", error);
