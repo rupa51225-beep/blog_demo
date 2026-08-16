@@ -2,7 +2,7 @@ import express from "express";
 import postController from "../controller/postController.js";
 import auth from "../middleware/authMiddleware.js"
 const router = express.Router();
-router.get("/", postController.showArticlesPage);
+router.get("/", postController.listArticles);
 router.get("/new", auth, postController.showCreateForm);
 router.post("/", auth, postController.createPost);
 router.get("/edit/:id", auth, postController.showEditForm);
