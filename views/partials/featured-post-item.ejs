@@ -1,0 +1,59 @@
+<section class="featured-article-card">
+  <!-- Author Header -->
+  <div class="smashing-author-header">
+    <div class="smashing-avatar-frame">
+      <% if (post.author && post.author.avatarUrl) { %>
+        <img src="<%= post.author.avatarUrl %>" alt="<%= post.author.username %>" class="smashing-avatar-img" />
+      <% } else { %>
+        <div class="smashing-avatar-initial">
+          <%= post.author ? post.author.username.charAt(0).toUpperCase() : 'A' %>
+        </div>
+      <% } %>
+    </div>
+    <div class="smashing-author-info">
+      <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="smashing-author-name">
+        <%= post.author ? post.author.username : 'Author' %>
+      </a>
+      <span class="smashing-wrote">wrote</span>
+    </div>
+  </div>
+
+  <!-- Giant Featured Title -->
+  <h2 class="featured-article-title">
+    <a href="/posts/<%= post.id %>">
+      <%= post.title %>
+    </a>
+  </h2>
+
+  <!-- Content & Side Meta Row -->
+  <div class="featured-article-content-row">
+    <div class="featured-article-excerpt-col">
+      <span class="featured-article-date-inline">
+        <%= new Date(post.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase() %> —
+      </span>
+      <span class="featured-article-text">
+        <%= post.content.replace(/<[^>]*>/g, '').substring(0, 240) %><%= post.content.replace(/<[^>]*>/g, '').length > 240 ? '…' : '' %>
+      </span>
+    </div>
+
+    <div class="featured-article-meta-col">
+      <div class="featured-meta-line">
+        <i class="bi bi-calendar3" style="color: #d9381e; font-size: 0.9rem;"></i>
+        <span><%= post.readingTime || 1 %> min read</span>
+      </div>
+      <div class="featured-meta-line">
+        <i class="bi bi-chat-left-text" style="color: #d9381e; font-size: 0.9rem;"></i>
+        <a href="/posts/<%= post.id %>#comments" style="color: inherit; text-decoration: underline;">
+          <%= post._count ? post._count.comments : 0 %> comments
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- Read More Footer -->
+  <div class="featured-article-footer">
+    <a href="/posts/<%= post.id %>" class="featured-read-more-btn">
+      Read more…
+    </a>
+  </div>
+</section>

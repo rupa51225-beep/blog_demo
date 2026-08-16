@@ -1,6 +1,61 @@
 import prisma from "../lib/prisma.js";
-const showArticlesPage = async (req, res) => {
+
+const listPost = async (req, res) => {
+    if (req.session.userId) {
+        return res.redirect('/profile/' + req.session.userId);
+    }
+    res.redirect('/');
+};
+
+const getHomePage = async (req, res) => {
     try {
+        const currentUserId = req.session.userId;
+        const [posts, categories, userBookmarks] = await Promise.all([
+            prisma.post.findMany({
+                include: {
+                    author: true,
+                    category: true,
+                    tags: true,
+                    _count: {
+                        select: { comments: true, reactions: true },
+                    },
+                },
+                orderBy: { createdAt: "desc" },
+                take: 6,
+            }),
+            prisma.category.findMany({ orderBy: { name: "asc" } }),
+            currentUserId
+                ? prisma.bookmark.findMany({
+                    where: { userId: currentUserId },
+                    select: { postId: true },
+                })
+                : Promise.resolve([]),
+        ]);
+
+        const bookmarkedPostIds = new Set(userBookmarks.map((b) => b.postId));
+
+        const postsWithDetails = posts.map((post) => ({
+            ...post,
+            readingTime: Math.max(1, Math.ceil(post.content.trim().split(/\s+/).length / 200)),
+            isBookmarked: bookmarkedPostIds.has(post.id),
+        }));
+
+        res.render("index", {
+            title: "Home",
+            posts: postsWithDetails,
+            categories,
+        });
+    } catch (error) {
+        console.error("Error loading home page:", error);
+        res.status(500).send("An error occurred while loading the home page");
+    }
+};
+
+const listArticles = async (req, res) => {
+    try {
+        const POSTS_PER_PAGE = 6;
+        const page = Math.max(1, parseInt(req.query.page) || 1);
+        const skip = (page - 1) * POSTS_PER_PAGE;
         const searchQuery = req.query.search ? req.query.search.trim() : "";
         const categoryId = req.query.category ? parseInt(req.query.category) : null;
         const tagId = req.query.tag ? parseInt(req.query.tag) : null;
@@ -41,6 +96,8 @@ const showArticlesPage = async (req, res) => {
                     },
                 },
                 orderBy,
+                skip,
+                take: POSTS_PER_PAGE,
             }),
             prisma.post.count({ where: whereCondition }),
             prisma.category.findMany({ orderBy: { name: "asc" } }),
@@ -66,7 +123,9 @@ const showArticlesPage = async (req, res) => {
             isBookmarked: bookmarkedPostIds.has(post.id),
         }));
 
-        res.render("posts/articles", {
+        const totalPages = Math.ceil(totalPosts / POSTS_PER_PAGE);
+
+        res.render("articles", {
             title: "Articles",
             posts: postsWithDetails,
             categories,
@@ -75,6 +134,8 @@ const showArticlesPage = async (req, res) => {
             selectedTag: tagId,
             selectedTagObj,
             sortOption: sort,
+            currentPage: page,
+            totalPages,
             totalPosts,
             searchQuery,
         });
@@ -84,8 +145,6 @@ const showArticlesPage = async (req, res) => {
     }
 };
 
-const listPost = showArticlesPage;
-
 
 
 const showCreateForm = async (req, res) => {
@@ -94,8 +153,29 @@ const showCreateForm = async (req, res) => {
     res.render("posts/create", { categories, tags });
 }
 
+const parseTags = (tagsInput) => {
+    if (!tagsInput) return [];
+    const tagArray = Array.isArray(tagsInput)
+        ? tagsInput.flatMap(t => String(t).split(','))
+        : String(tagsInput).split(',');
+
+    const cleanNames = tagArray
+        .map(t => t.trim().replace(/^#/, ''))
+        .filter(t => t.length > 0);
+
+    const uniqueNames = [...new Set(cleanNames)];
+
+    return uniqueNames.map(name => {
+        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || name.toLowerCase();
+        return {
+            where: { name },
+            create: { name, slug }
+        };
+    });
+};
+
 const createPost = async (req, res) => {
-    const { title, content, categoryId, featureImage } = req.body;
+    const { title, content, categoryId, featureImage, tags } = req.body;
     const authorId = req.session.userId;
     if (!authorId) {
         return res.redirect("/auth/login");
@@ -105,6 +185,8 @@ const createPost = async (req, res) => {
         imageVal = imageVal.find(img => img && typeof img === 'string' && img.trim() !== '') || null;
     }
 
+    const tagConnect = parseTags(tags);
+
     const post = await prisma.post.create({
         data: {
             title,
@@ -112,6 +194,7 @@ const createPost = async (req, res) => {
             authorId,
             categoryId: categoryId ? parseInt(categoryId) : null,
             featureImage: imageVal || null,
+            ...(tagConnect.length > 0 ? { tags: { connectOrCreate: tagConnect } } : {})
         }
     });
     res.redirect("/profile/" + authorId);
@@ -220,6 +303,10 @@ const showPost = async (req, res) => {
     const featuredRelated = allRelated.length > 0 ? allRelated[0] : null;
     const latestRelatedPosts = allRelated.slice(1);
 
+    const totalCommentsCount = await prisma.comment.count({
+        where: { postId: post.id }
+    });
+
     res.render("posts/show", {
         post,
         title: post.title,
@@ -229,7 +316,8 @@ const showPost = async (req, res) => {
         userReactions,
         isBookmarked,
         featuredRelated,
-        latestRelatedPosts
+        latestRelatedPosts,
+        totalCommentsCount
     });
 }
 const showEditForm = async (req, res) => {
@@ -250,7 +338,7 @@ const showEditForm = async (req, res) => {
 
 
 const updatePost = async (req, res) => {
-    const { title, content, categoryId, featureImage } = req.body;
+    const { title, content, categoryId, featureImage, tags } = req.body;
     const postId = parseInt(req.params.id);
 
     const post = await prisma.post.findUnique({ where: { id: postId } });
@@ -264,6 +352,8 @@ const updatePost = async (req, res) => {
         imageVal = imageVal.find(img => img && typeof img === 'string' && img.trim() !== '') || null;
     }
 
+    const tagConnect = parseTags(tags);
+
     await prisma.post.update({
         where: { id: postId },
         data: {
@@ -271,6 +361,10 @@ const updatePost = async (req, res) => {
             content,
             categoryId: categoryId ? parseInt(categoryId) : null,
             featureImage: imageVal || null,
+            tags: {
+                set: [],
+                ...(tagConnect.length > 0 ? { connectOrCreate: tagConnect } : {})
+            }
         }
     });
 
@@ -393,6 +487,33 @@ const createComment = async (req, res) => {
     res.redirect("/posts/" + postId + "#comments");
 };
 
+const updateComment = async (req, res) => {
+    const commentId = parseInt(req.params.commentId);
+    const currentUserId = req.session.userId;
+    const content = (req.body.content || "").trim();
+
+    if (!currentUserId) {
+        return res.redirect("/auth/login");
+    }
+
+    const comment = await prisma.comment.findUnique({
+        where: { id: commentId },
+    });
+    if (!comment) return res.redirect("back");
+    if (comment.authorId !== currentUserId) {
+        return res.status(403).send("You are not authorized to edit this comment");
+    }
+
+    if (content) {
+        await prisma.comment.update({
+            where: { id: commentId },
+            data: { content },
+        });
+    }
+
+    res.redirect("/posts/" + comment.postId + "#comment-" + commentId);
+};
+
 const deleteComment = async (req, res) => {
     const commentId = parseInt(req.params.commentId);
     const currentUserId = req.session.userId;
@@ -472,11 +593,20 @@ const deletePost = async (req, res) => {
 }
 
 export default {
-    showArticlesPage,
-    listPost, showCreateForm, createPost, showEditForm, updatePost, deletePost, showPost, toggleFollow,
+    getHomePage,
+    listArticles,
+    listPost,
+    showCreateForm,
+    createPost,
+    showEditForm,
+    updatePost,
+    deletePost,
+    showPost,
+    toggleFollow,
     toggleReaction,
     toggleBookmark,
     createComment,
+    updateComment,
     deleteComment,
     toggleCommentLike,
-}
+};

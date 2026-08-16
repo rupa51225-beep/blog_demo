@@ -1,0 +1,75 @@
+<article class="smashing-article-row">
+  <!-- Author Header -->
+  <div class="smashing-author-header">
+    <div class="smashing-avatar-frame">
+      <% if (post.author && post.author.avatarUrl) { %>
+        <img src="<%= post.author.avatarUrl %>" alt="<%= post.author.username %>" class="smashing-avatar-img" />
+      <% } else { %>
+        <div class="smashing-avatar-initial">
+          <%= post.author ? post.author.username.charAt(0).toUpperCase() : 'A' %>
+        </div>
+      <% } %>
+    </div>
+    <div class="smashing-author-info">
+      <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="smashing-author-name">
+        <%= post.author ? post.author.username : 'Author' %>
+      </a>
+      <span class="smashing-wrote">wrote</span>
+    </div>
+  </div>
+
+  <!-- Title -->
+  <h2 class="smashing-title-large">
+    <a href="/posts/<%= post.id %>">
+      <%= post.title %>
+    </a>
+  </h2>
+
+  <!-- Middle Excerpt & Right Meta Row -->
+  <div class="smashing-content-row">
+    <div class="smashing-excerpt-col">
+      <span class="smashing-date-prefix">
+        <%= new Date(post.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase() %> —
+      </span>
+      <span class="smashing-excerpt-text">
+        <%= post.content.replace(/<[^>]*>/g, '').substring(0, 260) %><%= post.content.replace(/<[^>]*>/g, '').length > 260 ? '…' : '' %>
+      </span>
+    </div>
+
+    <div class="smashing-meta-col">
+      <div class="smashing-meta-line">
+        <i class="bi bi-calendar3" style="color: #d9381e; font-size: 0.85rem;"></i>
+        <span><%= post.readingTime || 1 %> min read</span>
+      </div>
+      <div class="smashing-meta-line">
+        <i class="bi bi-chat-left-text" style="color: #d9381e; font-size: 0.85rem;"></i>
+        <a href="/posts/<%= post.id %>#comments" style="color: inherit; text-decoration: underline;">
+          <%= post._count ? post._count.comments : 0 %> comments
+        </a>
+      </div>
+      <% if (post.category) { %>
+        <div class="smashing-meta-line">
+          <i class="bi bi-folder2-open" style="color: #d9381e; font-size: 0.85rem;"></i>
+          <a href="/articles?category=<%= post.category.id %>" style="color: inherit; font-weight: 700; text-decoration: underline;">
+            <%= post.category.name %>
+          </a>
+        </div>
+      <% } %>
+      <% if (typeof userId !== 'undefined' && post.authorId === userId) { %>
+        <div class="smashing-meta-line" style="margin-top: 4px; gap: 8px;">
+          <a href="/posts/edit/<%= post.id %>" class="smashing-action-btn edit" title="Edit Post"><i class="bi bi-pencil"></i></a>
+          <form action="/posts/delete/<%= post.id %>" method="POST" style="display:inline;" onsubmit="return confirm('Delete post?');">
+            <button type="submit" class="smashing-action-btn delete" title="Delete Post"><i class="bi bi-trash"></i></button>
+          </form>
+        </div>
+      <% } %>
+    </div>
+  </div>
+
+  <!-- Read More Link -->
+  <div class="smashing-footer-link-row">
+    <a href="/posts/<%= post.id %>" class="smashing-read-more-link">
+      Read more…
+    </a>
+  </div>
+</article>

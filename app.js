@@ -45,57 +45,13 @@ import postRoutes from "./routes/postRoute.js";
 import profileRoutes from "./routes/profileRoute.js";
 import postController from "./controller/postController.js";
 
+// Routes
+app.get("/", postController.getHomePage);
+app.get("/articles", postController.listArticles);
+
 app.use("/auth", authRoutes);
 app.use("/posts", postRoutes);
 app.use("/profile", profileRoutes);
-app.get("/articles", postController.showArticlesPage);
-
-app.get("/", async (req, res) => {
-  try {
-    const currentUserId = req.session.userId;
-
-    const [featuredPosts, totalPosts, categories, userBookmarks] = await Promise.all([
-      prisma.post.findMany({
-        take: 6,
-        include: {
-          author: true,
-          category: true,
-          tags: true,
-          _count: {
-            select: { comments: true, reactions: true },
-          },
-        },
-        orderBy: { createdAt: "desc" },
-      }),
-      prisma.post.count(),
-      prisma.category.findMany({ orderBy: { name: "asc" } }),
-      currentUserId
-        ? prisma.bookmark.findMany({
-            where: { userId: currentUserId },
-            select: { postId: true },
-          })
-        : Promise.resolve([]),
-    ]);
-
-    const bookmarkedPostIds = new Set(userBookmarks.map((b) => b.postId));
-
-    const postsWithDetails = featuredPosts.map((post) => ({
-      ...post,
-      readingTime: Math.max(1, Math.ceil(post.content.trim().split(/\s+/).length / 200)),
-      isBookmarked: bookmarkedPostIds.has(post.id),
-    }));
-
-    res.render("index", {
-      title: "Home",
-      posts: postsWithDetails,
-      categories,
-      totalPosts,
-    });
-  } catch (error) {
-    console.error("Error fetching home posts:", error);
-    res.status(500).send("An error occurred while fetching posts");
-  }
-});
 
 // Contact Us GET route
 app.get("/contact", (req, res) => {

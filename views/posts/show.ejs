@@ -398,8 +398,29 @@
               <!-- Content -->
               <div class="post-content"><%- post.content %></div>
 
+              <!-- Category & Tags UI Section -->
+              <% if (post.category || (post.tags && post.tags.length > 0)) { %>
+                <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 32px; padding-top: 20px; border-top: 1px solid var(--divider);">
+                  <% if (post.category) { %>
+                    <a href="/articles?category=<%= post.category.id %>"
+                      style="font-size: 0.82rem; font-weight: 700; color: var(--green-700); background: var(--green-100); border: 1px solid var(--green-300); padding: 4px 14px; border-radius: 50px; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;">
+                      <i class="bi bi-folder2-open"></i> <%= post.category.name %>
+                    </a>
+                  <% } %>
+                  <% if (post.tags && post.tags.length > 0) { %>
+                    <% post.tags.forEach(tag => { %>
+                      <a href="/articles?tag=<%= tag.id %>"
+                        style="font-size: 0.82rem; font-weight: 600; color: var(--dark-600); background: var(--light-gray); border: 1px solid var(--divider); padding: 4px 12px; border-radius: 50px; text-decoration: none; display: inline-flex; align-items: center; gap: 3px; transition: all 0.2s;"
+                        title="Filter by tag #<%= tag.name %>">
+                        <i class="bi bi-hash" style="color: var(--green-600);"></i><%= tag.name %>
+                      </a>
+                    <% }) %>
+                  <% } %>
+                </div>
+              <% } %>
+
               <!-- Medium-style Action Bar (Bottom Inline) -->
-              <div class="medium-action-bar" style="margin-top: 32px; margin-bottom: 16px;">
+              <div class="medium-action-bar" style="margin-top: 24px; margin-bottom: 16px;">
                 <div class="mbar-left">
                   <button type="button"
                     class="sbar-btn sbar-clap-btn <%= (typeof userReactions !== 'undefined' && userReactions.LIKE) ? 'active-clap' : '' %>"
@@ -419,13 +440,13 @@
 
                   <button type="button" class="sbar-btn"
                     onclick="document.getElementById('comments') ? document.getElementById('comments').scrollIntoView({behavior:'smooth'}) : null"
-                    title="Responses">
+                    title="Comments">
                     <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
                       stroke-width="1.8">
                       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
                     </svg>
-                    <span class="count-comments-target">
-                      <%= post.comments ? post.comments.length : 0 %>
+                    <span>
+                      <%= typeof totalCommentsCount !== 'undefined' ? totalCommentsCount : (post.comments ? post.comments.length : 0) %>
                     </span>
                   </button>
                 </div>
@@ -478,7 +499,7 @@
       <section id="comments" style="background: var(--white); border: 1px solid var(--divider); border-radius: 16px; padding: 28px 32px; margin-top: 24px;">
         <h3 style="font-size: 1.25rem; font-weight: 700; color: var(--dark-900); margin-bottom: 20px; display: flex; align-items: center; gap: 8px;">
           <i class="bi bi-chat-left-text" style="color: var(--green-600);"></i>
-          Responses (<%= post.comments ? post.comments.length : 0 %>)
+          Comments (<%= typeof totalCommentsCount !== 'undefined' ? totalCommentsCount : (post.comments ? post.comments.length : 0) %>)
         </h3>
 
         <!-- Comment Form -->
@@ -489,10 +510,10 @@
                 <i class="bi bi-person-fill"></i>
               </div>
               <div style="flex: 1;">
-                <textarea name="content" rows="3" class="form-control" placeholder="What are your thoughts?" required style="border-radius: 12px; border: 1px solid var(--divider); padding: 12px; font-size: 0.92rem; resize: vertical; box-shadow: none;"></textarea>
+                <textarea name="content" rows="3" class="form-control" placeholder="What are your thoughts? Write a comment..." required style="border-radius: 12px; border: 1px solid var(--divider); padding: 12px; font-size: 0.92rem; resize: vertical; box-shadow: none;"></textarea>
                 <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
-                  <button type="submit" class="btn-action" style="background: var(--green-600); color: #fff; border-radius: 50px; padding: 8px 20px; font-weight: 600;">
-                    Respond
+                  <button type="submit" class="btn-action" style="background: var(--green-600); color: #fff; border-radius: 50px; padding: 8px 20px; font-weight: 600; border: none; cursor: pointer;">
+                    Post Comment
                   </button>
                 </div>
               </div>
@@ -501,7 +522,7 @@
         <% } else { %>
           <div style="background: var(--light-gray); border-radius: 12px; padding: 16px; text-align: center; margin-bottom: 28px;">
             <p style="margin: 0; font-size: 0.9rem; color: var(--dark-500);">
-              Please <a href="/auth/login" style="color: var(--green-600); font-weight: 700; text-decoration: none;">log in</a> to leave a response.
+              Please <a href="/auth/login" style="color: var(--green-600); font-weight: 700; text-decoration: none;">log in</a> to leave a comment.
             </p>
           </div>
         <% } %>
@@ -509,12 +530,12 @@
         <!-- Comments List -->
         <% if (!post.comments || post.comments.length === 0) { %>
           <p style="color: var(--dark-400); font-size: 0.9rem; font-style: italic; text-align: center; margin: 20px 0;">
-            No responses yet. Be the first to share your thoughts!
+            No comments yet. Be the first to share your thoughts!
           </p>
         <% } else { %>
           <div style="display: flex; flex-direction: column; gap: 24px;">
             <% post.comments.forEach(comment => { %>
-              <div style="border-bottom: 1px solid var(--divider); padding-bottom: 20px;">
+              <div id="comment-<%= comment.id %>" style="border-bottom: 1px solid var(--divider); padding-bottom: 20px;">
                 <!-- Parent Comment Header -->
                 <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px;">
                   <div style="display: flex; align-items: center; gap: 10px;">
@@ -530,24 +551,44 @@
                       </div>
                     </div>
                   </div>
+
+                  <!-- Comment Author Actions (Edit & Delete) -->
                   <% if (typeof userId !== 'undefined' && comment.authorId === userId) { %>
-                    <form action="/posts/comments/<%= comment.id %>/delete" method="POST" style="margin: 0;">
-                      <button type="submit" onclick="return confirm('Delete this response?')" style="background: none; border: none; color: #ef4444; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px;">
-                        <i class="bi bi-trash"></i> Delete
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                      <button type="button" onclick="toggleEditForm(<%= comment.id %>)" style="background: none; border: none; color: var(--green-600); font-size: 0.8rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 0;">
+                        <i class="bi bi-pencil-square"></i> Edit
                       </button>
-                    </form>
+                      <form action="/posts/comments/<%= comment.id %>/delete" method="POST" style="margin: 0;">
+                        <button type="submit" onclick="return confirm('Delete this comment?')" style="background: none; border: none; color: #ef4444; font-size: 0.8rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 4px; padding: 0;">
+                          <i class="bi bi-trash"></i> Delete
+                        </button>
+                      </form>
+                    </div>
                   <% } %>
                 </div>
 
                 <!-- Comment Content -->
-                <div style="font-size: 0.92rem; color: var(--dark-700); line-height: 1.55; padding-left: 44px; margin-bottom: 10px;">
+                <div id="comment-content-<%= comment.id %>" style="font-size: 0.92rem; color: var(--dark-700); line-height: 1.55; padding-left: 44px; margin-bottom: 10px;">
                   <%= comment.content %>
                 </div>
 
-                <!-- Comment Action Buttons (Like & Reply) -->
+                <!-- Inline Edit Form (Hidden by default) -->
+                <% if (typeof userId !== 'undefined' && comment.authorId === userId) { %>
+                  <div id="edit-form-<%= comment.id %>" style="display: none; margin: 10px 0 14px 44px; padding: 14px; background: var(--light-gray); border-radius: 12px; border: 1px solid var(--divider);">
+                    <form action="/posts/comments/<%= comment.id %>/edit" method="POST">
+                      <textarea name="content" rows="2" class="form-control" required style="border-radius: 8px; border: 1px solid var(--divider); padding: 8px 12px; font-size: 0.88rem; width: 100%; resize: vertical; box-shadow: none;"><%= comment.content %></textarea>
+                      <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
+                        <button type="button" onclick="toggleEditForm(<%= comment.id %>)" style="background: transparent; border: 1px solid var(--divider); border-radius: 50px; padding: 5px 14px; font-size: 0.8rem; color: var(--dark-500); cursor: pointer;">Cancel</button>
+                        <button type="submit" style="background: var(--green-600); color: #fff; border: none; border-radius: 50px; padding: 5px 16px; font-size: 0.8rem; font-weight: 600; cursor: pointer;">Save Changes</button>
+                      </div>
+                    </form>
+                  </div>
+                <% } %>
+
+                <!-- Comment Action Buttons (Like / React & Reply) -->
                 <% const isLiked = comment.likes && typeof userId !== 'undefined' && comment.likes.some(l => l.userId === userId); %>
                 <div style="padding-left: 44px; display: flex; align-items: center; gap: 16px;">
-                  <button type="button" id="comment-like-btn-<%= comment.id %>" onclick="handleCommentLike(<%= comment.id %>)" style="background: none; border: none; font-size: 0.82rem; font-weight: 600; color: <%= isLiked ? '#ef4444' : 'var(--dark-400)' %>; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 0;">
+                  <button type="button" id="comment-like-btn-<%= comment.id %>" onclick="handleCommentLike(<%= comment.id %>)" style="background: none; border: none; font-size: 0.82rem; font-weight: 600; color: <%= isLiked ? '#ef4444' : 'var(--dark-400)' %>; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; padding: 0;" title="Like comment">
                     <i id="comment-like-icon-<%= comment.id %>" class="bi <%= isLiked ? 'bi-heart-fill' : 'bi-heart' %>"></i>
                     <span id="comment-like-count-<%= comment.id %>"><%= comment.likes ? comment.likes.length : 0 %></span>
                   </button>
@@ -567,7 +608,7 @@
                       </div>
                       <div style="display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px;">
                         <button type="button" onclick="toggleReplyForm(<%= comment.id %>)" style="background: var(--light-gray); border: none; border-radius: 50px; padding: 6px 14px; font-size: 0.8rem; font-weight: 600; color: var(--dark-500); cursor: pointer;">Cancel</button>
-                        <button type="submit" class="btn-action" style="background: var(--green-600); color: #fff; border-radius: 50px; padding: 6px 16px; font-size: 0.8rem; font-weight: 600;">Reply</button>
+                        <button type="submit" class="btn-action" style="background: var(--green-600); color: #fff; border-radius: 50px; padding: 6px 16px; font-size: 0.8rem; font-weight: 600; border: none; cursor: pointer;">Reply</button>
                       </div>
                     </form>
                   <% } else { %>
@@ -581,7 +622,7 @@
                 <% if (comment.replies && comment.replies.length > 0) { %>
                   <div style="margin-left: 44px; margin-top: 16px; border-left: 2px solid var(--divider); padding-left: 16px; display: flex; flex-direction: column; gap: 14px;">
                     <% comment.replies.forEach(reply => { %>
-                      <div>
+                      <div id="comment-<%= reply.id %>">
                         <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 4px;">
                           <div style="display: flex; align-items: center; gap: 8px;">
                             <div style="width: 26px; height: 26px; border-radius: 50%; background: var(--dark-800); color: var(--green-400); font-weight: 700; font-size: 0.72rem; display: flex; align-items: center; justify-content: center;">
@@ -594,20 +635,44 @@
                               <%= new Date(reply.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) %>
                             </span>
                           </div>
+
+                          <!-- Reply Author Actions (Edit & Delete) -->
                           <% if (typeof userId !== 'undefined' && reply.authorId === userId) { %>
-                            <form action="/posts/comments/<%= reply.id %>/delete" method="POST" style="margin: 0;">
-                              <button type="submit" onclick="return confirm('Delete reply?')" style="background: none; border: none; color: #ef4444; font-size: 0.75rem; font-weight: 600; cursor: pointer;">
-                                <i class="bi bi-trash"></i>
+                            <div style="display: flex; align-items: center; gap: 10px;">
+                              <button type="button" onclick="toggleEditForm(<%= reply.id %>)" style="background: none; border: none; color: var(--green-600); font-size: 0.75rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; padding: 0;">
+                                <i class="bi bi-pencil-square"></i> Edit
                               </button>
-                            </form>
+                              <form action="/posts/comments/<%= reply.id %>/delete" method="POST" style="margin: 0;">
+                                <button type="submit" onclick="return confirm('Delete reply?')" style="background: none; border: none; color: #ef4444; font-size: 0.75rem; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 3px; padding: 0;">
+                                  <i class="bi bi-trash"></i> Delete
+                                </button>
+                              </form>
+                            </div>
                           <% } %>
                         </div>
-                        <div style="font-size: 0.88rem; color: var(--dark-700); line-height: 1.5; padding-left: 34px; margin-bottom: 6px;">
+
+                        <!-- Reply Content -->
+                        <div id="comment-content-<%= reply.id %>" style="font-size: 0.88rem; color: var(--dark-700); line-height: 1.5; padding-left: 34px; margin-bottom: 6px;">
                           <%= reply.content %>
                         </div>
+
+                        <!-- Reply Edit Form (Hidden by default) -->
+                        <% if (typeof userId !== 'undefined' && reply.authorId === userId) { %>
+                          <div id="edit-form-<%= reply.id %>" style="display: none; margin: 8px 0 10px 34px; padding: 12px; background: var(--light-gray); border-radius: 10px; border: 1px solid var(--divider);">
+                            <form action="/posts/comments/<%= reply.id %>/edit" method="POST">
+                              <textarea name="content" rows="2" class="form-control" required style="border-radius: 8px; border: 1px solid var(--divider); padding: 8px 10px; font-size: 0.84rem; width: 100%; resize: vertical; box-shadow: none;"><%= reply.content %></textarea>
+                              <div style="display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px;">
+                                <button type="button" onclick="toggleEditForm(<%= reply.id %>)" style="background: transparent; border: 1px solid var(--divider); border-radius: 50px; padding: 4px 10px; font-size: 0.75rem; color: var(--dark-500); cursor: pointer;">Cancel</button>
+                                <button type="submit" style="background: var(--green-600); color: #fff; border: none; border-radius: 50px; padding: 4px 12px; font-size: 0.75rem; font-weight: 600; cursor: pointer;">Save</button>
+                              </div>
+                            </form>
+                          </div>
+                        <% } %>
+
+                        <!-- Reply Like -->
                         <% const isReplyLiked = reply.likes && typeof userId !== 'undefined' && reply.likes.some(l => l.userId === userId); %>
                         <div style="padding-left: 34px;">
-                          <button type="button" id="comment-like-btn-<%= reply.id %>" onclick="handleCommentLike(<%= reply.id %>)" style="background: none; border: none; font-size: 0.78rem; font-weight: 600; color: <%= isReplyLiked ? '#ef4444' : 'var(--dark-400)' %>; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 0;">
+                          <button type="button" id="comment-like-btn-<%= reply.id %>" onclick="handleCommentLike(<%= reply.id %>)" style="background: none; border: none; font-size: 0.78rem; font-weight: 600; color: <%= isReplyLiked ? '#ef4444' : 'var(--dark-400)' %>; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; padding: 0;" title="Like reply">
                             <i id="comment-like-icon-<%= reply.id %>" class="bi <%= isReplyLiked ? 'bi-heart-fill' : 'bi-heart' %>"></i>
                             <span id="comment-like-count-<%= reply.id %>"><%= reply.likes ? reply.likes.length : 0 %></span>
                           </button>
@@ -833,6 +898,21 @@
           if (input) input.focus();
         } else {
           form.style.display = 'none';
+        }
+      }
+
+      function toggleEditForm(commentId) {
+        const form = document.getElementById('edit-form-' + commentId);
+        const content = document.getElementById('comment-content-' + commentId);
+        if (!form) return;
+        if (form.style.display === 'none' || !form.style.display) {
+          form.style.display = 'block';
+          if (content) content.style.display = 'none';
+          const input = form.querySelector('textarea');
+          if (input) input.focus();
+        } else {
+          form.style.display = 'none';
+          if (content) content.style.display = 'block';
         }
       }
     </script>

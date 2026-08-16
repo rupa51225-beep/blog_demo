@@ -1,0 +1,54 @@
+<article class="editorial-post-item">
+  <!-- Author Row: Avatar + Name + wrote -->
+  <div class="editorial-author-row">
+    <div class="editorial-avatar-box">
+      <% if (post.author && post.author.avatarUrl) { %>
+        <img src="<%= post.author.avatarUrl %>" alt="<%= post.author.username %>" class="editorial-avatar-img" />
+      <% } else { %>
+        <div class="editorial-avatar-initial">
+          <%= post.author ? post.author.username.charAt(0).toUpperCase() : 'A' %>
+        </div>
+      <% } %>
+    </div>
+    <div class="editorial-author-meta">
+      <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="editorial-author-name">
+        <%= post.author ? post.author.username : 'Author' %>
+      </a>
+      <span class="editorial-author-wrote">wrote</span>
+    </div>
+  </div>
+
+  <!-- Big Bold Title -->
+  <h2 class="editorial-post-title">
+    <a href="/posts/<%= post.id %>">
+      <%= post.title %>
+    </a>
+  </h2>
+
+  <!-- Clean Editorial Excerpt -->
+  <p class="editorial-post-excerpt">
+    <%= post.content.replace(/<[^>]*>/g, '').substring(0, 220) %><%= post.content.replace(/<[^>]*>/g, '').length > 220 ? '…' : '' %>
+  </p>
+
+  <!-- Footer Meta: Pin Icon + Uppercase Date + in Category/Tags -->
+  <div class="editorial-post-footer">
+    <span class="editorial-footer-pin"><i class="bi bi-pin-angle-fill"></i></span>
+    <span class="editorial-footer-date">
+      <%= new Date(post.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase() %>
+    </span>
+    <% if (post.category || (post.tags && post.tags.length > 0)) { %>
+      <span class="editorial-footer-in">in</span>
+      <span class="editorial-footer-cats">
+        <% if (post.category) { %>
+          <a href="/articles?category=<%= post.category.id %>"><%= post.category.name %></a>
+        <% } %>
+        <% if (post.tags && post.tags.length > 0) { %>
+          <% post.tags.forEach((tag, idx) => { %>
+            <% if (post.category || idx > 0) { %>, <% } %>
+            <a href="/articles?tag=<%= tag.id %>">#<%= tag.name %></a>
+          <% }) %>
+        <% } %>
+      </span>
+    <% } %>
+  </div>
+</article>

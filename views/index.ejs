@@ -7,7 +7,7 @@
   <meta name="description"
     content="Poulls Blog — Discover, read, and share inspiring stories from our community of writers." />
   <title>
-    <%= title || "Home" %> — Poulls Blog
+    <%= typeof title !== 'undefined' ? title : "Home" %> — Poulls Blog
   </title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -22,190 +22,86 @@
   <!-- Site Navigation -->
   <%- include('partials/header') %>
 
-    <main>
-      <!-- ─────────────────────────────────────────────────────────────
-         HERO SECTION (FULL SCREEN WITH MARGIN / PADDING)
+  <main>
+    <!-- ─────────────────────────────────────────────────────────────
+         HERO SECTION
     ───────────────────────────────────────────────────────────── -->
-      <div class="hero-wrapper">
-        <section class="hero-banner">
-          <div class="hero-pill-badge">
-            <i class="bi bi-journal-richtext"></i> Community Blog & Stories
-          </div>
-          <h1 class="hero-title">Read. Write. <span style="color: var(--accent-light);">Inspire.</span></h1>
-          <p class="hero-subtitle">
-            Explore thought-provoking articles, tutorials, and stories written by our vibrant community of creators and
-            writers.
-          </p>
-          <div class="hero-actions">
-            <a href="/articles" class="btn-pill-green">
-              <i class="bi bi-compass"></i> Explore Articles
+    <div class="hero-wrapper">
+      <section class="hero-banner">
+        <div class="hero-pill-badge">
+          <i class="bi bi-journal-richtext"></i> Community Blog & Stories
+        </div>
+        <h1 class="hero-title">Read. Write. <span style="color: var(--accent-light);">Inspire.</span></h1>
+        <p class="hero-subtitle">
+          Explore thought-provoking articles, tutorials, and stories written by our vibrant community of creators and writers.
+        </p>
+        <div class="hero-actions">
+          <% if (typeof userId !== 'undefined' && userId) { %>
+            <a href="/posts/new" class="btn-pill-green">
+              <i class="bi bi-pencil-square"></i> Write a Story
             </a>
-            <% if (typeof userId !=='undefined' && userId) { %>
-              <a href="/posts/new" class="btn-pill-green" style="background: rgba(255,255,255,0.2); backdrop-filter: blur(8px);">
-                <i class="bi bi-pencil-square"></i> Write a Story
-              </a>
-              <% } else { %>
-                <a href="/auth/login" class="btn-pill-green" style="background: rgba(255,255,255,0.2); backdrop-filter: blur(8px);">
-                  <i class="bi bi-box-arrow-in-right"></i> Join & Write
-                </a>
-                <% } %>
-          </div>
-        </section>
-      </div>
-
-      <!-- ─────────────────────────────────────────────────────────────
-         CATEGORY SHOWCASE SECTION
-    ───────────────────────────────────────────────────────────── -->
-      <% if (typeof categories !== 'undefined' && categories && categories.length > 0) { %>
-        <section class="section-container" style="margin-top: -20px; margin-bottom: 40px;">
-          <span class="section-tag" style="margin-bottom: 4px;">Topics & Themes</span>
-          <h2 class="section-title" style="margin-bottom: 20px;">Browse By Category</h2>
-          <div style="display: flex; gap: 12px; flex-wrap: wrap;">
-            <% categories.forEach(cat => { %>
-              <a href="/articles?category=<%= cat.id %>"
-                style="display: inline-flex; align-items: center; gap: 8px; background: var(--bg-white); border: 1px solid var(--border-light); padding: 10px 18px; border-radius: var(--radius-pill); font-weight: 600; font-size: 0.9rem; color: var(--text-dark); transition: all 0.2s ease; box-shadow: var(--shadow-sm);"
-                onmouseover="this.style.borderColor='var(--primary-green)'; this.style.color='var(--primary-green)'; this.style.transform='translateY(-2px)';"
-                onmouseout="this.style.borderColor='var(--border-light)'; this.style.color='var(--text-dark)'; this.style.transform='translateY(0)';">
-                <i class="bi bi-folder2-open" style="color: var(--primary-green);"></i>
-                <%= cat.name %>
-              </a>
-            <% }) %>
-          </div>
-        </section>
-      <% } %>
-
-      <!-- ─────────────────────────────────────────────────────────────
-         FEATURED BLOG POSTS SHOWCASE
-    ───────────────────────────────────────────────────────────── -->
-      <section class="section-container" style="margin-bottom: 64px;">
-        <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px;">
-          <div>
-            <span class="section-tag" style="margin-bottom: 4px;">Featured Stories</span>
-            <h2 class="section-title">Latest Highlights</h2>
-          </div>
-          <a href="/articles" class="btn-pill-green" style="font-size: 0.88rem; padding: 8px 18px;">
-            View All Articles <i class="bi bi-arrow-right"></i>
+          <% } else { %>
+            <a href="/auth/login" class="btn-pill-green">
+              <i class="bi bi-box-arrow-in-right"></i> Join & Write
+            </a>
+          <% } %>
+          <a href="/articles" class="btn-pill-green"
+            style="background: rgba(255,255,255,0.2); backdrop-filter: blur(8px);">
+            <i class="bi bi-grid-fill"></i> Browse Articles
           </a>
         </div>
-
-        <% if (!posts || posts.length === 0) { %>
-          <div
-            style="text-align: center; padding: 64px 24px; background: var(--bg-white); border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
-            <i class="bi bi-journal-x" style="font-size: 3rem; color: var(--text-muted);"></i>
-            <h3 style="margin-top: 16px; font-weight: 700; color: var(--text-dark);">No Articles Yet</h3>
-            <p style="margin-top: 6px; color: var(--text-muted); font-size: 0.95rem;">Be the first one to publish a story on Poulls Blog!</p>
-            <a href="/posts/new" class="btn-pill-green" style="margin-top: 20px; display: inline-flex;">
-              <i class="bi bi-pencil-square"></i> Write First Story
-            </a>
-          </div>
-        <% } else { %>
-
-          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 28px;">
-            <% posts.forEach(post => { %>
-              <article class="eco-card">
-                <% if (post.featureImage) { %>
-                  <a href="/posts/<%= post.id %>">
-                    <img src="<%= post.featureImage %>" alt="<%= post.title %>" class="eco-card-image" />
-                  </a>
-                <% } else { %>
-                  <a href="/posts/<%= post.id %>">
-                    <div
-                      style="height: 180px; background: linear-gradient(135deg, var(--bg-light-green) 0%, var(--bg-mint) 100%); display: flex; align-items: center; justify-content: center; color: var(--primary-green);">
-                      <i class="bi bi-journal-text" style="font-size: 3rem; opacity: 0.6;"></i>
-                    </div>
-                  </a>
-                <% } %>
-                <div class="eco-card-body">
-                  <div
-                    style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; flex-wrap: wrap; gap: 6px;">
-                    <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
-                      <% if (post.category) { %>
-                        <a href="/articles?category=<%= post.category.id %>"
-                          style="font-size: 0.72rem; font-weight: 700; color: var(--primary-green); background: var(--bg-light-green); border: 1px solid var(--border-green); padding: 2px 10px; border-radius: var(--radius-pill); text-decoration: none; text-transform: uppercase; letter-spacing: 0.04em;"
-                          title="Filter by category <%= post.category.name %>">
-                          <i class="bi bi-folder2-open"></i>
-                          <%= post.category.name %>
-                        </a>
-                      <% } %>
-                    </div>
-
-                    <span
-                      style="font-size: 0.73rem; color: var(--text-muted); display: inline-flex; align-items: center; gap: 8px; margin-left: auto;">
-                      <span><i class="bi bi-clock"></i>
-                        <%= post.readingTime || 1 %> min read
-                      </span>
-                      <span><i class="bi bi-eye"></i>
-                        <%= post.viewsCount || 0 %>
-                      </span>
-                    </span>
-                  </div>
-
-                  <h3 class="eco-card-title">
-                    <a href="/posts/<%= post.id %>"
-                      style="color: var(--text-dark); transition: color 0.2s;">
-                      <%= post.title %>
-                    </a>
-                  </h3>
-                  <p class="eco-card-desc">
-                    <%= post.content.replace(/<[^>]*>/g, '').substring(0, 130) %><%=
-                        post.content.replace(/<[^>]*>/g, '').length > 130 ? '…' : '' %>
-                  </p>
-
-                  <div
-                    style="border-top: 1px solid var(--border-light); padding-top: 14px; margin-top: auto; display: flex; align-items: center; justify-content: space-between;">
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                      <div
-                        style="width: 32px; height: 32px; border-radius: 50%; background: var(--text-dark); color: var(--accent-light); font-weight: 700; font-size: 0.8rem; display: flex; align-items: center; justify-content: center;">
-                        <%= post.author ? post.author.username.charAt(0).toUpperCase() : 'A' %>
-                      </div>
-                      <div>
-                        <div
-                          style="font-size: 0.82rem; font-weight: 600; margin-top: 2px; color: var(--text-dark)">
-                          <%= post.author ? post.author.username : 'Author' %>
-                        </div>
-                        <div style="font-size: 0.72rem; color: var(--text-muted);">
-                          <%= post.createdAt.toLocaleDateString('en-US', { month:'short', day:'numeric' }) %>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div style="display: flex; align-items: center; gap: 8px;">
-                      <span
-                        style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted); display: inline-flex; align-items: center; gap: 3px;"
-                        title="Reactions">
-                        <i class="bi bi-heart-fill" style="color: #ef4444;"></i>
-                        <%= post._count ? post._count.reactions : 0 %>
-                      </span>
-                      <span
-                        style="font-size: 0.78rem; font-weight: 600; color: var(--text-muted); display: inline-flex; align-items: center; gap: 3px;"
-                        title="Comments">
-                        <i class="bi bi-chat-left-text" style="color: var(--primary-green);"></i>
-                        <%= post._count ? post._count.comments : 0 %>
-                      </span>
-                      <a href="/posts/<%= post.id %>" class="btn-pill-green"
-                        style="font-size: 0.78rem; padding: 6px 12px;">
-                        Read <i class="bi bi-arrow-right-short"></i>
-                      </a>
-                    </div>
-                  </div>
-                </div>
-              </article>
-            <% }) %>
-          </div>
-
-          <!-- Bottom CTA to Explore All Articles -->
-          <div style="text-align: center; margin-top: 48px;">
-            <a href="/articles" class="btn-pill-green" style="padding: 14px 32px; font-size: 1rem; font-weight: 700; display: inline-flex; gap: 8px; align-items: center;">
-              Discover All Stories & Articles <i class="bi bi-arrow-right"></i>
-            </a>
-          </div>
-
-        <% } %>
       </section>
-    </main>
+    </div>
 
-    <!-- Site Footer -->
-    <%- include('partials/footer') %>
+    <!-- ─────────────────────────────────────────────────────────────
+         EDITORIAL LATEST POSTS FEED
+    ───────────────────────────────────────────────────────────── -->
+    <div class="editorial-feed-wrapper">
+      <!-- Section Header -->
+      <div style="display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 36px; padding-bottom: 16px; border-bottom: 2px solid var(--border-light); flex-wrap: wrap; gap: 16px;">
+        <div>
+          <span style="font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; color: var(--primary-green); display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+            <i class="bi bi-sparkles"></i> Fresh Stories & Insights
+          </span>
+          <h2 style="font-size: 2rem; font-weight: 800; color: var(--text-dark); letter-spacing: -0.02em;">
+            Latest Articles
+          </h2>
+        </div>
+        <a href="/articles" style="font-size: 0.9rem; font-weight: 700; color: var(--primary-green); text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+          View all articles <i class="bi bi-arrow-right"></i>
+        </a>
+      </div>
+
+      <% if (!posts || posts.length === 0) { %>
+        <div
+          style="text-align: center; padding: 64px 24px; background: var(--bg-white); border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
+          <i class="bi bi-journal-x" style="font-size: 3rem; color: var(--text-muted);"></i>
+          <h3 style="margin-top: 16px; font-weight: 700; color: var(--text-dark);">No Articles Yet</h3>
+          <p style="margin-top: 6px; color: var(--text-muted); font-size: 0.95rem;">Be the first writer to publish an article on our platform!</p>
+          <a href="/posts/new" class="btn-pill-green" style="margin-top: 20px; display: inline-flex;">
+            <i class="bi bi-pencil-square"></i> Create Post
+          </a>
+        </div>
+      <% } else { %>
+        <!-- 2-Column Editorial Grid matching design -->
+        <div class="editorial-feed-grid">
+          <% posts.forEach((post, idx) => { %>
+            <%- include('partials/home-post-item', { post, index: idx }) %>
+          <% }) %>
+        </div>
+
+        <!-- View All Articles Link -->
+        <div style="text-align: center; margin-top: 56px; border-top: 1px solid var(--border-light); padding-top: 36px;">
+          <a href="/articles" class="btn-pill-green" style="padding: 12px 32px; font-size: 0.95rem;">
+            Explore All Articles <i class="bi bi-arrow-right"></i>
+          </a>
+        </div>
+      <% } %>
+    </div>
+  </main>
+
+  <!-- Site Footer -->
+  <%- include('partials/footer') %>
 
 </body>
 

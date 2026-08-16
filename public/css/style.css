@@ -31,6 +31,9 @@
   --radius-md: 16px;
   --radius-lg: 24px;
   --radius-pill: 50px;
+
+  --font-title: 'Mija', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+  --font-body: 'Elena', Georgia, Cambria, 'Times New Roman', Times, serif;
 }
 
 *,
@@ -594,10 +597,12 @@ a {
 }
 
 .eco-card-title {
-  font-size: 1.25rem;
-  font-weight: 700;
+  font-family: var(--font-title);
+  font-size: 1.28rem;
+  font-weight: 800;
   color: var(--text-dark);
   margin-bottom: 10px;
+  letter-spacing: -0.015em;
 }
 
 .eco-card-desc {
@@ -1006,3 +1011,256 @@ a {
   background-color: #fef2f2;
   color: #b91c1c;
 }
+
+/* ─────────────────────────────────────────────────────────────
+   EDITORIAL / SMASHING STYLE FEED (HOME PAGE)
+   Adapted to website's eco-green color palette
+───────────────────────────────────────────────────────────── */
+.editorial-feed-wrapper {
+  max-width: 1320px;
+  margin: 40px auto 60px;
+  padding: 0 24px;
+}
+
+.editorial-feed-container {
+  display: flex;
+  gap: 36px;
+  align-items: stretch;
+}
+
+/* Vertical Sidebar Label on Left */
+.editorial-sidebar-label {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  flex-shrink: 0;
+  width: 36px;
+  padding-top: 10px;
+}
+
+.editorial-vertical-line {
+  width: 1.5px;
+  height: 40px;
+  background: var(--border-light);
+}
+
+.editorial-vertical-line.bottom {
+  flex: 1;
+  min-height: 50px;
+  margin-top: 12px;
+}
+
+.editorial-vertical-text {
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--text-dark);
+  margin: 14px 0;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* 2-Column Grid for Editorial Posts */
+.editorial-feed-grid {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 48px;
+  row-gap: 56px;
+}
+
+@media (max-width: 900px) {
+  .editorial-feed-container {
+    flex-direction: column;
+    gap: 20px;
+  }
+  .editorial-sidebar-label {
+    flex-direction: row;
+    width: 100%;
+    height: auto;
+    padding-top: 0;
+    gap: 12px;
+  }
+  .editorial-vertical-text {
+    writing-mode: horizontal-tb;
+    transform: none;
+    letter-spacing: 0.15em;
+    margin: 0;
+  }
+  .editorial-vertical-line {
+    width: 30px;
+    height: 1.5px;
+  }
+  .editorial-vertical-line.bottom {
+    flex: 1;
+    height: 1.5px;
+    margin-top: 0;
+  }
+  .editorial-feed-grid {
+    grid-template-columns: 1fr;
+    row-gap: 40px;
+  }
+}
+
+/* Editorial Post Item */
+.editorial-post-item {
+  display: flex;
+  flex-direction: column;
+}
+
+.editorial-author-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 14px;
+}
+
+.editorial-avatar-box {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, var(--primary-green) 0%, var(--primary-green-dark) 100%);
+  padding: 3px;
+  box-shadow: 0 4px 14px rgba(22, 163, 74, 0.28);
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.2s ease;
+}
+
+.editorial-post-item:hover .editorial-avatar-box {
+  transform: rotate(-4deg) scale(1.05);
+}
+
+.editorial-avatar-img {
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+  object-fit: cover;
+  background: #fff;
+}
+
+.editorial-avatar-initial {
+  width: 100%;
+  height: 100%;
+  border-radius: 11px;
+  background: #fff;
+  color: var(--primary-green);
+  font-size: 1.25rem;
+  font-weight: 800;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.editorial-author-meta {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.editorial-author-name {
+  font-family: var(--font-title);
+  font-size: 1.08rem;
+  font-weight: 800;
+  color: var(--primary-green);
+  text-decoration: none;
+  transition: color 0.2s;
+  letter-spacing: -0.01em;
+}
+
+.editorial-author-name:hover {
+  color: var(--primary-green-hover);
+  text-decoration: underline;
+}
+
+.editorial-author-wrote {
+  font-family: var(--font-title);
+  font-size: 0.95rem;
+  font-style: italic;
+  color: #6b7280;
+  font-weight: 400;
+}
+
+.editorial-post-title {
+  font-family: var(--font-title);
+  font-size: 1.7rem;
+  font-weight: 800;
+  line-height: 1.22;
+  letter-spacing: -0.02em;
+  margin-bottom: 12px;
+}
+
+.editorial-post-title a {
+  font-family: var(--font-title);
+  color: var(--text-dark);
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.editorial-post-title a:hover {
+  color: var(--primary-green);
+}
+
+.editorial-post-excerpt {
+  font-family: var(--font-body);
+  font-size: 1.05rem;
+  line-height: 1.68;
+  color: #374151;
+  margin-bottom: 18px;
+  display: -webkit-box;
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.editorial-post-footer {
+  margin-top: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.82rem;
+  color: #6b7280;
+  flex-wrap: wrap;
+  padding-top: 6px;
+}
+
+.editorial-footer-pin {
+  color: var(--primary-green);
+  font-size: 0.85rem;
+  margin-right: 2px;
+  transform: rotate(-30deg);
+  display: inline-block;
+}
+
+.editorial-footer-date {
+  text-transform: uppercase;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+}
+
+.editorial-footer-in {
+  font-style: italic;
+  color: #9ca3af;
+  margin: 0 2px;
+}
+
+.editorial-footer-cats a {
+  font-weight: 800;
+  color: var(--text-dark);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  transition: color 0.2s;
+}
+
+.editorial-footer-cats a:hover {
+  color: var(--primary-green);
+}
