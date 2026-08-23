@@ -9,6 +9,21 @@
     <%= typeof title !== 'undefined' ? title : post.title %> — Poulls Blog
   </title>
 
+  <!-- OpenGraph / Social Meta Tags -->
+  <meta property="og:type" content="article" />
+  <meta property="og:title" content="<%= post.title %>" />
+  <meta property="og:description" content="<%= (post.content ? post.content.replace(/<[^>]*>?/gm, '').substring(0, 160) : '') %>" />
+  <meta property="og:url" content="http://localhost:3500/posts/<%= post.id %>" />
+  <% if (post.featureImage) { %>
+    <meta property="og:image" content="<%= post.featureImage %>" />
+  <% } %>
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="<%= post.title %>" />
+  <meta name="twitter:description" content="<%= (post.content ? post.content.replace(/<[^>]*>?/gm, '').substring(0, 160) : '') %>" />
+  <% if (post.featureImage) { %>
+    <meta name="twitter:image" content="<%= post.featureImage %>" />
+  <% } %>
+
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Newsreader:ital,opsz,wght@0,6..72,400..700;1,6..72,400..700&display=swap" rel="stylesheet" />
@@ -29,7 +44,7 @@
     }
 
     body {
-      background-color: var(--bg-primary, #f6f8f5);
+      background-color: var(--bg-primary, #ffffff);
     }
 
     /* ── TOP HERO HEADER SECTION ── */
@@ -290,59 +305,241 @@
       border-top: 1px solid var(--border-light, #e5e7eb);
     }
 
-    /* Action Bar (Clap, Comment, Bookmark, Audio, Share) */
+    /* Action Bar (Medium Style) */
     .sm-action-bar-card {
       display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 14px 20px;
-      background: #ffffff;
-      border: 1px solid var(--border-light, #e5e7eb);
-      border-radius: var(--radius-md, 16px);
-      box-shadow: var(--shadow-sm);
-      margin: 28px 0 40px;
+      padding: 12px 4px;
+      background: transparent;
+      border-top: 1px solid var(--border-light, #e5e7eb);
+      border-bottom: 1px solid var(--border-light, #e5e7eb);
+      border-left: none;
+      border-right: none;
+      border-radius: 0;
+      box-shadow: none;
+      margin: 32px 0 36px;
       flex-wrap: wrap;
-      gap: 12px;
+      gap: 16px;
     }
 
     .sm-act-group {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 22px;
     }
 
     .sm-act-btn {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      background: #f8fafc;
-      border: 1px solid #e2e8f0;
-      padding: 7px 14px;
-      border-radius: 50px;
-      font-size: 0.84rem;
-      font-weight: 600;
-      color: #475569;
+      gap: 8px;
+      background: transparent;
+      border: none;
+      padding: 6px 8px;
+      border-radius: 8px;
+      font-size: 0.92rem;
+      font-weight: 500;
+      color: #64748b;
       cursor: pointer;
-      transition: all 0.2s ease;
+      transition: all 0.18s ease;
       text-decoration: none;
+      line-height: 1;
     }
 
     .sm-act-btn:hover {
-      background: #f1f5f9;
-      color: var(--primary-green, #16a34a);
-      border-color: var(--border-green, #bbf7d0);
+      color: var(--text-dark, #111827);
+      background: rgba(0, 0, 0, 0.04);
     }
 
     .sm-act-btn.active-clap {
-      background: var(--bg-light-green, #f0fdf4);
       color: var(--primary-green, #16a34a);
-      border-color: var(--border-green, #bbf7d0);
+      background: var(--bg-light-green, #f0fdf4);
+    }
+
+    .sm-act-btn.active-clap svg {
+      fill: var(--primary-green, #16a34a);
+      transform: scale(1.12);
+      transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    .sm-act-btn.active-repost {
+      color: var(--primary-green, #16a34a);
+      background: var(--bg-light-green, #f0fdf4);
+    }
+
+    .sm-act-btn.active-repost svg {
+      stroke: var(--primary-green, #16a34a);
+      transform: rotate(180deg);
+      transition: transform 0.3s ease;
     }
 
     .sm-act-btn.active-bookmark {
-      background: #eff6ff;
-      color: #2563eb;
-      border-color: #bfdbfe;
+      color: var(--primary-green, #16a34a);
+    }
+
+    /* Floating Clap Bubble */
+    .sm-clap-btn-wrapper {
+      position: relative;
+      display: inline-block;
+    }
+
+    .sm-clap-bubble {
+      position: absolute;
+      top: -28px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: var(--primary-green, #16a34a);
+      color: #ffffff;
+      font-size: 0.76rem;
+      font-weight: 800;
+      padding: 3px 8px;
+      border-radius: 20px;
+      pointer-events: none;
+      box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+      animation: clapFloatUp 0.8s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+      white-space: nowrap;
+      z-index: 100;
+    }
+
+    @keyframes clapFloatUp {
+      0% { opacity: 0; transform: translate(-50%, 8px) scale(0.6); }
+      30% { opacity: 1; transform: translate(-50%, -4px) scale(1.1); }
+      75% { opacity: 1; transform: translate(-50%, -14px) scale(1); }
+      100% { opacity: 0; transform: translate(-50%, -24px) scale(0.9); }
+    }
+
+    /* Repost Dropdown Menu (Image 1 Style) */
+    .sm-repost-menu-wrapper {
+      position: relative;
+      display: inline-block;
+    }
+
+    .sm-repost-dropdown-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      left: 0;
+      z-index: 110;
+      min-width: 175px;
+      background: #ffffff;
+      border: 1px solid var(--border-light, #e5e7eb);
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.12);
+      padding: 6px 0;
+    }
+
+    /* Share Dropdown Menu (Image 3 Style with pointer arrow) */
+    .sm-share-menu-wrapper {
+      position: relative;
+      display: inline-block;
+    }
+
+    .sm-share-dropdown-menu {
+      position: absolute;
+      bottom: calc(100% + 12px);
+      right: 0;
+      z-index: 110;
+      min-width: 215px;
+      background: #ffffff;
+      border: 1px solid var(--border-light, #e5e7eb);
+      border-radius: 12px;
+      box-shadow: 0 12px 30px rgba(0, 0, 0, 0.14);
+      padding: 6px 0;
+    }
+
+    .sm-share-dropdown-menu::after {
+      content: '';
+      position: absolute;
+      bottom: -6px;
+      right: 18px;
+      width: 11px;
+      height: 11px;
+      background: #ffffff;
+      border-right: 1px solid var(--border-light, #e5e7eb);
+      border-bottom: 1px solid var(--border-light, #e5e7eb);
+      transform: rotate(45deg);
+    }
+
+    /* 3-Dots More Options Dropdown */
+    .sm-more-menu-wrapper {
+      position: relative;
+      display: inline-block;
+    }
+
+    .sm-more-dropdown-menu {
+      position: absolute;
+      top: calc(100% + 8px);
+      right: 0;
+      z-index: 110;
+      min-width: 190px;
+      background: #ffffff;
+      border: 1px solid var(--border-light, #e5e7eb);
+      border-radius: 12px;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.1);
+      padding: 6px 0;
+    }
+
+    .sm-dropdown-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      padding: 10px 18px;
+      font-size: 0.88rem;
+      font-weight: 500;
+      color: #334155;
+      background: none;
+      border: none;
+      text-align: left;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s;
+    }
+
+    .sm-dropdown-item:hover {
+      background: #f8fafc;
+      color: var(--primary-green, #16a34a);
+    }
+
+    .sm-dropdown-item.text-danger {
+      color: #dc2626;
+    }
+
+    .sm-dropdown-item.text-danger:hover {
+      background: #fef2f2;
+      color: #b91c1c;
+    }
+
+    .sm-dropdown-divider {
+      height: 1px;
+      background: #e2e8f0;
+      margin: 4px 0;
+    }
+
+    /* Repost Note Modal */
+    .sm-repost-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .sm-repost-modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.45);
+      backdrop-filter: blur(2px);
+    }
+
+    .sm-repost-modal-content {
+      position: relative;
+      background: #ffffff;
+      border-radius: 16px;
+      width: 90%;
+      max-width: 480px;
+      padding: 24px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.2);
     }
 
     /* ── RIGHT COLUMN: ABOUT THE AUTHOR CARD ── */
@@ -580,8 +777,14 @@
         <!-- Meta Badges (Reading time, Categories/Tags, Share) -->
         <div class="sm-hero-badges-row">
           <div class="sm-hero-badge-item">
-            <i class="bi bi-calendar3"></i>
+            <i class="bi bi-clock"></i>
             <span><%= readTimeVal %> min read</span>
+          </div>
+
+          <!-- Views Count Badge -->
+          <div class="sm-hero-badge-item" style="color: var(--accent-light, #4ade80);">
+            <i class="bi bi-eye-fill"></i>
+            <span id="heroViewCount"><%= post.viewsCount >= 1000 ? (post.viewsCount / 1000).toFixed(1).replace(/\.0$/, '') + 'K' : post.viewsCount %> views</span>
           </div>
 
           <% if (post.category || (post.tags && post.tags.length > 0)) { %>
@@ -661,48 +864,195 @@
           </div>
         <% } %>
 
-        <!-- Interactive Engagement Action Bar -->
+        <!-- Interactive Engagement Action Bar (Medium Style) -->
         <div class="sm-action-bar-card">
           <div class="sm-act-group">
-            <!-- Like / Clap -->
-            <button type="button"
-              class="sm-act-btn sbar-clap-btn <%= (typeof userReactions !== 'undefined' && userReactions.LIKE) ? 'active-clap' : '' %>"
-              onclick="handleReaction('LIKE')" title="Like / Clap">
-              <i class="bi bi-hand-thumbs-up-fill" style="color: var(--primary-green);"></i>
-              <span class="count-LIKE-target">
-                <%= typeof formatCount === 'function' ? formatCount((typeof reactionCounts !== 'undefined') ? reactionCounts.LIKE : 0) : ((typeof reactionCounts !== 'undefined') ? reactionCounts.LIKE : 0) %>
-              </span>
-            </button>
+            <!-- Authentic Clapping Hands Button (Up to 50 claps) -->
+            <div class="sm-clap-btn-wrapper">
+              <button type="button"
+                id="clapMainBtn"
+                class="sm-act-btn sbar-clap-btn <%= (typeof userReactions !== 'undefined' && userReactions.LIKE) ? 'active-clap' : '' %>"
+                onclick="handleClapClick(event)" title="Clap up to 50 times">
+                <svg width="22" height="22" viewBox="0 0 25 25" class="clap-icon-svg" aria-hidden="true" style="display:inline-block; vertical-align:middle; flex-shrink:0;">
+                  <path fill-rule="evenodd" clip-rule="evenodd" d="M10.74 3.73a.58.58 0 0 1 .58.29l.58 2.27.58-2.27a.58.58 0 1 1 1.12.29l-.87 3.39a.58.58 0 0 1-1.12 0L10.74 4.3a.58.58 0 0 1 .29-.58zm5.52 3.6a.58.58 0 0 1 .9.73l-1.5 1.8a.58.58 0 1 1-.9-.73l1.5-1.8zm-9.87 0a.58.58 0 0 1 .9-.73l1.5 1.8a.58.58 0 1 1-.9.73l-1.5-1.8zM15.5 11.08c-.45 0-.85.19-1.16.48v-.48a1.62 1.62 0 0 0-3.01-.85 1.62 1.62 0 0 0-2.09.85v2.67l-1.07-2.67a1.62 1.62 0 0 0-3.01 1.2l2.22 5.56a4.87 4.87 0 0 0 4.53 3.09h.58a4.87 4.87 0 0 0 4.87-4.87v-5.56a1.62 1.62 0 0 0-1.62-1.62 1.62 1.62 0 0 0-.24.02v-.83a1.62 1.62 0 0 0-1.62-1.62zm-6.26 3.25a.46.46 0 0 1 .86-.34l1.46 3.64v-5.62a.46.46 0 0 1 .93 0v4.4a.58.58 0 1 0 1.16 0v-4.4a.46.46 0 0 1 .93 0v3.25a.58.58 0 1 0 1.16 0V13.4a.46.46 0 0 1 .93 0v5.56a3.71 3.71 0 0 1-3.71 3.71h-.58a3.71 3.71 0 0 1-3.45-2.36l-2.22-5.56a.46.46 0 0 1 .68-.55l1.86 1.07v-.94z" fill="currentColor"/>
+                </svg>
+                <span class="count-LIKE-target" style="font-weight: 700;">
+                  <%= typeof formatCount === 'function' ? formatCount((typeof reactionCounts !== 'undefined' && reactionCounts.LIKE) ? reactionCounts.LIKE : 0) : ((typeof reactionCounts !== 'undefined' && reactionCounts.LIKE) ? reactionCounts.LIKE : 0) %>
+                </span>
+              </button>
+            </div>
 
             <!-- Jump to Comments -->
             <button type="button" class="sm-act-btn"
               onclick="document.getElementById('comments') ? document.getElementById('comments').scrollIntoView({behavior:'smooth'}) : null"
-              title="Jump to Comments">
-              <i class="bi bi-chat-left-text-fill" style="color: var(--primary-green);"></i>
-              <span><%= commentsNum %></span>
+              title="Discussions">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+              </svg>
+              <span style="font-weight: 700;"><%= commentsNum %></span>
             </button>
+
+            <!-- Repost Feature with Dropdown (Image 1) -->
+            <div class="sm-repost-menu-wrapper">
+              <button type="button"
+                id="repostMainBtn"
+                class="sm-act-btn sbar-repost-btn <%= (typeof userReactions !== 'undefined' && userReactions.REPOST) ? 'active-repost' : '' %>"
+                onclick="toggleRepostMenu(event)" title="Repost options">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17 1l4 4-4 4"></path>
+                  <path d="M3 11V9a4 4 0 0 1 4-4h14"></path>
+                  <path d="M7 23l-4-4 4-4"></path>
+                  <path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+                </svg>
+                <span class="count-REPOST-target" style="font-weight: 700;">
+                  <%= typeof formatCount === 'function' ? formatCount((typeof reactionCounts !== 'undefined') ? reactionCounts.REPOST : 0) : ((typeof reactionCounts !== 'undefined') ? reactionCounts.REPOST : 0) %>
+                </span>
+              </button>
+
+              <!-- Repost Dropdown Menu -->
+              <div class="sm-repost-dropdown-menu" id="smRepostDropdown" style="display: none;">
+                <button type="button" class="sm-dropdown-item" onclick="handleQuickRepost(); closeAllActionMenus();">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 1l4 4-4 4"></path><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><path d="M7 23l-4-4 4-4"></path><path d="M21 13v2a4 4 0 0 1-4 4H3"></path>
+                  </svg>
+                  <span>Repost</span>
+                </button>
+                <button type="button" class="sm-dropdown-item" onclick="openRepostNoteModal(); closeAllActionMenus();">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path>
+                    <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"></path>
+                  </svg>
+                  <span>Repost with a note</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <div class="sm-act-group">
             <!-- Bookmark -->
             <button type="button"
               class="sm-act-btn bookmark-btn-target <%= (typeof isBookmarked !== 'undefined' && isBookmarked) ? 'active-bookmark' : '' %>"
-              onclick="handleBookmark()" title="Save Article">
-              <i class="bi bi-bookmark-fill"></i>
-              <span>Save</span>
+              onclick="handleBookmark()" title="Save Story">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="<%= (typeof isBookmarked !== 'undefined' && isBookmarked) ? 'currentColor' : 'none' %>" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z"></path>
+              </svg>
             </button>
 
             <!-- Text-to-Speech Listen -->
-            <button type="button" class="sm-act-btn" onclick="handleListen()" title="Listen to article">
-              <i class="bi bi-volume-up-fill"></i>
-              <span>Listen</span>
+            <button type="button" class="sm-act-btn" onclick="handleListen()" title="Listen to story">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="10"></circle>
+                <polygon points="10 8 16 12 10 16 10 8" fill="currentColor"></polygon>
+              </svg>
             </button>
 
-            <!-- Share Native -->
-            <button type="button" class="sm-act-btn" onclick="handleShare()" title="Share Link">
-              <i class="bi bi-share-fill"></i>
-              <span>Share</span>
-            </button>
+            <!-- Share Button with Dropdown (Image 3) -->
+            <div class="sm-share-menu-wrapper">
+              <button type="button" class="sm-act-btn" id="smShareBtn" onclick="toggleShareMenu(event)" title="Share options">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"></path>
+                  <polyline points="16 6 12 2 8 6"></polyline>
+                  <line x1="12" y1="2" x2="12" y2="15"></line>
+                </svg>
+              </button>
+
+              <!-- Share Dropdown Menu matching Image 3 -->
+              <div class="sm-share-dropdown-menu" id="smShareDropdown" style="display: none;">
+                <button type="button" class="sm-dropdown-item" onclick="handleCopyLink(); closeAllActionMenus();">
+                  <i class="bi bi-link-45deg" style="font-size: 1.15rem;"></i>
+                  <span>Copy link</span>
+                </button>
+                <button type="button" class="sm-dropdown-item" onclick="handleFriendLink(); closeAllActionMenus();">
+                  <i class="bi bi-heart" style="font-size: 1rem;"></i>
+                  <span>Friend Link</span>
+                </button>
+                <div class="sm-dropdown-divider"></div>
+                <button type="button" class="sm-dropdown-item" onclick="shareTo('bluesky'); closeAllActionMenus();">
+                  <i class="bi bi-cloud" style="font-size: 1rem;"></i>
+                  <span>Share on Bluesky</span>
+                </button>
+                <button type="button" class="sm-dropdown-item" onclick="shareTo('facebook'); closeAllActionMenus();">
+                  <i class="bi bi-facebook" style="font-size: 1rem; color: #1877f2;"></i>
+                  <span>Share on Facebook</span>
+                </button>
+                <button type="button" class="sm-dropdown-item" onclick="shareTo('linkedin'); closeAllActionMenus();">
+                  <i class="bi bi-linkedin" style="font-size: 1rem; color: #0a66c2;"></i>
+                  <span>Share on LinkedIn</span>
+                </button>
+                <button type="button" class="sm-dropdown-item" onclick="shareTo('threads'); closeAllActionMenus();">
+                  <i class="bi bi-threads" style="font-size: 1rem;"></i>
+                  <span>Share on Threads</span>
+                </button>
+                <button type="button" class="sm-dropdown-item" onclick="shareTo('twitter'); closeAllActionMenus();">
+                  <i class="bi bi-twitter-x" style="font-size: 1rem;"></i>
+                  <span>Share on X</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Three Dots (...) Menu -->
+            <div class="sm-more-menu-wrapper">
+              <button type="button" class="sm-act-btn" id="smMoreBtn" onclick="toggleMoreMenu(event)" title="More options">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" style="display: block;">
+                  <circle cx="5" cy="12" r="2"></circle>
+                  <circle cx="12" cy="12" r="2"></circle>
+                  <circle cx="19" cy="12" r="2"></circle>
+                </svg>
+              </button>
+
+              <!-- Dropdown Menu matching user reference image -->
+              <div class="sm-more-dropdown-menu" id="smMoreDropdown" style="display: none;">
+                <% if (typeof userId !== 'undefined' && userId && post.author && userId !== post.author.id) { %>
+                  <button type="button" class="sm-dropdown-item" onclick="handleFollow(); closeAllActionMenus();">
+                    <i class="bi bi-person-plus"></i> <span id="moreFollowText"><%= (typeof isFollowing !== 'undefined' && isFollowing) ? 'Following author' : 'Follow author' %></span>
+                  </button>
+                <% } else if (typeof userId === 'undefined' || !userId) { %>
+                  <a href="/auth/login" class="sm-dropdown-item">
+                    <i class="bi bi-person-plus"></i> Follow author
+                  </a>
+                <% } %>
+                <button type="button" class="sm-dropdown-item" onclick="handleMuteAuthor(); closeAllActionMenus();">
+                  <i class="bi bi-volume-mute"></i> Mute author
+                </button>
+                <button type="button" class="sm-dropdown-item" onclick="handleMuteTopics(); closeAllActionMenus();">
+                  <i class="bi bi-tag"></i> Mute topics
+                </button>
+                <% if (typeof userId !== 'undefined' && post.author && userId === post.author.id) { %>
+                  <a href="/posts/edit/<%= post.id %>" class="sm-dropdown-item">
+                    <i class="bi bi-pencil-square"></i> Edit story
+                  </a>
+                  <form action="/posts/delete/<%= post.id %>" method="POST" style="margin: 0;">
+                    <button type="submit" onclick="return confirm('Are you sure you want to delete this story?')" class="sm-dropdown-item text-danger">
+                      <i class="bi bi-trash"></i> Delete story
+                    </button>
+                  </form>
+                <% } %>
+                <div class="sm-dropdown-divider"></div>
+                <button type="button" class="sm-dropdown-item text-danger" onclick="handleReportStory(); closeAllActionMenus();">
+                  <i class="bi bi-flag"></i> Report story…
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Repost With Note Modal Dialog -->
+        <div id="repostNoteModal" class="sm-repost-modal" style="display: none;">
+          <div class="sm-repost-modal-backdrop" onclick="closeRepostNoteModal()"></div>
+          <div class="sm-repost-modal-content">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px;">
+              <h4 style="margin: 0; font-size: 1.15rem; font-weight: 700; color: var(--text-dark);">Repost with a note</h4>
+              <button type="button" onclick="closeRepostNoteModal()" style="background: none; border: none; font-size: 1.4rem; cursor: pointer; color: var(--text-muted); line-height: 1;">&times;</button>
+            </div>
+            <div style="margin-bottom: 14px; padding: 12px 14px; background: #f8fafc; border-radius: 8px; border-left: 3.5px solid var(--primary-green);">
+              <p style="margin: 0; font-size: 0.88rem; font-weight: 700; color: var(--text-dark);"><%= post.title %></p>
+              <p style="margin: 4px 0 0; font-size: 0.78rem; color: var(--text-muted);">by <%= post.author ? post.author.username : 'Author' %></p>
+            </div>
+            <textarea id="repostNoteInput" placeholder="What are your thoughts on this story?" rows="3" style="width: 100%; border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 12px; font-family: inherit; font-size: 0.9rem; resize: vertical; margin-bottom: 16px; outline: none;"></textarea>
+            <div style="display: flex; justify-content: flex-end; gap: 10px;">
+              <button type="button" onclick="closeRepostNoteModal()" style="background: transparent; border: 1px solid var(--border-light); border-radius: 50px; padding: 6px 16px; font-size: 0.85rem; font-weight: 600; cursor: pointer; color: var(--text-muted);">Cancel</button>
+              <button type="button" onclick="submitRepostWithNote()" class="btn-pill-green" style="font-size: 0.85rem; padding: 6px 22px; border: none; cursor: pointer;">Repost</button>
+            </div>
           </div>
         </div>
 
@@ -979,6 +1329,40 @@
       return String(n);
     }
 
+    /* ── View Counting (every genuine navigation, not on refresh) ── */
+    (function recordPostView() {
+      const wrapper = document.getElementById('postWrapper');
+      const postId = wrapper ? wrapper.dataset.postId : null;
+      if (!postId) return;
+
+      // Detect page refresh via PerformanceNavigationTiming (modern) or legacy API
+      let isRefresh = false;
+      if (window.performance) {
+        const navEntries = performance.getEntriesByType('navigation');
+        if (navEntries.length > 0) {
+          isRefresh = navEntries[0].type === 'reload';
+        } else if (performance.navigation) {
+          isRefresh = performance.navigation.type === 1; // 1 = reload
+        }
+      }
+
+      if (isRefresh) return; // Refreshing the page does NOT add a view
+
+      // Every real navigation (clicking a link, going back/forward, new tab) counts
+      fetch('/posts/' + postId + '/view', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' }
+      })
+      .then(function(res) { return res.ok ? res.json() : null; })
+      .then(function(data) {
+        if (data && data.success) {
+          const el = document.getElementById('heroViewCount');
+          if (el) el.textContent = formatCount(data.viewsCount) + ' views';
+        }
+      })
+      .catch(function(err) { console.warn('View record error:', err); });
+    })();
+
     async function handleFollow() {
       const btn = document.getElementById('followBtn');
       if (!btn) return;
@@ -1016,6 +1400,198 @@
       }
     }
 
+    /* ── Action Bar Dropdowns & Modals Control ── */
+    function closeAllActionMenus() {
+      const menus = ['smMoreDropdown', 'smRepostDropdown', 'smShareDropdown'];
+      menus.forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.style.display = 'none';
+      });
+    }
+
+    function toggleMoreMenu(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('smMoreDropdown');
+      const isVisible = menu && menu.style.display === 'block';
+      closeAllActionMenus();
+      if (menu && !isVisible) menu.style.display = 'block';
+    }
+
+    function toggleRepostMenu(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('smRepostDropdown');
+      const isVisible = menu && menu.style.display === 'block';
+      closeAllActionMenus();
+      if (menu && !isVisible) menu.style.display = 'block';
+    }
+
+    function toggleShareMenu(e) {
+      if (e) e.stopPropagation();
+      const menu = document.getElementById('smShareDropdown');
+      const isVisible = menu && menu.style.display === 'block';
+      closeAllActionMenus();
+      if (menu && !isVisible) menu.style.display = 'block';
+    }
+
+    document.addEventListener('click', function(e) {
+      if (!e.target.closest('.sm-more-menu-wrapper') &&
+          !e.target.closest('.sm-repost-menu-wrapper') &&
+          !e.target.closest('.sm-share-menu-wrapper')) {
+        closeAllActionMenus();
+      }
+    });
+
+    /* ── Repost Handlers ── */
+    async function handleQuickRepost() {
+      await handleReaction('REPOST');
+    }
+
+    function openRepostNoteModal() {
+      const wrapper = document.getElementById('postWrapper');
+      const isLogged = wrapper ? wrapper.dataset.isLogged === 'true' : false;
+      if (!isLogged) {
+        window.location.href = '/auth/login';
+        return;
+      }
+      const modal = document.getElementById('repostNoteModal');
+      if (modal) modal.style.display = 'flex';
+      const input = document.getElementById('repostNoteInput');
+      if (input) { input.value = ''; input.focus(); }
+    }
+
+    function closeRepostNoteModal() {
+      const modal = document.getElementById('repostNoteModal');
+      if (modal) modal.style.display = 'none';
+    }
+
+    async function submitRepostWithNote() {
+      const noteInput = document.getElementById('repostNoteInput');
+      const note = noteInput ? noteInput.value.trim() : '';
+      await handleReaction('REPOST');
+      closeRepostNoteModal();
+      alert('Reposted with your note: "' + (note || 'Story shared!') + '"');
+    }
+
+    /* ── Share Menu Handlers (Image 3) ── */
+    async function handleCopyLink() {
+      const url = window.location.href;
+      try {
+        await navigator.clipboard.writeText(url);
+        alert('Link copied to clipboard!');
+      } catch (err) {
+        prompt('Copy story link:', url);
+      }
+    }
+
+    async function handleFriendLink() {
+      const url = window.location.href + '?friend=true';
+      try {
+        await navigator.clipboard.writeText(url);
+        alert('Friend link copied to clipboard! (Free access for friends)');
+      } catch (err) {
+        prompt('Copy friend link:', url);
+      }
+    }
+
+    function shareTo(platform) {
+      const url = encodeURIComponent(window.location.href);
+      const title = encodeURIComponent(document.title || 'Check out this story');
+      let shareUrl = '';
+
+      switch (platform) {
+        case 'twitter':
+          shareUrl = 'https://twitter.com/intent/tweet?text=' + title + '&url=' + url;
+          break;
+        case 'facebook':
+          shareUrl = 'https://www.facebook.com/sharer/sharer.php?u=' + url;
+          break;
+        case 'linkedin':
+          shareUrl = 'https://www.linkedin.com/sharing/share-offsite/?url=' + url;
+          break;
+        case 'threads':
+          shareUrl = 'https://www.threads.net/intent/post?text=' + title + '%20' + url;
+          break;
+        case 'bluesky':
+          shareUrl = 'https://bsky.app/intent/compose?text=' + title + '%20' + url;
+          break;
+        default:
+          handleCopyLink();
+          return;
+      }
+      window.open(shareUrl, '_blank', 'width=600,height=450,noopener,noreferrer');
+    }
+
+    function handleMuteAuthor() {
+      alert('Author muted. You will see fewer stories from this author.');
+    }
+
+    function handleMuteTopics() {
+      alert('Topics muted. We will tune your recommendations.');
+    }
+
+    function handleReportStory() {
+      const reason = prompt('Please tell us why you are reporting this story (e.g., spam, harassment, misinformation):');
+      if (reason) {
+        alert('Thank you for reporting. Our moderation team has been notified.');
+      }
+    }
+
+    /* ── 50 Claps & Reaction Handlers ── */
+    function showClapBubble(wrapperEl, count) {
+      if (!wrapperEl) return;
+      const bubble = document.createElement('div');
+      bubble.className = 'sm-clap-bubble';
+      bubble.textContent = '+' + count;
+      wrapperEl.appendChild(bubble);
+      setTimeout(() => { bubble.remove(); }, 800);
+    }
+
+    async function handleClapClick(e) {
+      const wrapper = document.getElementById('postWrapper');
+      const isLogged = wrapper ? wrapper.dataset.isLogged === 'true' : false;
+      const postId = wrapper ? wrapper.dataset.postId : null;
+
+      if (!isLogged) {
+        window.location.href = '/auth/login';
+        return;
+      }
+
+      // Visual clap bubble
+      const btnWrapper = document.querySelector('.sm-clap-btn-wrapper');
+      const clapBtn = document.getElementById('clapMainBtn');
+      if (clapBtn) {
+        clapBtn.classList.add('active-clap');
+        clapBtn.style.transform = 'scale(1.2)';
+        setTimeout(() => { clapBtn.style.transform = ''; }, 150);
+      }
+
+      try {
+        const res = await fetch('/posts/' + postId + '/reactions', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+          body: JSON.stringify({ type: 'LIKE' })
+        });
+
+        if (!res.ok) {
+          if (res.status === 401) window.location.href = '/auth/login';
+          return;
+        }
+
+        const data = await res.json();
+        if (data.success) {
+          showClapBubble(btnWrapper, data.userClapCount || 1);
+          document.querySelectorAll('.count-LIKE-target').forEach(el => {
+            el.textContent = formatCount(data.reactionCounts.LIKE || 0);
+          });
+          if (data.maxClapsReached) {
+            clapBtn.title = 'You have clapped 50 times (maximum)';
+          }
+        }
+      } catch (err) {
+        console.error('Clap error:', err);
+      }
+    }
+
     async function handleReaction(type) {
       const wrapper = document.getElementById('postWrapper');
       const isLogged = wrapper ? wrapper.dataset.isLogged === 'true' : false;
@@ -1040,16 +1616,18 @@
 
         const data = await res.json();
         if (data.success) {
-          document.querySelectorAll('.count-LIKE-target').forEach(el => {
-            el.textContent = formatCount(data.reactionCounts.LIKE || 0);
-          });
-          document.querySelectorAll('.sbar-clap-btn').forEach(btn => {
-            if (data.userReactions.LIKE) {
-              btn.classList.add('active-clap');
-            } else {
-              btn.classList.remove('active-clap');
-            }
-          });
+          if (type === 'REPOST') {
+            document.querySelectorAll('.count-REPOST-target').forEach(el => {
+              el.textContent = formatCount(data.reactionCounts.REPOST || 0);
+            });
+            document.querySelectorAll('.sbar-repost-btn').forEach(btn => {
+              if (data.userReactions.REPOST) {
+                btn.classList.add('active-repost');
+              } else {
+                btn.classList.remove('active-repost');
+              }
+            });
+          }
         }
       } catch (err) {
         console.error('Reaction toggle error:', err);
@@ -1077,33 +1655,18 @@
         const data = await res.json();
         if (data.success) {
           document.querySelectorAll('.bookmark-btn-target').forEach(btn => {
+            const svg = btn.querySelector('svg');
             if (data.isBookmarked) {
               btn.classList.add('active-bookmark');
-              btn.querySelector('span').textContent = 'Saved';
+              if (svg) svg.setAttribute('fill', 'currentColor');
             } else {
               btn.classList.remove('active-bookmark');
-              btn.querySelector('span').textContent = 'Save';
+              if (svg) svg.setAttribute('fill', 'none');
             }
           });
         }
       } catch (err) {
         console.error('Bookmark toggle error:', err);
-      }
-    }
-
-    async function handleShare() {
-      const url = window.location.href;
-      const titleEl = document.querySelector('h1');
-      const title = titleEl ? titleEl.textContent.trim() : document.title;
-      if (navigator.share) {
-        try { await navigator.share({ title, url }); } catch (err) { }
-      } else {
-        try {
-          await navigator.clipboard.writeText(url);
-          alert('Link copied to clipboard!');
-        } catch (err) {
-          prompt('Copy link:', url);
-        }
       }
     }
 

@@ -227,6 +227,9 @@ const showPost = async (req, res) => {
         return res.status(404).send("Post not found");
     }
 
+    // View count is handled client-side via POST /posts/:id/view
+    // (only on genuine navigation, not on refresh)
+
     const currentUserId = req.session.userId;
     let isFollowing = false;
     let followersCount = 0;
@@ -245,21 +248,29 @@ const showPost = async (req, res) => {
         where: { followingId: post.authorId },
     });
 
-    const grouped = await prisma.reaction.groupBy({
-        by: ["type"],
+    const allReactions = await prisma.reaction.findMany({
         where: { postId: post.id },
-        _count: { type: true },
+        select: { type: true, count: true },
     });
     const reactionCounts = {};
-    grouped.forEach((g) => { reactionCounts[g.type] = g._count.type; });
+    allReactions.forEach((r) => {
+        const val = r.count ?? 1;
+        reactionCounts[r.type] = (reactionCounts[r.type] || 0) + val;
+    });
 
     let userReactions = {};
+    let userClapCount = 0;
     let isBookmarked = false;
     if (currentUserId) {
         const userReactionRows = await prisma.reaction.findMany({
             where: { postId: post.id, authorId: currentUserId },
         });
-        userReactionRows.forEach((r) => { userReactions[r.type] = true; });
+        userReactionRows.forEach((r) => {
+            userReactions[r.type] = true;
+            if (r.type === "LIKE") {
+                userClapCount = r.count || 1;
+            }
+        });
 
         const bookmarkRow = await prisma.bookmark.findUnique({
             where: { userId_postId: { userId: currentUserId, postId: post.id } },
@@ -314,6 +325,7 @@ const showPost = async (req, res) => {
         followersCount,
         reactionCounts,
         userReactions,
+        userClapCount,
         isBookmarked,
         featuredRelated,
         latestRelatedPosts,
@@ -406,7 +418,7 @@ const toggleFollow = async (req, res) => {
 };
 
 
-// ── Toggle reaction (clap/like) ─────────────────────────────────────────
+// ── Toggle reaction (clap/like/repost) ─────────────────────────────────────────
 const toggleReaction = async (req, res) => {
     const postId = parseInt(req.params.id);
     const currentUserId = req.session.userId;
@@ -420,27 +432,61 @@ const toggleReaction = async (req, res) => {
         },
     });
 
-    if (existing) {
-        await prisma.reaction.delete({ where: { id: existing.id } });
+    let userClapCount = 0;
+    if (type === "LIKE") {
+        if (existing) {
+            if (existing.count < 50) {
+                const updated = await prisma.reaction.update({
+                    where: { id: existing.id },
+                    data: { count: existing.count + 1 },
+                });
+                userClapCount = updated.count;
+            } else {
+                userClapCount = 50;
+            }
+        } else {
+            const created = await prisma.reaction.create({
+                data: { postId, authorId: currentUserId, type: "LIKE", count: 1 },
+            });
+            userClapCount = created.count;
+        }
     } else {
-        await prisma.reaction.create({ data: { postId, authorId: currentUserId, type } });
+        if (existing) {
+            await prisma.reaction.delete({ where: { id: existing.id } });
+        } else {
+            await prisma.reaction.create({ data: { postId, authorId: currentUserId, type, count: 1 } });
+        }
     }
 
     const grouped = await prisma.reaction.groupBy({
         by: ["type"],
         where: { postId },
+        _sum: { count: true },
         _count: { type: true },
     });
     const reactionCounts = {};
-    grouped.forEach((g) => { reactionCounts[g.type] = g._count.type; });
+    grouped.forEach((g) => {
+        reactionCounts[g.type] = (g._sum && g._sum.count !== null) ? g._sum.count : g._count.type;
+    });
 
     const userReactionRows = await prisma.reaction.findMany({
         where: { postId, authorId: currentUserId },
     });
     const userReactions = {};
-    userReactionRows.forEach((r) => { userReactions[r.type] = true; });
+    userReactionRows.forEach((r) => {
+        userReactions[r.type] = true;
+        if (r.type === "LIKE") {
+            userClapCount = r.count || 1;
+        }
+    });
 
-    return res.json({ success: true, reactionCounts, userReactions });
+    return res.json({
+        success: true,
+        reactionCounts,
+        userReactions,
+        userClapCount,
+        maxClapsReached: userClapCount >= 50
+    });
 };
 
 // ── Toggle bookmark ───────────────────────────────────────────────────────
@@ -592,6 +638,23 @@ const deletePost = async (req, res) => {
     }
 }
 
+// Called by client-side JS on genuine page navigation (not refresh)
+const recordView = async (req, res) => {
+    try {
+        const postId = parseInt(req.params.id);
+        if (isNaN(postId)) return res.json({ success: false });
+        const updated = await prisma.post.update({
+            where: { id: postId },
+            data: { viewsCount: { increment: 1 } },
+            select: { viewsCount: true },
+        });
+        return res.json({ success: true, viewsCount: updated.viewsCount });
+    } catch (e) {
+        console.error("recordView error:", e);
+        return res.json({ success: false });
+    }
+};
+
 export default {
     getHomePage,
     listArticles,
@@ -602,6 +665,7 @@ export default {
     updatePost,
     deletePost,
     showPost,
+    recordView,
     toggleFollow,
     toggleReaction,
     toggleBookmark,

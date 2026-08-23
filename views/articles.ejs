@@ -4,10 +4,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <meta name="description"
-    content="Browse all articles, stories, and insights published on Poulls Blog." />
+  <meta name="description" content="Browse all articles, stories, and insights published on Poulls Blog." />
   <title>
-    <%= typeof title !== 'undefined' ? title : "Articles" %> — Poulls Blog
+    <%= typeof title !=='undefined' ? title : "Articles" %> — Poulls Blog
   </title>
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -22,543 +21,606 @@
   <!-- Site Navigation -->
   <%- include('partials/header') %>
 
-  <main>
-    <!-- ─────────────────────────────────────────────────────────────
+    <main>
+      <!-- ─────────────────────────────────────────────────────────────
          ARTICLES PAGE HEADER / HERO
     ───────────────────────────────────────────────────────────── -->
-    <div style="background: linear-gradient(135deg, #111827 0%, #1e293b 100%); color: #fff; padding: 48px 24px; text-align: center; border-radius: 0 0 var(--radius-lg) var(--radius-lg); margin-bottom: 36px;">
-      <div style="max-width: 800px; margin: 0 auto;">
-        <span style="display: inline-flex; align-items: center; gap: 6px; background: rgba(74, 222, 128, 0.15); color: var(--accent-light); padding: 4px 14px; border-radius: var(--radius-pill); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; border: 1px solid rgba(74, 222, 128, 0.3);">
-          <i class="bi bi-collection-fill"></i> Articles Library
-        </span>
-        <h1 style="font-size: 2.4rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px;">
-          <% if (typeof selectedCategoryObj !== 'undefined' && selectedCategoryObj) { %>
-            Category: <span style="color: var(--accent-light);"><%= selectedCategoryObj.name %></span>
-          <% } else if (typeof selectedTagObj !== 'undefined' && selectedTagObj) { %>
-            Tag: <span style="color: var(--accent-light);">#<%= selectedTagObj.name %></span>
-          <% } else if (typeof searchQuery !== 'undefined' && searchQuery) { %>
-            Search: "<span style="color: var(--accent-light);"><%= searchQuery %></span>"
-          <% } else { %>
-            All <span style="color: var(--accent-light);">Articles & Stories</span>
-          <% } %>
-        </h1>
-        <p style="color: #9ca3af; font-size: 1.05rem; max-width: 600px; margin: 0 auto 20px;">
-          Discover insightful stories, in-depth tutorials, and discussions written by creators around the world.
-        </p>
+      <div
+        style="background: linear-gradient(135deg, #111827 0%, #1e293b 100%); color: #fff; padding: 48px 24px; text-align: center; border-radius: 0 0 var(--radius-lg) var(--radius-lg); margin-bottom: 36px;">
+        <div style="max-width: 800px; margin: 0 auto;">
+          <span
+            style="display: inline-flex; align-items: center; gap: 6px; background: rgba(74, 222, 128, 0.15); color: var(--accent-light); padding: 4px 14px; border-radius: var(--radius-pill); font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 12px; border: 1px solid rgba(74, 222, 128, 0.3);">
+            <i class="bi bi-collection-fill"></i> Articles Library
+          </span>
+          <h1 style="font-size: 2.4rem; font-weight: 800; letter-spacing: -0.02em; margin-bottom: 12px;">
+            <% if (typeof selectedCategoryObj !=='undefined' && selectedCategoryObj) { %>
+              Category: <span style="color: var(--accent-light);">
+                <%= selectedCategoryObj.name %>
+              </span>
+              <% } else if (typeof selectedTagObj !=='undefined' && selectedTagObj) { %>
+                Tag: <span style="color: var(--accent-light);">#<%= selectedTagObj.name %></span>
+                <% } else if (typeof searchQuery !=='undefined' && searchQuery) { %>
+                  Search: "<span style="color: var(--accent-light);">
+                    <%= searchQuery %>
+                  </span>"
+                  <% } else { %>
+                    All <span style="color: var(--accent-light);">Articles & Stories</span>
+                    <% } %>
+          </h1>
+          <p style="color: #9ca3af; font-size: 1.05rem; max-width: 600px; margin: 0 auto 20px;">
+            Discover insightful stories, in-depth tutorials, and discussions written by creators around the world.
+          </p>
 
-        <!-- Category Pills Filter Bar -->
-        <%
-          let allCats = (typeof categories !== 'undefined' && categories && categories.length > 0)
+          <!-- Category Pills Filter Bar -->
+          <% let allCats=(typeof categories !=='undefined' && categories && categories.length> 0)
             ? categories
             : ((typeof globalCategories !== 'undefined' && globalCategories) ? globalCategories : []);
-        %>
-        <% if (allCats && allCats.length > 0) { %>
-          <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px;">
-            <a href="/articles"
-              class="btn-pill-green"
-              style="font-size: 0.8rem; padding: 6px 14px; <%= (typeof selectedCategory === 'undefined' || !selectedCategory) && (typeof selectedTag === 'undefined' || !selectedTag) ? 'background: var(--primary-green); color: #fff;' : 'background: rgba(255,255,255,0.1); color: #e2e8f0;' %> border: 1px solid rgba(255,255,255,0.15);">
-              All Categories
-            </a>
-            <% allCats.forEach(cat => { %>
-              <a href="/articles?category=<%= cat.id %><%= typeof sortOption !== 'undefined' && sortOption ? '&sort=' + sortOption : '' %><%= typeof searchQuery !== 'undefined' && searchQuery ? '&search=' + encodeURIComponent(searchQuery) : '' %>"
-                class="btn-pill-green"
-                style="font-size: 0.8rem; padding: 6px 14px; <%= typeof selectedCategory !== 'undefined' && selectedCategory == cat.id ? 'background: var(--primary-green); color: #fff;' : 'background: rgba(255,255,255,0.1); color: #e2e8f0;' %> border: 1px solid rgba(255,255,255,0.15);">
-                <%= cat.name %>
-              </a>
-            <% }) %>
-          </div>
-        <% } %>
+            %>
+            <% if (allCats && allCats.length> 0) { %>
+              <div style="display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin-top: 18px;">
+                <a href="/articles" class="btn-pill-green"
+                  style="font-size: 0.8rem; padding: 6px 14px; <%= (typeof selectedCategory === 'undefined' || !selectedCategory) && (typeof selectedTag === 'undefined' || !selectedTag) ? 'background: var(--primary-green); color: #fff;' : 'background: rgba(255,255,255,0.1); color: #e2e8f0;' %> border: 1px solid rgba(255,255,255,0.15);">
+                  All Categories
+                </a>
+                <% allCats.forEach(cat=> { %>
+                  <a href="/articles?category=<%= cat.id %><%= typeof sortOption !== 'undefined' && sortOption ? '&sort=' + sortOption : '' %><%= typeof searchQuery !== 'undefined' && searchQuery ? '&search=' + encodeURIComponent(searchQuery) : '' %>"
+                    class="btn-pill-green"
+                    style="font-size: 0.8rem; padding: 6px 14px; <%= typeof selectedCategory !== 'undefined' && selectedCategory == cat.id ? 'background: var(--primary-green); color: #fff;' : 'background: rgba(255,255,255,0.1); color: #e2e8f0;' %> border: 1px solid rgba(255,255,255,0.15);">
+                    <%= cat.name %>
+                  </a>
+                  <% }) %>
+              </div>
+              <% } %>
+        </div>
       </div>
-    </div>
 
-    <!-- ─────────────────────────────────────────────────────────────
+      <!-- ─────────────────────────────────────────────────────────────
          ARTICLES FEED & CONTROLS
     ───────────────────────────────────────────────────────────── -->
-    <section class="section-container" style="padding-top: 0;">
-      <!-- Active Filter / Feedback Banner -->
-      <% if (typeof selectedCategoryObj !== 'undefined' && selectedCategoryObj) { %>
-        <div
-          style="background: var(--bg-light-green); border: 1px solid var(--border-green); border-radius: var(--radius-md); padding: 12px 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between;">
-          <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--primary-green);">
-            <i class="bi bi-funnel-fill"></i> Filtered by category: <strong><%= selectedCategoryObj.name %></strong>
+      <section class="section-container" style="padding-top: 0;">
+        <!-- Active Filter / Feedback Banner -->
+        <% if (typeof selectedCategoryObj !=='undefined' && selectedCategoryObj) { %>
+          <div
+            style="background: var(--bg-light-green); border: 1px solid var(--border-green); border-radius: var(--radius-md); padding: 12px 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between;">
+            <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--primary-green);">
+              <i class="bi bi-funnel-fill"></i> Filtered by category: <strong>
+                <%= selectedCategoryObj.name %>
+              </strong>
+            </div>
+            <a href="/articles"
+              style="font-size: 0.82rem; font-weight: 700; color: var(--primary-green); text-decoration: none; display: flex; align-items: center; gap: 4px; background: #fff; padding: 4px 12px; border-radius: var(--radius-pill); border: 1px solid var(--border-green);">
+              <i class="bi bi-x-circle-fill"></i> Clear Filter
+            </a>
           </div>
-          <a href="/articles"
-            style="font-size: 0.82rem; font-weight: 700; color: var(--primary-green); text-decoration: none; display: flex; align-items: center; gap: 4px; background: #fff; padding: 4px 12px; border-radius: var(--radius-pill); border: 1px solid var(--border-green);">
-            <i class="bi bi-x-circle-fill"></i> Clear Filter
-          </a>
-        </div>
-      <% } else if (typeof selectedTagObj !== 'undefined' && selectedTagObj) { %>
-        <div
-          style="background: var(--bg-light-green); border: 1px solid var(--border-green); border-radius: var(--radius-md); padding: 12px 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between;">
-          <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--primary-green);">
-            <i class="bi bi-hash"></i> Filtered by tag: <strong>#<%= selectedTagObj.name %></strong>
-          </div>
-          <a href="/articles"
-            style="font-size: 0.82rem; font-weight: 700; color: var(--primary-green); text-decoration: none; display: flex; align-items: center; gap: 4px; background: #fff; padding: 4px 12px; border-radius: var(--radius-pill); border: 1px solid var(--border-green);">
-            <i class="bi bi-x-circle-fill"></i> Clear Filter
-          </a>
-        </div>
-      <% } else if (typeof searchQuery !== 'undefined' && searchQuery) { %>
-        <div
-          style="background: var(--bg-light-green); border: 1px solid var(--border-green); border-radius: var(--radius-md); padding: 12px 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between;">
-          <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--primary-green);">
-            <i class="bi bi-search"></i> Search results for: <strong>"<%= searchQuery %>"</strong>
-          </div>
-          <a href="/articles"
-            style="font-size: 0.82rem; font-weight: 700; color: var(--primary-green); text-decoration: none; display: flex; align-items: center; gap: 4px; background: #fff; padding: 4px 12px; border-radius: var(--radius-pill); border: 1px solid var(--border-green);">
-            <i class="bi bi-x-circle-fill"></i> Clear Search
-          </a>
-        </div>
-      <% } %>
-
-      <!-- Top Meta Stats & Sort -->
-      <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; gap: 12px;">
-        <div>
-          <span class="section-tag" style="margin-bottom: 4px;">Library</span>
-          <h2 class="section-title">
-            <% if (typeof totalPosts !== 'undefined') { %>
-              <%= totalPosts %> Article<%= totalPosts !== 1 ? 's' : '' %> Available
-            <% } else { %>
-              Articles
-            <% } %>
-          </h2>
-        </div>
-
-        <!-- Sort Links -->
-        <div style="display: flex; align-items: center; gap: 8px; background: var(--bg-white); border: 1px solid var(--border-light); padding: 4px 8px; border-radius: var(--radius-pill);">
-          <span style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); padding-left: 8px;">Sort:</span>
-          <%
-            const makeSortUrl = (sortKey) => {
-              let p = ['sort=' + sortKey];
-              if (typeof selectedCategory !== 'undefined' && selectedCategory) p.push('category=' + selectedCategory);
-              if (typeof selectedTag !== 'undefined' && selectedTag) p.push('tag=' + selectedTag);
-              if (typeof searchQuery !== 'undefined' && searchQuery) p.push('search=' + encodeURIComponent(searchQuery));
-              return '/articles?' + p.join('&');
-            };
-          %>
-          <a href="<%= makeSortUrl('latest') %>"
-            style="font-size: 0.78rem; font-weight: 600; padding: 4px 12px; border-radius: var(--radius-pill); <%= typeof sortOption === 'undefined' || sortOption === 'latest' ? 'background: var(--primary-green); color: #fff;' : 'color: var(--text-muted);' %>">
-            Latest
-          </a>
-          <a href="<%= makeSortUrl('popular') %>"
-            style="font-size: 0.78rem; font-weight: 600; padding: 4px 12px; border-radius: var(--radius-pill); <%= typeof sortOption !== 'undefined' && sortOption === 'popular' ? 'background: var(--primary-green); color: #fff;' : 'color: var(--text-muted);' %>">
-            Popular
-          </a>
-          <a href="<%= makeSortUrl('discussed') %>"
-            style="font-size: 0.78rem; font-weight: 600; padding: 4px 12px; border-radius: var(--radius-pill); <%= typeof sortOption !== 'undefined' && sortOption === 'discussed' ? 'background: var(--primary-green); color: #fff;' : 'color: var(--text-muted);' %>">
-            Discussed
-          </a>
-        </div>
-      </div>
-
-      <!-- Articles List (Smashing Magazine Editorial Style) -->
-      <% if (!posts || posts.length === 0) { %>
-        <div
-          style="text-align: center; padding: 64px 24px; background: var(--bg-white); border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
-          <i class="bi bi-journal-x" style="font-size: 3rem; color: var(--text-muted);"></i>
-          <h3 style="margin-top: 16px; font-weight: 700; color: var(--text-dark);">No Articles Found</h3>
-          <p style="margin-top: 6px; color: var(--text-muted); font-size: 0.95rem;">No articles match your current search or filter criteria.</p>
-          <a href="/articles" class="btn-pill-green" style="margin-top: 20px; display: inline-flex;">
-            <i class="bi bi-arrow-left"></i> Clear All Filters
-          </a>
-        </div>
-      <% } else { %>
-
-        <style>
-          .sm-articles-container {
-            max-width: 1000px;
-            margin: 0 auto;
-          }
-          .sm-article-card {
-            display: flex;
-            gap: 24px;
-            padding: 34px 0;
-            border-bottom: 1px solid #e5e7eb;
-            align-items: flex-start;
-            transition: background 0.2s ease;
-          }
-          .sm-article-card:first-child {
-            border-top: 1px solid #e5e7eb;
-          }
-          .sm-avatar-frame {
-            flex-shrink: 0;
-            width: 68px;
-            height: 68px;
-            transform: rotate(-3.5deg);
-            border-radius: 14px;
-            background: #ffffff;
-            border: 2.5px solid var(--primary-green, #16a34a);
-            padding: 2.5px;
-            box-shadow: 0 4px 14px rgba(22, 163, 74, 0.2);
-            transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
-            display: block;
-            text-decoration: none;
-          }
-          .sm-article-card:hover .sm-avatar-frame {
-            transform: rotate(0deg) scale(1.06);
-            box-shadow: 0 6px 18px rgba(22, 163, 74, 0.28);
-            border-color: var(--primary-green-hover, #15803d);
-          }
-          .sm-avatar-inner {
-            width: 100%;
-            height: 100%;
-            border-radius: 9px;
-            overflow: hidden;
-            background: #0f172a;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          }
-          .sm-avatar-inner img {
-            width: 100%;
-            height: 100%;
-            object-fit: cover;
-            display: block;
-          }
-          .sm-avatar-fallback {
-            font-size: 1.45rem;
-            font-weight: 800;
-            color: #4ade80;
-            user-select: none;
-          }
-          .sm-article-content {
-            flex: 1;
-            min-width: 0;
-          }
-          .sm-author-line {
-            display: flex;
-            align-items: baseline;
-            gap: 6px;
-            margin-bottom: 6px;
-            font-size: 0.95rem;
-          }
-          .sm-author-name {
-            font-weight: 700;
-            color: var(--primary-green, #16a34a);
-            text-decoration: none;
-            transition: color 0.15s ease;
-          }
-          .sm-author-name:hover {
-            color: var(--primary-green-hover, #15803d);
-            text-decoration: underline;
-            text-underline-offset: 2px;
-          }
-          .sm-author-wrote {
-            font-style: italic;
-            color: #6b7280;
-            font-weight: 400;
-            font-size: 0.92rem;
-            font-family: Georgia, 'Times New Roman', Cambria, serif;
-          }
-          .sm-title {
-            font-size: 1.65rem;
-            font-weight: 800;
-            line-height: 1.25;
-            letter-spacing: -0.025em;
-            margin: 0 0 12px;
-          }
-          .sm-title a {
-            color: #111827;
-            text-decoration: none;
-            transition: color 0.2s ease;
-          }
-          .sm-title a:hover {
-            color: var(--primary-green, #16a34a);
-          }
-          .sm-details-row {
-            display: flex;
-            justify-content: space-between;
-            gap: 28px;
-            align-items: flex-start;
-          }
-          .sm-details-main {
-            flex: 1;
-            min-width: 0;
-          }
-          .sm-excerpt-block {
-            font-family: Georgia, 'Times New Roman', Cambria, serif;
-            font-size: 1.02rem;
-            line-height: 1.68;
-            color: #374151;
-            margin: 0 0 12px;
-          }
-          .sm-date {
-            font-family: 'Inter', system-ui, -apple-system, sans-serif;
-            font-size: 0.76rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: #888888;
-          }
-          .sm-dash {
-            color: #9ca3af;
-            margin: 0 6px;
-            font-weight: 400;
-          }
-          .sm-excerpt-text {
-            color: #374151;
-          }
-          .sm-tags-row {
-            display: flex;
-            gap: 6px;
-            flex-wrap: wrap;
-            margin-bottom: 10px;
-          }
-          .sm-tag-pill {
-            font-size: 0.72rem;
-            font-weight: 600;
-            color: #4b5563;
-            background: #f3f4f6;
-            border: 1px solid #e5e7eb;
-            padding: 2px 9px;
-            border-radius: 50px;
-            text-decoration: none;
-            transition: all 0.15s ease;
-          }
-          .sm-tag-pill:hover {
-            background: #e5e7eb;
-            color: #111827;
-          }
-          .sm-cat-pill {
-            font-size: 0.72rem;
-            font-weight: 700;
-            color: var(--primary-green, #16a34a);
-            background: #f0fdf4;
-            border: 1px solid #bbf7d0;
-            padding: 2px 10px;
-            border-radius: 50px;
-            text-decoration: none;
-            text-transform: uppercase;
-            letter-spacing: 0.04em;
-            transition: all 0.15s ease;
-          }
-          .sm-cat-pill:hover {
-            background: #dcfce7;
-          }
-          .sm-read-more-wrap {
-            margin-top: 10px;
-          }
-          .sm-read-more {
-            display: inline-block;
-            font-size: 0.92rem;
-            font-weight: 700;
-            color: var(--primary-green, #16a34a);
-            text-decoration: underline;
-            text-underline-offset: 3px;
-            transition: color 0.15s ease;
-          }
-          .sm-read-more:hover {
-            color: var(--primary-green-hover, #15803d);
-          }
-          .sm-details-stats {
-            flex-shrink: 0;
-            width: 140px;
-            text-align: left;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-            padding-top: 2px;
-          }
-          .sm-stat-line {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            font-size: 0.85rem;
-            color: #6b7280;
-            white-space: nowrap;
-          }
-          .sm-stat-line i {
-            color: var(--primary-green, #16a34a);
-            font-size: 0.95rem;
-          }
-          .sm-stat-line a {
-            color: #6b7280;
-            text-decoration: underline;
-            text-underline-offset: 2px;
-            transition: color 0.15s ease;
-          }
-          .sm-stat-line a:hover {
-            color: var(--primary-green, #16a34a);
-          }
-
-          @media (max-width: 768px) {
-            .sm-article-card {
-              gap: 16px;
-              padding: 26px 0;
-            }
-            .sm-avatar-frame {
-              width: 54px;
-              height: 54px;
-              border-radius: 11px;
-            }
-            .sm-avatar-fallback {
-              font-size: 1.2rem;
-            }
-            .sm-title {
-              font-size: 1.35rem;
-            }
-            .sm-details-row {
-              flex-direction: column;
-              gap: 14px;
-            }
-            .sm-details-stats {
-              width: 100%;
-              flex-direction: row;
-              gap: 18px;
-              border-top: 1px dashed #e5e7eb;
-              padding-top: 10px;
-            }
-          }
-        </style>
-
-        <div class="sm-articles-container">
-          <% posts.forEach(post => { %>
-            <%
-              const rawText = post.content ? post.content.replace(/<[^>]*>/g, '') : '';
-              const readingTime = post.readingTime || Math.max(1, Math.ceil(rawText.trim().split(/\s+/).length / 200));
-              const excerpt = rawText.substring(0, 210) + (rawText.length > 210 ? '…' : '');
-              const commentsCount = post._count ? post._count.comments : (post.comments ? post.comments.length : 0);
-            %>
-            <article class="sm-article-card">
-
-              <!-- Avatar with tilted green frame -->
-              <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="sm-avatar-frame" title="<%= post.author ? post.author.username : 'Author' %>">
-                <div class="sm-avatar-inner">
-                  <% if (post.author && post.author.avatarUrl) { %>
-                    <img src="<%= post.author.avatarUrl %>" alt="<%= post.author.username %>" />
-                  <% } else { %>
-                    <span class="sm-avatar-fallback"><%= post.author ? post.author.username.charAt(0).toUpperCase() : 'A' %></span>
-                  <% } %>
-                </div>
-              </a>
-
-              <!-- Main Content Body -->
-              <div class="sm-article-content">
-                <!-- Author line: [Author Name] wrote -->
-                <div class="sm-author-line">
-                  <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="sm-author-name">
-                    <%= post.author ? post.author.username : 'Author' %>
-                  </a>
-                  <span class="sm-author-wrote">wrote</span>
-                </div>
-
-                <!-- Big Bold Headline -->
-                <h2 class="sm-title">
-                  <a href="/posts/<%= post.id %>"><%= post.title %></a>
-                </h2>
-
-                <!-- Split Row: Excerpt & Read More on Left, Stats on Right -->
-                <div class="sm-details-row">
-                  <div class="sm-details-main">
-                    <!-- Date uppercase — Excerpt text -->
-                    <p class="sm-excerpt-block">
-                      <span class="sm-date"><%= new Date(post.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase() %></span>
-                      <span class="sm-dash">—</span>
-                      <span class="sm-excerpt-text"><%= excerpt %></span>
-                    </p>
-
-                    <!-- Tags & Category -->
-                    <% if (post.category || (post.tags && post.tags.length > 0)) { %>
-                      <div class="sm-tags-row">
-                        <% if (post.category) { %>
-                          <a href="/articles?category=<%= post.category.id %>" class="sm-cat-pill">
-                            <%= post.category.name %>
-                          </a>
-                        <% } %>
-                        <% if (post.tags && post.tags.length > 0) { %>
-                          <% post.tags.forEach(tag => { %>
-                            <a href="/articles?tag=<%= tag.id %>" class="sm-tag-pill">#<%= tag.name %></a>
-                          <% }) %>
-                        <% } %>
-                      </div>
-                    <% } %>
-
-                    <!-- Read more link -->
-                    <div class="sm-read-more-wrap">
-                      <a href="/posts/<%= post.id %>" class="sm-read-more">Read more…</a>
-                    </div>
-                  </div>
-
-                  <!-- Sidebar: Reading time & Comments -->
-                  <div class="sm-details-stats">
-                    <div class="sm-stat-line">
-                      <i class="bi bi-calendar3"></i>
-                      <span><%= readingTime %> min read</span>
-                    </div>
-                    <div class="sm-stat-line">
-                      <i class="bi bi-chat-right-text-fill"></i>
-                      <a href="/posts/<%= post.id %>#comments"><%= commentsCount %> comment<%= commentsCount !== 1 ? 's' : '' %></a>
-                    </div>
-                  </div>
-                </div>
-
+          <% } else if (typeof selectedTagObj !=='undefined' && selectedTagObj) { %>
+            <div
+              style="background: var(--bg-light-green); border: 1px solid var(--border-green); border-radius: var(--radius-md); padding: 12px 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between;">
+              <div style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--primary-green);">
+                <i class="bi bi-hash"></i> Filtered by tag: <strong>#<%= selectedTagObj.name %></strong>
               </div>
+              <a href="/articles"
+                style="font-size: 0.82rem; font-weight: 700; color: var(--primary-green); text-decoration: none; display: flex; align-items: center; gap: 4px; background: #fff; padding: 4px 12px; border-radius: var(--radius-pill); border: 1px solid var(--border-green);">
+                <i class="bi bi-x-circle-fill"></i> Clear Filter
+              </a>
+            </div>
+            <% } else if (typeof searchQuery !=='undefined' && searchQuery) { %>
+              <div
+                style="background: var(--bg-light-green); border: 1px solid var(--border-green); border-radius: var(--radius-md); padding: 12px 20px; margin-bottom: 24px; display: flex; align-items: center; justify-content: space-between;">
+                <div
+                  style="display: flex; align-items: center; gap: 8px; font-weight: 600; color: var(--primary-green);">
+                  <i class="bi bi-search"></i> Search results for: <strong>"<%= searchQuery %>"</strong>
+                </div>
+                <a href="/articles"
+                  style="font-size: 0.82rem; font-weight: 700; color: var(--primary-green); text-decoration: none; display: flex; align-items: center; gap: 4px; background: #fff; padding: 4px 12px; border-radius: var(--radius-pill); border: 1px solid var(--border-green);">
+                  <i class="bi bi-x-circle-fill"></i> Clear Search
+                </a>
+              </div>
+              <% } %>
 
-            </article>
-          <% }) %>
-        </div>
-        <!-- ─────────────────────────────────────────────────────────────
+                <!-- Top Meta Stats & Sort -->
+                <div
+                  style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 28px; flex-wrap: wrap; gap: 12px;">
+                  <div>
+                    <span class="section-tag" style="margin-bottom: 4px;">Library</span>
+                    <h2 class="section-title">
+                      <% if (typeof totalPosts !=='undefined' ) { %>
+                        <%= totalPosts %> Article<%= totalPosts !==1 ? 's' : '' %> Available
+                            <% } else { %>
+                              Articles
+                              <% } %>
+                    </h2>
+                  </div>
+
+                  <!-- Sort Links -->
+                  <div
+                    style="display: flex; align-items: center; gap: 8px; background: var(--bg-white); border: 1px solid var(--border-light); padding: 4px 8px; border-radius: var(--radius-pill);">
+                    <span
+                      style="font-size: 0.78rem; font-weight: 700; color: var(--text-muted); padding-left: 8px;">Sort:</span>
+                    <% const makeSortUrl=(sortKey)=> {
+                      let p = ['sort=' + sortKey];
+                      if (typeof selectedCategory !== 'undefined' && selectedCategory) p.push('category=' +
+                      selectedCategory);
+                      if (typeof selectedTag !== 'undefined' && selectedTag) p.push('tag=' + selectedTag);
+                      if (typeof searchQuery !== 'undefined' && searchQuery) p.push('search=' +
+                      encodeURIComponent(searchQuery));
+                      return '/articles?' + p.join('&');
+                      };
+                      %>
+                      <a href="<%= makeSortUrl('latest') %>"
+                        style="font-size: 0.78rem; font-weight: 600; padding: 4px 12px; border-radius: var(--radius-pill); <%= typeof sortOption === 'undefined' || sortOption === 'latest' ? 'background: var(--primary-green); color: #fff;' : 'color: var(--text-muted);' %>">
+                        Latest
+                      </a>
+                      <a href="<%= makeSortUrl('popular') %>"
+                        style="font-size: 0.78rem; font-weight: 600; padding: 4px 12px; border-radius: var(--radius-pill); <%= typeof sortOption !== 'undefined' && sortOption === 'popular' ? 'background: var(--primary-green); color: #fff;' : 'color: var(--text-muted);' %>">
+                        Popular
+                      </a>
+                      <a href="<%= makeSortUrl('discussed') %>"
+                        style="font-size: 0.78rem; font-weight: 600; padding: 4px 12px; border-radius: var(--radius-pill); <%= typeof sortOption !== 'undefined' && sortOption === 'discussed' ? 'background: var(--primary-green); color: #fff;' : 'color: var(--text-muted);' %>">
+                        Discussed
+                      </a>
+                  </div>
+                </div>
+
+                <!-- Articles List (Smashing Magazine Editorial Style) -->
+                <% if (!posts || posts.length===0) { %>
+                  <div
+                    style="text-align: center; padding: 64px 24px; background: var(--bg-white); border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
+                    <i class="bi bi-journal-x" style="font-size: 3rem; color: var(--text-muted);"></i>
+                    <h3 style="margin-top: 16px; font-weight: 700; color: var(--text-dark);">No Articles Found</h3>
+                    <p style="margin-top: 6px; color: var(--text-muted); font-size: 0.95rem;">No articles match your
+                      current search or filter criteria.</p>
+                    <a href="/articles" class="btn-pill-green" style="margin-top: 20px; display: inline-flex;">
+                      <i class="bi bi-arrow-left"></i> Clear All Filters
+                    </a>
+                  </div>
+                  <% } else { %>
+
+                    <style>
+                      .sm-articles-container {
+                        max-width: 1000px;
+                        margin: 0 auto;
+                      }
+
+                      .sm-article-card {
+                        display: flex;
+                        gap: 24px;
+                        padding: 34px 0;
+                        border-bottom: 1px solid #e5e7eb;
+                        align-items: flex-start;
+                        transition: background 0.2s ease;
+                      }
+
+                      .sm-article-card:first-child {
+                        border-top: 1px solid #e5e7eb;
+                      }
+
+                      .sm-avatar-frame {
+                        flex-shrink: 0;
+                        width: 68px;
+                        height: 68px;
+                        transform: rotate(-3.5deg);
+                        border-radius: 14px;
+                        background: #ffffff;
+                        border: 2.5px solid var(--primary-green, #16a34a);
+                        padding: 2.5px;
+                        box-shadow: 0 4px 14px rgba(22, 163, 74, 0.2);
+                        transition: all 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+                        display: block;
+                        text-decoration: none;
+                      }
+
+                      .sm-article-card:hover .sm-avatar-frame {
+                        transform: rotate(0deg) scale(1.06);
+                        box-shadow: 0 6px 18px rgba(22, 163, 74, 0.28);
+                        border-color: var(--primary-green-hover, #15803d);
+                      }
+
+                      .sm-avatar-inner {
+                        width: 100%;
+                        height: 100%;
+                        border-radius: 9px;
+                        overflow: hidden;
+                        background: #0f172a;
+                        display: flex;
+                        align-items: center;
+                        justify-content: center;
+                      }
+
+                      .sm-avatar-inner img {
+                        width: 100%;
+                        height: 100%;
+                        object-fit: cover;
+                        display: block;
+                      }
+
+                      .sm-avatar-fallback {
+                        font-size: 1.45rem;
+                        font-weight: 800;
+                        color: #4ade80;
+                        user-select: none;
+                      }
+
+                      .sm-article-content {
+                        flex: 1;
+                        min-width: 0;
+                      }
+
+                      .sm-author-line {
+                        display: flex;
+                        align-items: baseline;
+                        gap: 6px;
+                        margin-bottom: 6px;
+                        font-size: 0.95rem;
+                      }
+
+                      .sm-author-name {
+                        font-weight: 700;
+                        color: var(--primary-green, #16a34a);
+                        text-decoration: none;
+                        transition: color 0.15s ease;
+                      }
+
+                      .sm-author-name:hover {
+                        color: var(--primary-green-hover, #15803d);
+                        text-decoration: underline;
+                        text-underline-offset: 2px;
+                      }
+
+                      .sm-author-wrote {
+                        font-style: italic;
+                        color: #6b7280;
+                        font-weight: 400;
+                        font-size: 0.92rem;
+                        font-family: Georgia, 'Times New Roman', Cambria, serif;
+                      }
+
+                      .sm-title {
+                        font-size: 1.65rem;
+                        font-weight: 800;
+                        line-height: 1.25;
+                        letter-spacing: -0.025em;
+                        margin: 0 0 12px;
+                      }
+
+                      .sm-title a {
+                        color: #111827;
+                        text-decoration: none;
+                        transition: color 0.2s ease;
+                      }
+
+                      .sm-title a:hover {
+                        color: var(--primary-green, #16a34a);
+                      }
+
+                      .sm-details-row {
+                        display: flex;
+                        justify-content: space-between;
+                        gap: 28px;
+                        align-items: flex-start;
+                      }
+
+                      .sm-details-main {
+                        flex: 1;
+                        min-width: 0;
+                      }
+
+                      .sm-excerpt-block {
+                        font-family: Georgia, 'Times New Roman', Cambria, serif;
+                        font-size: 1.02rem;
+                        line-height: 1.68;
+                        color: #374151;
+                        margin: 0 0 12px;
+                      }
+
+                      .sm-date {
+                        font-family: 'Inter', system-ui, -apple-system, sans-serif;
+                        font-size: 0.76rem;
+                        font-weight: 700;
+                        text-transform: uppercase;
+                        letter-spacing: 0.06em;
+                        color: #888888;
+                      }
+
+                      .sm-dash {
+                        color: #9ca3af;
+                        margin: 0 6px;
+                        font-weight: 400;
+                      }
+
+                      .sm-excerpt-text {
+                        color: #374151;
+                      }
+
+                      .sm-tags-row {
+                        display: flex;
+                        gap: 6px;
+                        flex-wrap: wrap;
+                        margin-bottom: 10px;
+                      }
+
+                      .sm-tag-pill {
+                        font-size: 0.72rem;
+                        font-weight: 600;
+                        color: #4b5563;
+                        background: #f3f4f6;
+                        border: 1px solid #e5e7eb;
+                        padding: 2px 9px;
+                        border-radius: 50px;
+                        text-decoration: none;
+                        transition: all 0.15s ease;
+                      }
+
+                      .sm-tag-pill:hover {
+                        background: #e5e7eb;
+                        color: #111827;
+                      }
+
+                      .sm-cat-pill {
+                        font-size: 0.72rem;
+                        font-weight: 700;
+                        color: var(--primary-green, #16a34a);
+                        background: #f0fdf4;
+                        border: 1px solid #bbf7d0;
+                        padding: 2px 10px;
+                        border-radius: 50px;
+                        text-decoration: none;
+                        text-transform: uppercase;
+                        letter-spacing: 0.04em;
+                        transition: all 0.15s ease;
+                      }
+
+                      .sm-cat-pill:hover {
+                        background: #dcfce7;
+                      }
+
+                      .sm-read-more-wrap {
+                        margin-top: 10px;
+                      }
+
+                      .sm-read-more {
+                        display: inline-block;
+                        font-size: 0.92rem;
+                        font-weight: 700;
+                        color: var(--primary-green, #16a34a);
+                        text-decoration: underline;
+                        text-underline-offset: 3px;
+                        transition: color 0.15s ease;
+                      }
+
+                      .sm-read-more:hover {
+                        color: var(--primary-green-hover, #15803d);
+                      }
+
+                      .sm-details-stats {
+                        flex-shrink: 0;
+                        width: 140px;
+                        text-align: left;
+                        display: flex;
+                        flex-direction: column;
+                        gap: 8px;
+                        padding-top: 2px;
+                      }
+
+                      .sm-stat-line {
+                        display: flex;
+                        align-items: center;
+                        gap: 8px;
+                        font-size: 0.85rem;
+                        color: #6b7280;
+                        white-space: nowrap;
+                      }
+
+                      .sm-stat-line i {
+                        color: var(--primary-green, #16a34a);
+                        font-size: 0.95rem;
+                      }
+
+                      .sm-stat-line a {
+                        color: #6b7280;
+                        text-decoration: underline;
+                        text-underline-offset: 2px;
+                        transition: color 0.15s ease;
+                      }
+
+                      .sm-stat-line a:hover {
+                        color: var(--primary-green, #16a34a);
+                      }
+
+                      @media (max-width: 768px) {
+                        .sm-article-card {
+                          gap: 16px;
+                          padding: 26px 0;
+                        }
+
+                        .sm-avatar-frame {
+                          width: 54px;
+                          height: 54px;
+                          border-radius: 11px;
+                        }
+
+                        .sm-avatar-fallback {
+                          font-size: 1.2rem;
+                        }
+
+                        .sm-title {
+                          font-size: 1.35rem;
+                        }
+
+                        .sm-details-row {
+                          flex-direction: column;
+                          gap: 14px;
+                        }
+
+                        .sm-details-stats {
+                          width: 100%;
+                          flex-direction: row;
+                          gap: 18px;
+                          border-top: 1px dashed #e5e7eb;
+                          padding-top: 10px;
+                        }
+                      }
+                    </style>
+
+                    <div class="sm-articles-container">
+                      <% posts.forEach(post=> { %>
+                        <% const rawText=post.content ? post.content.replace(/<[^>]*>/g, '') : '';
+                          const readingTime = post.readingTime || Math.max(1,
+                          Math.ceil(rawText.trim().split(/\s+/).length / 200));
+                          const excerpt = rawText.substring(0, 210) + (rawText.length > 210 ? '…' : '');
+                          const commentsCount = post._count ? post._count.comments : (post.comments ?
+                          post.comments.length : 0);
+                          %>
+                          <article class="sm-article-card">
+
+                            <!-- Avatar with tilted green frame -->
+                            <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="sm-avatar-frame"
+                              title="<%= post.author ? post.author.username : 'Author' %>">
+                              <div class="sm-avatar-inner">
+                                <% if (post.author && post.author.avatarUrl) { %>
+                                  <img src="<%= post.author.avatarUrl %>" alt="<%= post.author.username %>" />
+                                  <% } else { %>
+                                    <span class="sm-avatar-fallback">
+                                      <%= post.author ? post.author.username.charAt(0).toUpperCase() : 'A' %>
+                                    </span>
+                                    <% } %>
+                              </div>
+                            </a>
+
+                            <!-- Main Content Body -->
+                            <div class="sm-article-content">
+                              <!-- Author line: [Author Name] wrote -->
+                              <div class="sm-author-line">
+                                <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="sm-author-name">
+                                  <%= post.author ? post.author.username : 'Author' %>
+                                </a>
+                                <span class="sm-author-wrote">wrote</span>
+                              </div>
+
+                              <!-- Big Bold Headline -->
+                              <h2 class="sm-title">
+                                <a href="/posts/<%= post.id %>">
+                                  <%= post.title %>
+                                </a>
+                              </h2>
+
+                              <!-- Split Row: Excerpt & Read More on Left, Stats on Right -->
+                              <div class="sm-details-row">
+                                <div class="sm-details-main">
+                                  <!-- Date uppercase — Excerpt text -->
+                                  <p class="sm-excerpt-block">
+                                    <span class="sm-date">
+                                      <%= new Date(post.createdAt).toLocaleDateString('en-US', { month: 'long' ,
+                                        day: 'numeric' , year: 'numeric' }).toUpperCase() %>
+                                    </span>
+                                    <span class="sm-dash">—</span>
+                                    <span class="sm-excerpt-text">
+                                      <%= excerpt %>
+                                    </span>
+                                  </p>
+
+                                  <!-- Tags & Category -->
+                                  <% if (post.category || (post.tags && post.tags.length> 0)) { %>
+                                    <div class="sm-tags-row">
+                                      <% if (post.category) { %>
+                                        <a href="/articles?category=<%= post.category.id %>" class="sm-cat-pill">
+                                          <%= post.category.name %>
+                                        </a>
+                                        <% } %>
+                                          <% if (post.tags && post.tags.length> 0) { %>
+                                            <% post.tags.forEach(tag=> { %>
+                                              <a href="/articles?tag=<%= tag.id %>" class="sm-tag-pill">#<%= tag.name %>
+                                              </a>
+                                              <% }) %>
+                                                <% } %>
+                                    </div>
+                                    <% } %>
+
+                                      <!-- Read more link -->
+                                      <div class="sm-read-more-wrap">
+                                        <a href="/posts/<%= post.id %>" class="sm-read-more">Read more…</a>
+                                      </div>
+                                </div>
+
+                                <!-- Sidebar: Reading time & Comments -->
+                                <div class="sm-details-stats">
+                                  <div class="sm-stat-line">
+                                    <i class="bi bi-calendar3"></i>
+                                    <span>
+                                      <%= readingTime %> min read
+                                    </span>
+                                  </div>
+                                  <div class="sm-stat-line">
+                                    <i class="bi bi-chat-right-text-fill"></i>
+                                    <a href="/posts/<%= post.id %>#comments">
+                                      <%= commentsCount %> comment<%= commentsCount !==1 ? 's' : '' %>
+                                    </a>
+                                  </div>
+                                </div>
+                              </div>
+
+                            </div>
+
+                          </article>
+                          <% }) %>
+                    </div>
+                    <!-- ─────────────────────────────────────────────────────────────
              PAGINATION COMPONENT ON ARTICLES PAGE
         ───────────────────────────────────────────────────────────── -->
-        <% if (typeof totalPages !== 'undefined' && totalPages > 1) { %>
-          <%
-            const buildPageUrl = (pageNumber) => {
-              let params = [];
-              params.push('page=' + pageNumber);
-              if (typeof selectedCategory !== 'undefined' && selectedCategory) params.push('category=' + selectedCategory);
-              if (typeof selectedTag !== 'undefined' && selectedTag) params.push('tag=' + selectedTag);
-              if (typeof sortOption !== 'undefined' && sortOption) params.push('sort=' + sortOption);
-              if (typeof searchQuery !== 'undefined' && searchQuery) params.push('search=' + encodeURIComponent(searchQuery));
-              return '/articles?' + params.join('&');
-            };
-          %>
-          <nav aria-label="Articles Pagination"
-            style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 56px; flex-wrap: wrap;">
+                    <% if (typeof totalPages !=='undefined' && totalPages> 1) { %>
+                      <% const buildPageUrl=(pageNumber)=> {
+                        let params = [];
+                        params.push('page=' + pageNumber);
+                        if (typeof selectedCategory !== 'undefined' && selectedCategory) params.push('category=' +
+                        selectedCategory);
+                        if (typeof selectedTag !== 'undefined' && selectedTag) params.push('tag=' + selectedTag);
+                        if (typeof sortOption !== 'undefined' && sortOption) params.push('sort=' + sortOption);
+                        if (typeof searchQuery !== 'undefined' && searchQuery) params.push('search=' +
+                        encodeURIComponent(searchQuery));
+                        return '/articles?' + params.join('&');
+                        };
+                        %>
+                        <nav aria-label="Articles Pagination"
+                          style="display: flex; justify-content: center; align-items: center; gap: 8px; margin-top: 56px; flex-wrap: wrap;">
 
-            <!-- Previous Arrow (<) -->
-            <a href="<%= buildPageUrl(Math.max(1, currentPage - 1)) %>"
-              class="btn-pill-green"
-              style="<%= currentPage <= 1 ? 'opacity: 0.4; pointer-events: none;' : '' %> background: var(--bg-white); color: var(--text-dark) !important; border: 1px solid var(--border-light); padding: 8px 14px; min-width: 40px; text-align: center;"
-              aria-label="Previous Page">
-              <i class="bi bi-chevron-left"></i>
-            </a>
+                          <!-- Previous Arrow (<) -->
+                          <a href="<%= buildPageUrl(Math.max(1, currentPage - 1)) %>" class="btn-pill-green"
+                            style="<%= currentPage <= 1 ? 'opacity: 0.4; pointer-events: none;' : '' %> background: var(--bg-white); color: var(--text-dark) !important; border: 1px solid var(--border-light); padding: 8px 14px; min-width: 40px; text-align: center;"
+                            aria-label="Previous Page">
+                            <i class="bi bi-chevron-left"></i>
+                          </a>
 
-            <%
-              let maxButtons = 5;
-              let startPage = Math.max(1, currentPage - Math.floor(maxButtons / 2));
-              let endPage = startPage + maxButtons - 1;
-              if (endPage > totalPages) {
-                endPage = totalPages;
-                startPage = Math.max(1, endPage - maxButtons + 1);
-              }
-            %>
+                          <% let maxButtons=5; let startPage=Math.max(1, currentPage - Math.floor(maxButtons / 2)); let
+                            endPage=startPage + maxButtons - 1; if (endPage> totalPages) {
+                            endPage = totalPages;
+                            startPage = Math.max(1, endPage - maxButtons + 1);
+                            }
+                            %>
 
-            <!-- Page Number Buttons (Max 5) -->
-            <% for (let p = startPage; p <= endPage; p++) { %>
-              <a href="<%= buildPageUrl(p) %>"
-                class="btn-pill-green"
-                style="<%= p === currentPage ? 'background: var(--primary-green); color: #fff !important;' : 'background: var(--bg-white); color: var(--text-dark) !important; border: 1px solid var(--border-light);' %> padding: 8px 16px; min-width: 40px; text-align: center;">
-                <%= p %>
-              </a>
-            <% } %>
+                            <!-- Page Number Buttons (Max 5) -->
+                            <% for (let p=startPage; p <=endPage; p++) { %>
+                              <a href="<%= buildPageUrl(p) %>" class="btn-pill-green"
+                                style="<%= p === currentPage ? 'background: var(--primary-green); color: #fff !important;' : 'background: var(--bg-white); color: var(--text-dark) !important; border: 1px solid var(--border-light);' %> padding: 8px 16px; min-width: 40px; text-align: center;">
+                                <%= p %>
+                              </a>
+                              <% } %>
 
-            <!-- Next Arrow (>) -->
-            <a href="<%= buildPageUrl(Math.min(totalPages, currentPage + 1)) %>"
-              class="btn-pill-green"
-              style="<%= currentPage >= totalPages ? 'opacity: 0.4; pointer-events: none;' : '' %> background: var(--bg-white); color: var(--text-dark) !important; border: 1px solid var(--border-light); padding: 8px 14px; min-width: 40px; text-align: center;"
-              aria-label="Next Page">
-              <i class="bi bi-chevron-right"></i>
-            </a>
+                                <!-- Next Arrow (>) -->
+                                <a href="<%= buildPageUrl(Math.min(totalPages, currentPage + 1)) %>"
+                                  class="btn-pill-green"
+                                  style="<%= currentPage >= totalPages ? 'opacity: 0.4; pointer-events: none;' : '' %> background: var(--bg-white); color: var(--text-dark) !important; border: 1px solid var(--border-light); padding: 8px 14px; min-width: 40px; text-align: center;"
+                                  aria-label="Next Page">
+                                  <i class="bi bi-chevron-right"></i>
+                                </a>
 
-          </nav>
-        <% } %>
+                        </nav>
+                        <% } %>
 
-      <% } %>
-    </section>
-  </main>
+                          <% } %>
+      </section>
+    </main>
 
-  <!-- Site Footer -->
-  <%- include('partials/footer') %>
+    <!-- Site Footer -->
+    <%- include('partials/footer') %>
 
 </body>
 

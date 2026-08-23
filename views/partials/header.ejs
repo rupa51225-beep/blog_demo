@@ -6,7 +6,7 @@
       Blog<span>.</span>
     </a>
 
-    <!-- Integrated Search & Filter Form (Single Row) -->
+    <!-- Integrated Search & Custom Dropdowns Filter Form -->
     <form class="nav-search-form" action="/articles" method="GET">
       <div class="nav-search-field">
         <i class="bi bi-search"></i>
@@ -17,34 +17,73 @@
 
       <div class="nav-search-divider"></div>
 
-      <div class="nav-search-select">
-        <i class="bi bi-tag-fill"></i>
-        <select name="category" aria-label="Filter by category">
-          <option value="">Category</option>
-          <%
-            let catList = (typeof categories !== 'undefined' && categories && categories.length > 0)
-              ? categories
-              : ((typeof globalCategories !== 'undefined' && globalCategories) ? globalCategories : []);
-          %>
+      <!-- Custom Category Dropdown -->
+      <%
+        let catList = (typeof categories !== 'undefined' && categories && categories.length > 0)
+          ? categories
+          : ((typeof globalCategories !== 'undefined' && globalCategories) ? globalCategories : []);
+        let selCat = (typeof selectedCategory !== 'undefined') ? selectedCategory : '';
+        let currentCatLabel = 'Category';
+        if (selCat && catList && catList.length > 0) {
+          let found = catList.find(c => String(c.id) === String(selCat));
+          if (found) currentCatLabel = found.name;
+        }
+      %>
+      <div class="custom-nav-dropdown" id="categoryDropdownWrapper">
+        <input type="hidden" name="category" id="hiddenCategoryInput" value="<%= selCat %>" />
+        <button type="button" class="custom-dropdown-trigger" onclick="toggleNavDropdown('categoryDropdownMenu', event)" aria-label="Select Category">
+          <i class="bi bi-tag-fill dropdown-icon-tag"></i>
+          <span id="selectedCategoryLabel"><%= currentCatLabel %></span>
+          <i class="bi bi-chevron-down dropdown-chevron"></i>
+        </button>
+
+        <div class="custom-dropdown-popover" id="categoryDropdownMenu">
+          <div class="custom-dropdown-option <%= !selCat ? 'active' : '' %>" onclick="selectNavOption('category', '', 'Category', event)">
+            <span>All Categories</span>
+            <% if (!selCat) { %><i class="bi bi-check2"></i><% } %>
+          </div>
           <% if (catList && catList.length > 0) { %>
             <% catList.forEach(cat => { %>
-              <option value="<%= cat.id %>" <%= typeof selectedCategory !== 'undefined' && selectedCategory == cat.id ? 'selected' : '' %>>
-                <%= cat.name %>
-              </option>
+              <div class="custom-dropdown-option <%= String(selCat) === String(cat.id) ? 'active' : '' %>" onclick="selectNavOption('category', '<%= cat.id %>', '<%= cat.name %>', event)">
+                <span><%= cat.name %></span>
+                <% if (String(selCat) === String(cat.id)) { %><i class="bi bi-check2"></i><% } %>
+              </div>
             <% }) %>
           <% } %>
-        </select>
+        </div>
       </div>
 
       <div class="nav-search-divider"></div>
 
-      <div class="nav-search-select">
-        <i class="bi bi-sort-down"></i>
-        <select name="sort" aria-label="Sort articles">
-          <option value="latest"    <%= typeof sortOption !== 'undefined' && sortOption === 'latest'    ? 'selected' : '' %>>Latest</option>
-          <option value="popular"   <%= typeof sortOption !== 'undefined' && sortOption === 'popular'   ? 'selected' : '' %>>Popular</option>
-          <option value="discussed" <%= typeof sortOption !== 'undefined' && sortOption === 'discussed' ? 'selected' : '' %>>Discussed</option>
-        </select>
+      <!-- Custom Sort Dropdown -->
+      <%
+        let curSort = (typeof sortOption !== 'undefined' && sortOption) ? sortOption : 'latest';
+        let currentSortLabel = 'Latest';
+        if (curSort === 'popular') currentSortLabel = 'Popular';
+        else if (curSort === 'discussed') currentSortLabel = 'Discussed';
+      %>
+      <div class="custom-nav-dropdown" id="sortDropdownWrapper">
+        <input type="hidden" name="sort" id="hiddenSortInput" value="<%= curSort %>" />
+        <button type="button" class="custom-dropdown-trigger" onclick="toggleNavDropdown('sortDropdownMenu', event)" aria-label="Select Sorting">
+          <i class="bi bi-sort-down dropdown-icon-sort"></i>
+          <span id="selectedSortLabel"><%= currentSortLabel %></span>
+          <i class="bi bi-chevron-down dropdown-chevron"></i>
+        </button>
+
+        <div class="custom-dropdown-popover" id="sortDropdownMenu">
+          <div class="custom-dropdown-option <%= curSort === 'latest' ? 'active' : '' %>" onclick="selectNavOption('sort', 'latest', 'Latest', event)">
+            <span><i class="bi bi-clock-history" style="margin-right: 6px; color: var(--primary-green);"></i> Latest</span>
+            <% if (curSort === 'latest') { %><i class="bi bi-check2"></i><% } %>
+          </div>
+          <div class="custom-dropdown-option <%= curSort === 'popular' ? 'active' : '' %>" onclick="selectNavOption('sort', 'popular', 'Popular', event)">
+            <span><i class="bi bi-fire" style="margin-right: 6px; color: #f97316;"></i> Popular</span>
+            <% if (curSort === 'popular') { %><i class="bi bi-check2"></i><% } %>
+          </div>
+          <div class="custom-dropdown-option <%= curSort === 'discussed' ? 'active' : '' %>" onclick="selectNavOption('sort', 'discussed', 'Discussed', event)">
+            <span><i class="bi bi-chat-left-dots" style="margin-right: 6px; color: #3b82f6;"></i> Discussed</span>
+            <% if (curSort === 'discussed') { %><i class="bi bi-check2"></i><% } %>
+          </div>
+        </div>
       </div>
 
       <button type="submit" class="nav-search-btn" title="Search">
@@ -88,21 +127,55 @@
       <% } else { %>
         <a href="/auth/login" class="nav-link-item">Login</a>
       <% } %>
-      <a href="/contact" class="btn-pill-green"><i class="bi bi-chat-dots-fill"></i> Get in Touch</a>
     </div>
   </div>
 </header>
 
 <script>
+  function toggleNavDropdown(menuId, event) {
+    event.stopPropagation();
+    const allPopovers = document.querySelectorAll('.custom-dropdown-popover, .user-dropdown-menu');
+    allPopovers.forEach(pop => {
+      if (pop.id !== menuId) pop.classList.remove('show');
+    });
+    const menu = document.getElementById(menuId);
+    if (menu) menu.classList.toggle('show');
+  }
+
+  function selectNavOption(type, value, label, event) {
+    event.stopPropagation();
+    if (type === 'category') {
+      const input = document.getElementById('hiddenCategoryInput');
+      const labelSpan = document.getElementById('selectedCategoryLabel');
+      if (input) input.value = value;
+      if (labelSpan) labelSpan.textContent = label;
+      const menu = document.getElementById('categoryDropdownMenu');
+      if (menu) menu.classList.remove('show');
+      const form = document.querySelector('.nav-search-form');
+      if (form) form.submit();
+    } else if (type === 'sort') {
+      const input = document.getElementById('hiddenSortInput');
+      const labelSpan = document.getElementById('selectedSortLabel');
+      if (input) input.value = value;
+      if (labelSpan) labelSpan.textContent = label;
+      const menu = document.getElementById('sortDropdownMenu');
+      if (menu) menu.classList.remove('show');
+      const form = document.querySelector('.nav-search-form');
+      if (form) form.submit();
+    }
+  }
+
   function toggleUserDropdown(event) {
     event.stopPropagation();
+    const allPopovers = document.querySelectorAll('.custom-dropdown-popover');
+    allPopovers.forEach(pop => pop.classList.remove('show'));
     const menu = document.getElementById('userDropdownMenu');
     if (menu) menu.classList.toggle('show');
   }
-  document.addEventListener('click', function(event) {
-    const menu = document.getElementById('userDropdownMenu');
-    if (menu && menu.classList.contains('show')) {
-      if (!event.target.closest('.user-dropdown-wrapper')) menu.classList.remove('show');
+
+  document.addEventListener('click', function (event) {
+    if (!event.target.closest('.custom-nav-dropdown') && !event.target.closest('.user-dropdown-wrapper')) {
+      document.querySelectorAll('.custom-dropdown-popover, .user-dropdown-menu').forEach(pop => pop.classList.remove('show'));
     }
   });
 </script>

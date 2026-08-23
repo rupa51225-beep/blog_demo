@@ -83,7 +83,8 @@ model CommentLike {
 
 model Reaction {
   id        Int      @id @default(autoincrement())
-  type      String   // e.g. "LIKE", "HEART", "FIRE"
+  type      String   // e.g. "LIKE", "HEART", "FIRE", "REPOST"
+  count     Int      @default(1)
   postId    Int
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
   authorId  Int

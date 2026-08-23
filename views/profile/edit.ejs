@@ -13,7 +13,7 @@
   <style>
     :root {
       --white: #ffffff;
-      --off-white: #f7f8fa;
+      --off-white: #ffffff;
       --light-gray: #f0f2f5;
       --divider: #e4e7ec;
       --dark-900: #111318;
@@ -31,7 +31,7 @@
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Inter', sans-serif;
+      font-family: var(--font-body, 'Elena', serif);
       background: var(--off-white);
       color: var(--dark-900);
       min-height: 100vh;
@@ -47,6 +47,7 @@
       margin-bottom: 24px;
     }
     .settings-header h1 {
+      font-family: var(--font-title, 'Mija', sans-serif);
       font-size: 1.6rem;
       font-weight: 800;
       color: var(--dark-900);
@@ -115,7 +116,7 @@
     .form-input {
       width: 100%;
       padding: 11px 15px;
-      font-family: 'Inter', sans-serif;
+      font-family: inherit;
       font-size: .92rem;
       color: var(--dark-900);
       background: var(--off-white);
@@ -161,7 +162,7 @@
     }
     .btn-save {
       padding: 11px 24px;
-      font-family: 'Inter', sans-serif;
+      font-family: inherit;
       font-size: .92rem;
       font-weight: 700;
       color: #fff;
@@ -183,7 +184,7 @@
 
     .btn-cancel {
       padding: 11px 20px;
-      font-family: 'Inter', sans-serif;
+      font-family: inherit;
       font-size: .9rem;
       font-weight: 600;
       color: var(--dark-500);

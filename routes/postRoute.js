@@ -10,6 +10,7 @@ router.post('/edit/:id', auth, postController.updatePost);
 router.post('/delete/:id', auth, postController.deletePost);
 router.get("/:id", postController.showPost);//details post without author
 router.post("/follow/:authorId", auth, postController.toggleFollow);
+router.post("/:id/view", postController.recordView);
 router.post("/:id/reactions", auth, postController.toggleReaction);
 router.post("/:id/bookmark", auth, postController.toggleBookmark);
 router.post("/:id/comments", auth, postController.createComment);
