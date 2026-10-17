@@ -12,7 +12,7 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link rel="stylesheet" href="/css/style.css" />
 </head>
@@ -55,54 +55,173 @@
       </div>
 
       <!-- ─────────────────────────────────────────────────────────────
-         EDITORIAL LATEST POSTS FEED
-    ───────────────────────────────────────────────────────────── -->
-      <div class="editorial-feed-wrapper">
-        <!-- Section Header -->
-        <div
-          style="display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 36px; padding-bottom: 16px; border-bottom: 2px solid var(--border-light); flex-wrap: wrap; gap: 16px;">
-          <div>
-            <span
-              style="font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; color: var(--primary-green); display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
-              <i class="bi bi-sparkles"></i> Fresh Stories & Insights
-            </span>
-            <h2 style="font-size: 2rem; font-weight: 800; color: var(--text-dark); letter-spacing: -0.02em;">
-              Latest Articles
-            </h2>
-          </div>
-          <a href="/articles"
-            style="font-size: 0.9rem; font-weight: 700; color: var(--primary-green); text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
-            View all articles <i class="bi bi-arrow-right"></i>
-          </a>
-        </div>
-
-        <% if (!posts || posts.length===0) { %>
-          <div
-            style="text-align: center; padding: 64px 24px; background: var(--bg-white); border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
-            <i class="bi bi-journal-x" style="font-size: 3rem; color: var(--text-muted);"></i>
-            <h3 style="margin-top: 16px; font-weight: 700; color: var(--text-dark);">No Articles Yet</h3>
-            <p style="margin-top: 6px; color: var(--text-muted); font-size: 0.95rem;">Be the first writer to publish an
-              article on our platform!</p>
-            <a href="/posts/new" class="btn-pill-green" style="margin-top: 20px; display: inline-flex;">
-              <i class="bi bi-pencil-square"></i> Create Post
-            </a>
-          </div>
-          <% } else { %>
-            <!-- 2-Column Editorial Grid matching design -->
-            <div class="editorial-feed-grid">
-              <% posts.forEach((post, idx)=> { %>
-                <%- include('partials/home-post-item', { post, index: idx }) %>
-                  <% }) %>
-            </div>
-
-            <!-- View All Articles Link -->
-            <div
-              style="text-align: center; margin-top: 56px; border-top: 1px solid var(--border-light); padding-top: 36px;">
-              <a href="/articles" class="btn-pill-green" style="padding: 12px 32px; font-size: 0.95rem;">
-                Explore All Articles <i class="bi bi-arrow-right"></i>
+         EDITORIAL 1-POST-PER-LINE FEED WITH RIGHT SIDEBAR
+      ───────────────────────────────────────────────────────────── -->
+      <div class="home-main-container" style="max-width: 1140px; margin: 0 auto; padding: 40px 20px;">
+        <div class="home-columns-layout" style="display: flex; gap: 48px; align-items: flex-start; justify-content: space-between;">
+          
+          <!-- LEFT COLUMN: Main Post Feed (1 post per line, max 680px for optimal reading) -->
+          <div class="home-feed-col" style="max-width: 680px; width: 100%; min-width: 0;">
+            <!-- Section Header -->
+            <div style="display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 28px; padding-bottom: 14px; border-bottom: 2px solid var(--border-light); flex-wrap: wrap; gap: 16px;">
+              <div>
+                <span style="font-size: 0.8rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.12em; color: var(--primary-green); display: flex; align-items: center; gap: 6px; margin-bottom: 4px;">
+                  <i class="bi bi-sparkles"></i> Fresh Stories & Insights
+                </span>
+                <h2 style="font-size: 1.85rem; font-weight: 800; color: var(--text-dark); letter-spacing: -0.02em; margin: 0;">
+                  Latest Articles
+                </h2>
+              </div>
+              <a href="/articles" style="font-size: 0.9rem; font-weight: 700; color: var(--primary-green); text-decoration: none; display: inline-flex; align-items: center; gap: 6px;">
+                View all articles <i class="bi bi-arrow-right"></i>
               </a>
             </div>
+
+            <% if (!posts || posts.length === 0) { %>
+              <div style="text-align: center; padding: 64px 24px; background: var(--bg-white); border: 1px solid var(--border-light); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm);">
+                <i class="bi bi-journal-x" style="font-size: 3rem; color: var(--text-muted);"></i>
+                <h3 style="margin-top: 16px; font-weight: 700; color: var(--text-dark);">No Articles Yet</h3>
+                <p style="margin-top: 6px; color: var(--text-muted); font-size: 0.95rem;">Be the first writer to publish an article on our platform!</p>
+                <a href="/posts/new" class="btn-pill-green" style="margin-top: 20px; display: inline-flex;">
+                  <i class="bi bi-pencil-square"></i> Create Post
+                </a>
+              </div>
+            <% } else { %>
+              <!-- Vertical Feed: 1 post per line -->
+              <div class="home-vertical-stream">
+                <% posts.forEach((post, idx) => { %>
+                  <div class="home-stream-card">
+                    <%- include('partials/home-post-item', { post, index: idx }) %>
+                  </div>
+                <% }) %>
+              </div>
+
+              <!-- View All Articles Link -->
+              <div style="text-align: center; margin-top: 40px; padding-top: 24px;">
+                <a href="/articles" class="btn-pill-green" style="padding: 12px 32px; font-size: 0.95rem;">
+                  Explore All Articles <i class="bi bi-arrow-right"></i>
+                </a>
+              </div>
             <% } %>
+          </div>
+
+          <!-- RIGHT COLUMN: Sticky Home Sidebar -->
+          <aside class="home-sidebar-col" style="width: 340px; flex-shrink: 0; align-self: flex-start; position: sticky; top: 80px; padding-left: 36px; border-left: 1px solid #eef2f7;">
+            <div style="display: flex; flex-direction: column; gap: 28px;">
+              
+              <!-- Sidebar Block 1: Staff Picks / Trending -->
+              <% if (typeof popularPosts !== 'undefined' && popularPosts && popularPosts.length > 0) { %>
+                <div class="sidebar-block" style="background: var(--bg-white); border: 1px solid #edf2f7; border-radius: var(--radius-md); padding: 24px; box-shadow: var(--shadow-sm);">
+                  <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 18px; font-weight: 800; font-size: 0.95rem; color: var(--text-dark); text-transform: uppercase; letter-spacing: 0.05em;">
+                    <i class="bi bi-graph-up-arrow" style="color: var(--primary-green);"></i> Trending Stories
+                  </div>
+
+                  <div style="display: flex; flex-direction: column; gap: 18px;">
+                    <% popularPosts.forEach((p, pIdx) => { %>
+                      <div style="display: flex; gap: 12px; align-items: flex-start;">
+                        <span style="font-size: 1.2rem; font-weight: 900; color: #cbd5e1; line-height: 1; font-family: var(--font-title); min-width: 24px;">
+                          0<%= pIdx + 1 %>
+                        </span>
+                        <div style="flex: 1; min-width: 0;">
+                          <div style="display: flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--text-muted); margin-bottom: 3px;">
+                            <span style="font-weight: 700; color: var(--text-dark);"><%= p.author ? p.author.username : 'Author' %></span>
+                            <% if (p.category) { %>
+                              <span>•</span>
+                              <span style="color: var(--primary-green);"><%= p.category.name %></span>
+                            <% } %>
+                          </div>
+                          <h4 style="font-family: var(--font-title); font-size: 0.82rem; font-weight: 700; line-height: 1.3; margin: 0 0 4px;">
+                            <a href="/posts/<%= p.id %>" style="color: var(--text-dark); text-decoration: none; transition: color 0.15s;">
+                              <%= p.title %>
+                            </a>
+                          </h4>
+                          <span style="font-size: 0.68rem; color: #94a3b8; text-transform: uppercase; font-weight: 600;">
+                            <%= new Date(p.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) %>
+                          </span>
+                        </div>
+                        <% if (p.image) { %>
+                          <a href="/posts/<%= p.id %>" style="flex-shrink: 0;">
+                            <img src="<%= p.image %>" alt="<%= p.title %>"
+                              style="width: 56px; height: 56px; object-fit: cover; border-radius: 6px; display: block;" />
+                          </a>
+                        <% } %>
+                      </div>
+                    <% }) %>
+                  </div>
+                </div>
+              <% } %>
+
+              <!-- Sidebar Block 2: Recommended Topics -->
+              <% if (typeof categories !== 'undefined' && categories && categories.length > 0) { %>
+                <div class="sidebar-block" style="background: var(--bg-white); border: 1px solid #edf2f7; border-radius: var(--radius-md); padding: 24px; box-shadow: var(--shadow-sm);">
+                  <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-weight: 800; font-size: 0.95rem; color: var(--text-dark); text-transform: uppercase; letter-spacing: 0.05em;">
+                    <i class="bi bi-tags-fill" style="color: var(--primary-green);"></i> Recommended Topics
+                  </div>
+                  <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+                    <% categories.slice(0, 8).forEach(cat => { %>
+                      <a href="/articles?category=<%= cat.id %>" class="sm-cat-pill" style="font-size: 0.8rem; padding: 5px 14px;">
+                        <%= cat.name %>
+                      </a>
+                    <% }) %>
+                    <% if (typeof tags !== 'undefined' && tags && tags.length > 0) { %>
+                      <% tags.slice(0, 6).forEach(tag => { %>
+                        <a href="/articles?tag=<%= tag.id %>" class="sm-tag-pill" style="font-size: 0.78rem; padding: 4px 12px;">
+                          #<%= tag.name %>
+                        </a>
+                      <% }) %>
+                    <% } %>
+                  </div>
+                </div>
+              <% } %>
+
+              <!-- Sidebar Block 3: Who to Follow / Top Writers -->
+              <% if (typeof topWriters !== 'undefined' && topWriters && topWriters.length > 0) { %>
+                <div class="sidebar-block" style="background: var(--bg-white); border: 1px solid #edf2f7; border-radius: var(--radius-md); padding: 24px; box-shadow: var(--shadow-sm);">
+                  <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 16px; font-weight: 800; font-size: 0.95rem; color: var(--text-dark); text-transform: uppercase; letter-spacing: 0.05em;">
+                    <i class="bi bi-people-fill" style="color: var(--primary-green);"></i> Top Writers
+                  </div>
+                  <div style="display: flex; flex-direction: column; gap: 14px;">
+                    <% topWriters.forEach(writer => { %>
+                      <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+                        <div style="display: flex; align-items: center; gap: 10px;">
+                          <div style="width: 36px; height: 36px; border-radius: 50%; background: var(--bg-light-green); border: 1.5px solid var(--border-green); display: flex; align-items: center; justify-content: center; font-weight: 800; color: var(--primary-green); font-size: 0.9rem;">
+                            <%= writer.username.charAt(0).toUpperCase() %>
+                          </div>
+                          <div>
+                            <a href="/profile/<%= writer.id %>" style="font-weight: 700; font-size: 0.88rem; color: var(--text-dark); text-decoration: none;">
+                              <%= writer.username %>
+                            </a>
+                            <div style="font-size: 0.72rem; color: var(--text-muted);">
+                              <%= writer._count ? writer._count.posts : 0 %> stories
+                            </div>
+                          </div>
+                        </div>
+                        <a href="/profile/<%= writer.id %>" style="font-size: 0.76rem; font-weight: 700; color: var(--primary-green); background: var(--bg-light-green); border: 1px solid var(--border-green); padding: 4px 12px; border-radius: var(--radius-pill); text-decoration: none;">
+                          Profile
+                        </a>
+                      </div>
+                    <% }) %>
+                  </div>
+                </div>
+              <% } %>
+
+              <!-- Sidebar Block 4: Join / Community Promo -->
+              <div style="background: linear-gradient(135deg, #14532d 0%, #16a34a 100%); color: #ffffff; border-radius: var(--radius-md); padding: 24px; box-shadow: var(--shadow-md);">
+                <h4 style="font-family: var(--font-title); font-size: 1.15rem; font-weight: 800; margin-bottom: 8px;">
+                  Writing on Blog
+                </h4>
+                <p style="font-size: 0.85rem; opacity: 0.9; line-height: 1.55; margin-bottom: 16px;">
+                  Share your knowledge, grow your audience, and earn recognition from thousands of readers.
+                </p>
+                <a href="/posts/new" class="sidebar-start-writing-btn" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; background: #ffffff !important; color: #14532d !important; font-weight: 800; padding: 10px 22px; font-size: 0.88rem; border-radius: 9999px; text-decoration: none; box-shadow: 0 4px 14px rgba(0,0,0,0.18); transition: all 0.2s ease;">
+                  Start Writing <i class="bi bi-pencil-fill" style="font-size: 0.8rem; color: #16a34a;"></i>
+                </a>
+              </div>
+
+            </div>
+          </aside>
+
+        </div>
       </div>
     </main>
 

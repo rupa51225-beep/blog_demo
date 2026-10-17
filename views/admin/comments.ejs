@@ -1,0 +1,54 @@
+<%- include('layout-top') %>
+
+<% if(typeof query !== 'undefined') { %>
+  <% if(query.success === 'deleted') { %><div class="adm-alert adm-alert-success"><i class="bi bi-check-circle-fill"></i> Comment deleted.</div><% } %>
+  <% if(query.error) { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> Failed to delete comment.</div><% } %>
+<% } %>
+
+<div class="adm-card">
+  <div class="adm-card-header">
+    <span class="adm-card-title"><i class="bi bi-chat-square-text-fill" style="color:#d29922;"></i> All Comments (<%= comments.length %>)</span>
+  </div>
+  <div class="adm-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Comment</th>
+          <th>Author</th>
+          <th>Post</th>
+          <th>Date</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% comments.forEach(c => { %>
+          <tr>
+            <td style="color:var(--admin-muted); font-size:0.75rem;"><%= c.id %></td>
+            <td style="max-width:280px;">
+              <div style="overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:280px;" title="<%= c.content %>">
+                <%= c.content %>
+              </div>
+            </td>
+            <td style="color:var(--admin-muted);"><%= c.author ? c.author.username : '—' %></td>
+            <td>
+              <a href="/posts/<%= c.post.id %>" target="_blank" style="color:var(--admin-blue); text-decoration:none; font-size:0.82rem; display:block; max-width:150px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="<%= c.post.title %>">
+                <%= c.post.title %>
+              </a>
+            </td>
+            <td style="color:var(--admin-muted); font-size:0.75rem; white-space:nowrap;">
+              <%= new Date(c.createdAt).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) %>
+            </td>
+            <td>
+              <form method="POST" action="/admin/comments/<%= c.id %>/delete" onsubmit="return confirm('Delete this comment?')">
+                <button type="submit" class="adm-btn adm-btn-danger"><i class="bi bi-trash3-fill"></i></button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('layout-bottom') %>

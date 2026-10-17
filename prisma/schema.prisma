@@ -10,12 +10,25 @@ datasource db {
   provider = "postgresql"
 }
 
+enum Role {
+  USER
+  ADMIN
+}
+
 model User {
   id        Int        @id @default(autoincrement())
   username  String
+  avatarUrl String?
   phone     String?
   email     String     @unique
-  password  String 
+  password  String
+  role      Role       @default(USER)
+  isBanned  Boolean    @default(false)
+  bio              String?
+  buyMeACoffeeUrl  String?
+  kbzQrUrl         String?
+  kbzAccountName   String?
+  kbzPhone         String?
   posts     Post[]
   comments  Comment[]
   reactions Reaction[]
@@ -23,7 +36,16 @@ model User {
   commentLikes CommentLike[]
   following  Follow[]   @relation("Follower")
   followers  Follow[]   @relation("Following")
+  sentTips   CoffeeTip[] @relation("SentTips")
+  receivedTips CoffeeTip[] @relation("ReceivedTips")
 }
+
+enum PostStatus {
+  DRAFT
+  PUBLISHED
+  SCHEDULED
+}
+
 
 model Post {
   id           Int        @id @default(autoincrement())
@@ -31,6 +53,8 @@ model Post {
   content      String
   featureImage String?
   viewsCount   Int        @default(0)
+  status       PostStatus @default(PUBLISHED)
+  scheduledAt  DateTime?
   categoryId   Int?
   category     Category?  @relation(fields: [categoryId], references: [id])
   tags         Tag[]
@@ -40,6 +64,23 @@ model Post {
   comments     Comment[]
   reactions    Reaction[]
   bookmarks    Bookmark[]
+  coffeeTips   CoffeeTip[]
+}
+
+model CoffeeTip {
+  id         Int      @id @default(autoincrement())
+  amount     Int      @default(1)
+  amountMmk  Int?
+  awardType  String   @default("COFFEE")
+  message    String?
+  postId     Int
+  post       Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  senderId   Int?
+  senderName String?
+  sender     User?    @relation("SentTips", fields: [senderId], references: [id], onDelete: SetNull)
+  receiverId Int
+  receiver   User     @relation("ReceivedTips", fields: [receiverId], references: [id], onDelete: Cascade)
+  createdAt  DateTime @default(now())
 }
 
 model Category {
@@ -85,6 +126,7 @@ model Reaction {
   id        Int      @id @default(autoincrement())
   type      String   // e.g. "LIKE", "HEART", "FIRE", "REPOST"
   count     Int      @default(1)
+  note      String?  // Optional note for REPOST reactions
   postId    Int
   post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
   authorId  Int
@@ -114,4 +156,16 @@ model Follow {
   createdAt   DateTime @default(now())
 
   @@unique([followerId, followingId])
+}
+
+model VisitorLog {
+  id        Int      @id @default(autoincrement())
+  ip        String
+  method    String
+  path      String
+  device    String   // Desktop | Mobile | Tablet
+  os        String
+  browser   String
+  userAgent String
+  createdAt DateTime @default(now())
 }

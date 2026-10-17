@@ -1,4 +1,104 @@
 import prisma from "../lib/prisma.js";
+import { publishScheduledPosts } from "../lib/scheduler.js";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const saveImageIfBase64 = (imageData) => {
+    if (!imageData || typeof imageData !== "string") return null;
+    const trimmed = imageData.trim();
+    if (!trimmed.startsWith("data:image/")) {
+        return trimmed; // Already a URL or existing file path
+    }
+
+    try {
+        const matches = trimmed.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+        if (!matches || matches.length !== 3) return null;
+
+        let ext = matches[1].toLowerCase();
+        if (ext === "jpeg") ext = "jpg";
+        if (ext === "svg+xml") ext = "svg";
+        const base64Data = matches[2];
+        const buffer = Buffer.from(base64Data, "base64");
+
+        const uploadsDir = path.join(__dirname, "../public/uploads");
+        if (!fs.existsSync(uploadsDir)) {
+            fs.mkdirSync(uploadsDir, { recursive: true });
+        }
+
+        const fileName = `post-${Date.now()}-${Math.floor(Math.random() * 100000)}.${ext}`;
+        const filePath = path.join(uploadsDir, fileName);
+        fs.writeFileSync(filePath, buffer);
+
+        return `/uploads/${fileName}`;
+    } catch (err) {
+        console.error("Error saving base64 image:", err);
+        return null;
+    }
+};
+
+const enrichPost = (post, currentUserId = null, bookmarkedPostIds = null) => {
+    if (!post) return post;
+
+    // 1. Coffees / Tips
+    const coffeeTips = post.coffeeTips || [];
+    const totalCoffees = coffeeTips.reduce((sum, t) => sum + (t.amount || 1), 0);
+    const hasGivenCoffee = currentUserId
+        ? coffeeTips.some((t) => t.senderId === currentUserId)
+        : false;
+
+    // 2. Reactions
+    const reactions = post.reactions || [];
+    let clapCount = 0;
+    let repostCount = 0;
+    let isClapped = false;
+    let isReposted = false;
+
+    reactions.forEach((r) => {
+        if (r.type === 'LIKE') {
+            clapCount += (r.count || 1);
+            if (currentUserId && r.authorId === currentUserId) {
+                isClapped = true;
+            }
+        } else if (r.type === 'REPOST') {
+            repostCount += 1;
+            if (currentUserId && r.authorId === currentUserId) {
+                isReposted = true;
+            }
+        }
+    });
+
+    // 3. Comments count
+    const commentCount = (post._count && typeof post._count.comments !== 'undefined')
+        ? post._count.comments
+        : ((post.comments && Array.isArray(post.comments)) ? post.comments.length : 0);
+
+    // 4. Bookmark status
+    const isBookmarked = bookmarkedPostIds
+        ? bookmarkedPostIds.has(post.id)
+        : (typeof post.isBookmarked !== 'undefined' ? post.isBookmarked : false);
+
+    // 5. Reading time
+    const readingTime = post.content
+        ? Math.max(1, Math.ceil(post.content.trim().split(/\s+/).length / 200))
+        : 1;
+
+    return {
+        ...post,
+        totalCoffees,
+        hasGivenCoffee,
+        clapCount,
+        repostCount,
+        commentCount,
+        isClapped,
+        isReposted,
+        isBookmarked,
+        readingTime,
+    };
+};
 
 const listPost = async (req, res) => {
     if (req.session.userId) {
@@ -9,21 +109,64 @@ const listPost = async (req, res) => {
 
 const getHomePage = async (req, res) => {
     try {
+        await publishScheduledPosts();
         const currentUserId = req.session.userId;
-        const [posts, categories, userBookmarks] = await Promise.all([
+        const [posts, categories, tags, popularPosts, topWriters, userBookmarks] = await Promise.all([
             prisma.post.findMany({
+                where: { status: 'PUBLISHED' },
                 include: {
                     author: true,
                     category: true,
                     tags: true,
+                    reactions: {
+                        select: { id: true, type: true, count: true, authorId: true }
+                    },
+                    coffeeTips: {
+                        select: { id: true, amount: true, senderId: true }
+                    },
                     _count: {
-                        select: { comments: true, reactions: true },
+                        select: { comments: true },
                     },
                 },
                 orderBy: { createdAt: "desc" },
-                take: 6,
+                take: 8,
             }),
             prisma.category.findMany({ orderBy: { name: "asc" } }),
+            prisma.tag.findMany({ take: 10, orderBy: { name: "asc" } }),
+            prisma.post.findMany({
+                where: { status: 'PUBLISHED' },
+                include: {
+                    author: true,
+                    category: true,
+                    reactions: {
+                        select: { id: true, type: true, count: true, authorId: true }
+                    },
+                    coffeeTips: {
+                        select: { id: true, amount: true, senderId: true }
+                    },
+                    _count: { select: { comments: true } }
+                },
+                orderBy: { viewsCount: "desc" },
+                take: 4,
+            }),
+            prisma.user.findMany({
+                take: 4,
+                select: {
+                    id: true,
+                    username: true,
+                    avatarUrl: true,
+                    _count: {
+                        select: {
+                            posts: { where: { status: 'PUBLISHED' } },
+                            followers: true,
+                        },
+                    },
+                },
+                orderBy: {
+                    posts: { _count: "desc" },
+                },
+
+            }),
             currentUserId
                 ? prisma.bookmark.findMany({
                     where: { userId: currentUserId },
@@ -33,17 +176,16 @@ const getHomePage = async (req, res) => {
         ]);
 
         const bookmarkedPostIds = new Set(userBookmarks.map((b) => b.postId));
-
-        const postsWithDetails = posts.map((post) => ({
-            ...post,
-            readingTime: Math.max(1, Math.ceil(post.content.trim().split(/\s+/).length / 200)),
-            isBookmarked: bookmarkedPostIds.has(post.id),
-        }));
+        const postsWithDetails = posts.map(post => enrichPost(post, currentUserId, bookmarkedPostIds));
+        const popularWithDetails = popularPosts.map(post => enrichPost(post, currentUserId, bookmarkedPostIds));
 
         res.render("index", {
             title: "Home",
             posts: postsWithDetails,
             categories,
+            tags,
+            popularPosts: popularWithDetails,
+            topWriters,
         });
     } catch (error) {
         console.error("Error loading home page:", error);
@@ -53,6 +195,7 @@ const getHomePage = async (req, res) => {
 
 const listArticles = async (req, res) => {
     try {
+        await publishScheduledPosts();
         const POSTS_PER_PAGE = 6;
         const page = Math.max(1, parseInt(req.query.page) || 1);
         const skip = (page - 1) * POSTS_PER_PAGE;
@@ -61,7 +204,9 @@ const listArticles = async (req, res) => {
         const tagId = req.query.tag ? parseInt(req.query.tag) : null;
         const sort = req.query.sort || "latest"; // 'latest', 'popular', 'discussed'
 
-        const whereCondition = {};
+        const whereCondition = {
+            status: 'PUBLISHED',
+        };
         if (searchQuery) {
             whereCondition.OR = [
                 { title: { contains: searchQuery, mode: 'insensitive' } },
@@ -84,15 +229,21 @@ const listArticles = async (req, res) => {
 
         const currentUserId = req.session.userId;
 
-        const [posts, totalPosts, categories, selectedCategoryObj, selectedTagObj, userBookmarks] = await Promise.all([
+        const [posts, totalPosts, categories, tags, selectedCategoryObj, selectedTagObj, userBookmarks] = await Promise.all([
             prisma.post.findMany({
                 where: whereCondition,
                 include: {
                     author: true,
                     category: true,
                     tags: true,
+                    reactions: {
+                        select: { id: true, type: true, count: true, authorId: true }
+                    },
+                    coffeeTips: {
+                        select: { id: true, amount: true, senderId: true }
+                    },
                     _count: {
-                        select: { comments: true, reactions: true },
+                        select: { comments: true },
                     },
                 },
                 orderBy,
@@ -100,7 +251,18 @@ const listArticles = async (req, res) => {
                 take: POSTS_PER_PAGE,
             }),
             prisma.post.count({ where: whereCondition }),
-            prisma.category.findMany({ orderBy: { name: "asc" } }),
+            prisma.category.findMany({
+                include: {
+                    _count: { select: { posts: { where: { status: 'PUBLISHED' } } } }
+                },
+                orderBy: { name: "asc" }
+            }),
+            prisma.tag.findMany({
+                include: {
+                    _count: { select: { posts: { where: { status: 'PUBLISHED' } } } }
+                },
+                orderBy: { name: "asc" }
+            }),
             categoryId && !isNaN(categoryId)
                 ? prisma.category.findUnique({ where: { id: categoryId } })
                 : Promise.resolve(null),
@@ -116,12 +278,7 @@ const listArticles = async (req, res) => {
         ]);
 
         const bookmarkedPostIds = new Set(userBookmarks.map((b) => b.postId));
-
-        const postsWithDetails = posts.map((post) => ({
-            ...post,
-            readingTime: Math.max(1, Math.ceil(post.content.trim().split(/\s+/).length / 200)),
-            isBookmarked: bookmarkedPostIds.has(post.id),
-        }));
+        const postsWithDetails = posts.map(post => enrichPost(post, currentUserId, bookmarkedPostIds));
 
         const totalPages = Math.ceil(totalPosts / POSTS_PER_PAGE);
 
@@ -129,6 +286,7 @@ const listArticles = async (req, res) => {
             title: "Articles",
             posts: postsWithDetails,
             categories,
+            tags,
             selectedCategory: categoryId,
             selectedCategoryObj,
             selectedTag: tagId,
@@ -153,7 +311,7 @@ const showCreateForm = async (req, res) => {
     res.render("posts/create", { categories, tags });
 }
 
-const parseTags = (tagsInput) => {
+const resolveTags = async (tagsInput) => {
     if (!tagsInput) return [];
     const tagArray = Array.isArray(tagsInput)
         ? tagsInput.flatMap(t => String(t).split(','))
@@ -163,19 +321,53 @@ const parseTags = (tagsInput) => {
         .map(t => t.trim().replace(/^#/, ''))
         .filter(t => t.length > 0);
 
-    const uniqueNames = [...new Set(cleanNames)];
+    const tagConnect = [];
+    const seenIds = new Set();
 
-    return uniqueNames.map(name => {
-        const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || name.toLowerCase();
-        return {
-            where: { name },
-            create: { name, slug }
-        };
-    });
+    for (const rawName of cleanNames) {
+        const slug = rawName.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '') || rawName.toLowerCase();
+
+        // 1. Check if tag already exists by slug or name
+        let tag = await prisma.tag.findFirst({
+            where: {
+                OR: [
+                    { slug },
+                    { name: { equals: rawName, mode: 'insensitive' } },
+                ],
+            },
+        });
+
+        // 2. If it doesn't exist, create it safely
+        if (!tag) {
+            try {
+                tag = await prisma.tag.create({
+                    data: { name: rawName, slug },
+                });
+            } catch (_err) {
+                // If collision on slug/name happened concurrently, re-fetch
+                tag = await prisma.tag.findFirst({
+                    where: {
+                        OR: [
+                            { slug },
+                            { name: { equals: rawName, mode: 'insensitive' } },
+                        ],
+                    },
+                });
+            }
+        }
+
+        if (tag && !seenIds.has(tag.id)) {
+            seenIds.add(tag.id);
+            tagConnect.push({ id: tag.id });
+        }
+    }
+
+    return tagConnect;
 };
 
+
 const createPost = async (req, res) => {
-    const { title, content, categoryId, featureImage, tags } = req.body;
+    const { title, content, categoryId, featureImage, tags, scheduledAt, publishMode } = req.body;
     const authorId = req.session.userId;
     if (!authorId) {
         return res.redirect("/auth/login");
@@ -185,7 +377,22 @@ const createPost = async (req, res) => {
         imageVal = imageVal.find(img => img && typeof img === 'string' && img.trim() !== '') || null;
     }
 
-    const tagConnect = parseTags(tags);
+    const savedImagePath = saveImageIfBase64(imageVal);
+    const tagConnect = await resolveTags(tags);
+
+    // Determine status and scheduled time
+    let status = 'PUBLISHED';
+    let scheduledAtDate = null;
+    let initialCreatedAt = new Date();
+
+    if (publishMode === 'schedule' && scheduledAt && scheduledAt.trim() !== '') {
+        const parsed = new Date(scheduledAt);
+        if (!isNaN(parsed.getTime())) {
+            scheduledAtDate = parsed;
+            status = 'SCHEDULED';
+            initialCreatedAt = parsed;
+        }
+    }
 
     const post = await prisma.post.create({
         data: {
@@ -193,8 +400,11 @@ const createPost = async (req, res) => {
             content,
             authorId,
             categoryId: categoryId ? parseInt(categoryId) : null,
-            featureImage: imageVal || null,
-            ...(tagConnect.length > 0 ? { tags: { connectOrCreate: tagConnect } } : {})
+            featureImage: savedImagePath || null,
+            status,
+            scheduledAt: scheduledAtDate,
+            createdAt: initialCreatedAt,
+            ...(tagConnect.length > 0 ? { tags: { connect: tagConnect } } : {})
         }
     });
     res.redirect("/profile/" + authorId);
@@ -202,8 +412,11 @@ const createPost = async (req, res) => {
 
 // post deatils
 const showPost = async (req, res) => {
+    await publishScheduledPosts();
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.status(404).send("Post not found");
     const post = await prisma.post.findUnique({
-        where: { id: parseInt(req.params.id) },
+        where: { id },
         include: {
             author: true,
             category: true,
@@ -220,11 +433,34 @@ const showPost = async (req, res) => {
                 },
                 orderBy: { createdAt: "asc" }
             },
+            coffeeTips: {
+                include: {
+                    sender: {
+                        select: { id: true, username: true, avatarUrl: true }
+                    }
+                },
+                orderBy: { createdAt: "desc" }
+            },
+            reactions: {
+                select: { id: true, type: true, count: true, authorId: true, note: true }
+            },
+            _count: {
+                select: { comments: true }
+            }
         }
     });
 
     if (!post) {
         return res.status(404).send("Post not found");
+    }
+
+    // If not published, only the author or an admin can preview it
+    if (post.status !== 'PUBLISHED') {
+        const isAuthor = req.session.userId && req.session.userId === post.authorId;
+        const isAdmin = req.session.userRole === 'ADMIN';
+        if (!isAuthor && !isAdmin) {
+            return res.status(404).send("Post not found");
+        }
     }
 
     // View count is handled client-side via POST /posts/:id/view
@@ -258,8 +494,15 @@ const showPost = async (req, res) => {
         reactionCounts[r.type] = (reactionCounts[r.type] || 0) + val;
     });
 
+    // Count distinct REPOST reactions (one per user)
+    const repostCount = await prisma.reaction.count({
+        where: { postId: post.id, type: 'REPOST' },
+    });
+    reactionCounts['REPOST'] = repostCount;
+
     let userReactions = {};
     let userClapCount = 0;
+    let userRepostNote = null;
     let isBookmarked = false;
     if (currentUserId) {
         const userReactionRows = await prisma.reaction.findMany({
@@ -269,6 +512,9 @@ const showPost = async (req, res) => {
             userReactions[r.type] = true;
             if (r.type === "LIKE") {
                 userClapCount = r.count || 1;
+            }
+            if (r.type === "REPOST") {
+                userRepostNote = r.note || null;
             }
         });
 
@@ -285,10 +531,14 @@ const showPost = async (req, res) => {
             where: {
                 id: { not: post.id },
                 categoryId: post.categoryId,
+                status: 'PUBLISHED',
             },
             include: {
                 author: true,
                 category: true,
+                reactions: { select: { id: true, type: true, count: true, authorId: true } },
+                coffeeTips: { select: { id: true, amount: true, senderId: true } },
+                _count: { select: { comments: true } }
             },
             take: 5,
             orderBy: { createdAt: "desc" },
@@ -300,10 +550,14 @@ const showPost = async (req, res) => {
         const extra = await prisma.post.findMany({
             where: {
                 id: { notIn: existingIds },
+                status: 'PUBLISHED',
             },
             include: {
                 author: true,
                 category: true,
+                reactions: { select: { id: true, type: true, count: true, authorId: true } },
+                coffeeTips: { select: { id: true, amount: true, senderId: true } },
+                _count: { select: { comments: true } }
             },
             take: 5 - allRelated.length,
             orderBy: { createdAt: "desc" },
@@ -311,25 +565,33 @@ const showPost = async (req, res) => {
         allRelated = [...allRelated, ...extra];
     }
 
-    const featuredRelated = allRelated.length > 0 ? allRelated[0] : null;
-    const latestRelatedPosts = allRelated.slice(1);
+    const enrichedRelated = allRelated.map(p => enrichPost(p, currentUserId));
+    const featuredRelated = enrichedRelated.length > 0 ? enrichedRelated[0] : null;
+    const latestRelatedPosts = enrichedRelated.slice(1);
 
     const totalCommentsCount = await prisma.comment.count({
         where: { postId: post.id }
     });
 
+    const totalCoffees = (post.coffeeTips || []).reduce((acc, t) => acc + (t.amount || 1), 0);
+
+    const enrichedPost = enrichPost(post, currentUserId, new Set(isBookmarked ? [post.id] : []));
+    enrichedPost.isBookmarked = isBookmarked;
+
     res.render("posts/show", {
-        post,
+        post: enrichedPost,
         title: post.title,
         isFollowing,
         followersCount,
         reactionCounts,
         userReactions,
         userClapCount,
+        userRepostNote,
         isBookmarked,
         featuredRelated,
         latestRelatedPosts,
-        totalCommentsCount
+        totalCommentsCount,
+        totalCoffees,
     });
 }
 const showEditForm = async (req, res) => {
@@ -364,7 +626,9 @@ const updatePost = async (req, res) => {
         imageVal = imageVal.find(img => img && typeof img === 'string' && img.trim() !== '') || null;
     }
 
-    const tagConnect = parseTags(tags);
+    const savedImagePath = saveImageIfBase64(imageVal);
+
+    const tagConnect = await resolveTags(tags);
 
     await prisma.post.update({
         where: { id: postId },
@@ -372,10 +636,9 @@ const updatePost = async (req, res) => {
             title,
             content,
             categoryId: categoryId ? parseInt(categoryId) : null,
-            featureImage: imageVal || null,
+            featureImage: savedImagePath || null,
             tags: {
-                set: [],
-                ...(tagConnect.length > 0 ? { connectOrCreate: tagConnect } : {})
+                set: tagConnect,
             }
         }
     });
@@ -422,7 +685,7 @@ const toggleFollow = async (req, res) => {
 const toggleReaction = async (req, res) => {
     const postId = parseInt(req.params.id);
     const currentUserId = req.session.userId;
-    const { type } = req.body;
+    const { type, note } = req.body;
     if (!currentUserId) return res.status(401).json({ error: "Unauthorized" });
     if (!type) return res.status(400).json({ error: "Reaction type is required" });
 
@@ -433,6 +696,7 @@ const toggleReaction = async (req, res) => {
     });
 
     let userClapCount = 0;
+    let repostNote = null;
     if (type === "LIKE") {
         if (existing) {
             if (existing.count < 50) {
@@ -450,6 +714,18 @@ const toggleReaction = async (req, res) => {
             });
             userClapCount = created.count;
         }
+    } else if (type === "REPOST") {
+        if (existing) {
+            // Toggle off (remove repost)
+            await prisma.reaction.delete({ where: { id: existing.id } });
+            repostNote = null;
+        } else {
+            // Create new repost, optionally with a note
+            const created = await prisma.reaction.create({
+                data: { postId, authorId: currentUserId, type: "REPOST", count: 1, note: note || null },
+            });
+            repostNote = created.note;
+        }
     } else {
         if (existing) {
             await prisma.reaction.delete({ where: { id: existing.id } });
@@ -458,9 +734,14 @@ const toggleReaction = async (req, res) => {
         }
     }
 
+    // For REPOST, count distinct reactions (not sum of counts)
+    const repostCount = await prisma.reaction.count({
+        where: { postId, type: 'REPOST' },
+    });
+
     const grouped = await prisma.reaction.groupBy({
         by: ["type"],
-        where: { postId },
+        where: { postId, type: { not: 'REPOST' } },
         _sum: { count: true },
         _count: { type: true },
     });
@@ -468,6 +749,7 @@ const toggleReaction = async (req, res) => {
     grouped.forEach((g) => {
         reactionCounts[g.type] = (g._sum && g._sum.count !== null) ? g._sum.count : g._count.type;
     });
+    reactionCounts['REPOST'] = repostCount;
 
     const userReactionRows = await prisma.reaction.findMany({
         where: { postId, authorId: currentUserId },
@@ -478,6 +760,9 @@ const toggleReaction = async (req, res) => {
         if (r.type === "LIKE") {
             userClapCount = r.count || 1;
         }
+        if (r.type === "REPOST") {
+            repostNote = r.note || null;
+        }
     });
 
     return res.json({
@@ -485,8 +770,32 @@ const toggleReaction = async (req, res) => {
         reactionCounts,
         userReactions,
         userClapCount,
+        repostNote,
         maxClapsReached: userClapCount >= 50
     });
+};
+
+// ── Update repost note ──────────────────────────────────────────────────────
+const updateRepostNote = async (req, res) => {
+    const postId = parseInt(req.params.id);
+    const currentUserId = req.session.userId;
+    const { note } = req.body;
+    if (!currentUserId) return res.status(401).json({ error: "Unauthorized" });
+
+    const existing = await prisma.reaction.findUnique({
+        where: { postId_authorId_type: { postId, authorId: currentUserId, type: 'REPOST' } },
+    });
+
+    if (!existing) {
+        return res.status(404).json({ error: "No repost found to update" });
+    }
+
+    const updated = await prisma.reaction.update({
+        where: { id: existing.id },
+        data: { note: note || null },
+    });
+
+    return res.json({ success: true, repostNote: updated.note });
 };
 
 // ── Toggle bookmark ───────────────────────────────────────────────────────
@@ -655,6 +964,117 @@ const recordView = async (req, res) => {
     }
 };
 
+// Record a Coffee Tip / Award for a post
+const giveCoffeeTip = async (req, res) => {
+    try {
+        const postId = parseInt(req.params.id);
+        if (isNaN(postId)) {
+            return res.status(400).json({ success: false, message: "Invalid post ID" });
+        }
+
+        const post = await prisma.post.findUnique({
+            where: { id: postId },
+            select: { id: true, authorId: true }
+        });
+        if (!post) {
+            return res.status(404).json({ success: false, message: "Post not found" });
+        }
+
+        const { amount, amountMmk, awardType, message, senderName } = req.body;
+        const currentUserId = req.session.userId || null;
+        let finalSenderName = senderName ? senderName.trim().slice(0, 50) : null;
+        if (!finalSenderName) {
+            finalSenderName = req.session.username || "Warm Supporter";
+        }
+
+        const coffeeAmount = Math.max(1, parseInt(amount) || 1);
+        const parsedMmk = amountMmk ? parseInt(amountMmk) : null;
+        const validAwardType = (awardType && ["COFFEE", "HEART", "TROPHY", "DIAMOND"].includes(awardType)) ? awardType : "COFFEE";
+
+        const newTip = await prisma.coffeeTip.create({
+            data: {
+                postId,
+                receiverId: post.authorId,
+                senderId: currentUserId,
+                senderName: finalSenderName,
+                amount: coffeeAmount,
+                amountMmk: parsedMmk,
+                awardType: validAwardType,
+                message: message ? message.trim().slice(0, 500) : null,
+            },
+            include: {
+                sender: {
+                    select: { id: true, username: true, avatarUrl: true }
+                }
+            }
+        });
+
+        // Compute updated total coffees for this post
+        const allTips = await prisma.coffeeTip.findMany({
+            where: { postId },
+            select: { amount: true }
+        });
+        const totalCoffees = allTips.reduce((sum, t) => sum + (t.amount || 1), 0);
+
+        return res.json({
+            success: true,
+            tip: newTip,
+            totalCoffees,
+            message: "Thank you so much for supporting the writer!"
+        });
+    } catch (err) {
+        console.error("giveCoffeeTip error:", err);
+        return res.status(500).json({ success: false, message: "Failed to process coffee appreciation." });
+    }
+};
+
+// Fetch author tip info & KBZ QR for a post (used by global modal on feeds & post page)
+const getPostTipInfo = async (req, res) => {
+    try {
+        const postId = parseInt(req.params.id);
+        if (isNaN(postId)) return res.status(400).json({ success: false, message: "Invalid post ID" });
+
+        const post = await prisma.post.findUnique({
+            where: { id: postId },
+            select: {
+                id: true,
+                title: true,
+                author: {
+                    select: {
+                        id: true,
+                        username: true,
+                        avatarUrl: true,
+                        kbzQrUrl: true,
+                        kbzAccountName: true,
+                        kbzPhone: true,
+                        buyMeACoffeeUrl: true
+                    }
+                },
+                coffeeTips: {
+                    select: { amount: true }
+                }
+            }
+        });
+
+        if (!post) return res.status(404).json({ success: false, message: "Post not found" });
+
+        const totalCoffees = (post.coffeeTips || []).reduce((acc, t) => acc + (t.amount || 1), 0);
+
+        return res.json({
+            success: true,
+            post: {
+                id: post.id,
+                title: post.title,
+                author: post.author,
+                totalCoffees
+            }
+        });
+    } catch (err) {
+        console.error("getPostTipInfo error:", err);
+        return res.status(500).json({ success: false, message: "Failed to load tip info" });
+    }
+};
+
 export default {
     getHomePage,
     listArticles,
@@ -666,8 +1086,11 @@ export default {
     deletePost,
     showPost,
     recordView,
+    giveCoffeeTip,
+    getPostTipInfo,
     toggleFollow,
     toggleReaction,
+    updateRepostNote,
     toggleBookmark,
     createComment,
     updateComment,

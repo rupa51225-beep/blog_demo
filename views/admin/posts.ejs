@@ -1,0 +1,268 @@
+<%- include('layout-top') %>
+
+<% if(typeof query !== 'undefined') { %>
+  <% if(query.error) { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> An error occurred.</div><% } %>
+<% } %>
+
+<style>
+  /* ── Search & Sort toolbar ── */
+  .posts-toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  .posts-search-wrap {
+    position: relative;
+    flex: 1;
+    min-width: 200px;
+  }
+  .posts-search-wrap i {
+    position: absolute;
+    left: 11px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--admin-muted);
+    font-size: 0.9rem;
+    pointer-events: none;
+  }
+  .posts-search-input {
+    width: 100%;
+    padding: 8px 12px 8px 34px;
+    background: var(--admin-bg);
+    border: 1px solid var(--admin-border);
+    border-radius: 8px;
+    font-size: 0.855rem;
+    color: var(--admin-text);
+    font-family: inherit;
+    outline: none;
+    transition: border-color 0.15s, box-shadow 0.15s;
+  }
+  .posts-search-input:focus {
+    border-color: var(--admin-green);
+    box-shadow: 0 0 0 3px rgba(63,185,80,0.12);
+  }
+  .posts-search-input::placeholder { color: var(--admin-muted); }
+
+  .posts-sort-select {
+    padding: 8px 12px;
+    background: var(--admin-bg);
+    border: 1px solid var(--admin-border);
+    border-radius: 8px;
+    font-size: 0.855rem;
+    color: var(--admin-text);
+    font-family: inherit;
+    outline: none;
+    cursor: pointer;
+    transition: border-color 0.15s;
+    min-width: 170px;
+  }
+  .posts-sort-select:focus { border-color: var(--admin-green); }
+
+  .posts-search-btn {
+    display: inline-flex; align-items: center; gap: 6px;
+    padding: 8px 16px;
+    background: var(--admin-green-dim);
+    color: var(--admin-green);
+    border: 1px solid rgba(63,185,80,0.25);
+    border-radius: 8px;
+    font-size: 0.855rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s;
+    text-decoration: none;
+  }
+  .posts-search-btn:hover { background: var(--admin-green); color: #fff; }
+
+  .posts-clear-btn {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 8px 12px;
+    background: transparent;
+    color: var(--admin-muted);
+    border: 1px solid var(--admin-border);
+    border-radius: 8px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    text-decoration: none;
+    transition: all 0.15s;
+  }
+  .posts-clear-btn:hover { color: var(--admin-text); background: rgba(128,128,128,0.08); }
+
+  /* result meta */
+  .posts-result-meta {
+    font-size: 0.8rem;
+    color: var(--admin-muted);
+    padding: 0 2px;
+  }
+  .posts-result-meta strong { color: var(--admin-green); }
+
+  /* sort pill active indicator on th */
+  th.sort-active { color: var(--admin-green); }
+  th .sort-icon { font-size: 0.7rem; margin-left: 3px; opacity: 0.6; }
+
+  /* Empty state */
+  .posts-empty {
+    text-align: center;
+    padding: 48px 24px;
+    color: var(--admin-muted);
+  }
+  .posts-empty i { font-size: 2.5rem; display: block; margin-bottom: 12px; opacity: 0.35; }
+  .posts-empty p { font-size: 0.9rem; }
+</style>
+
+<div class="adm-card">
+  <div class="adm-card-header" style="flex-direction: column; align-items: stretch; gap: 12px;">
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap;">
+      <span class="adm-card-title">
+        <i class="bi bi-file-earmark-text-fill" style="color:#388bfd;"></i>
+        All Posts
+        <span style="font-weight:400; color:var(--admin-muted); font-size:0.82rem; margin-left:4px;">
+          (<%= posts.length %><% if(search) { %> of filtered results<% } %>)
+        </span>
+      </span>
+      <% if(search) { %>
+        <span class="posts-result-meta">
+          Searching: <strong>"<%= search %>"</strong>
+        </span>
+      <% } %>
+    </div>
+
+    <!-- ── Search + Sort toolbar ── -->
+    <form method="GET" action="/admin/posts" class="posts-toolbar" id="posts-filter-form">
+      <div class="posts-search-wrap">
+        <i class="bi bi-search"></i>
+        <input
+          type="text"
+          name="search"
+          id="postsSearchInput"
+          class="posts-search-input"
+          placeholder="Search by title, author, or category…"
+          value="<%= search %>"
+          autocomplete="off"
+        />
+      </div>
+
+      <select name="sort" class="posts-sort-select" onchange="this.form.submit()" id="postsSortSelect">
+        <option value="newest"   <%= sort === 'newest'   ? 'selected' : '' %>>📅 Newest First</option>
+        <option value="oldest"   <%= sort === 'oldest'   ? 'selected' : '' %>>📅 Oldest First</option>
+        <option value="id_desc"  <%= sort === 'id_desc'  ? 'selected' : '' %>># ID: High → Low</option>
+        <option value="id_asc"   <%= sort === 'id_asc'   ? 'selected' : '' %>># ID: Low → High</option>
+        <option value="title_az" <%= sort === 'title_az' ? 'selected' : '' %>>🔤 Title: A → Z</option>
+        <option value="title_za" <%= sort === 'title_za' ? 'selected' : '' %>>🔤 Title: Z → A</option>
+        <option value="views"    <%= sort === 'views'    ? 'selected' : '' %>>👁 Most Views</option>
+      </select>
+
+      <button type="submit" class="posts-search-btn">
+        <i class="bi bi-search"></i> Search
+      </button>
+
+      <% if(search || sort !== 'newest') { %>
+        <a href="/admin/posts" class="posts-clear-btn">
+          <i class="bi bi-x"></i> Clear
+        </a>
+      <% } %>
+    </form>
+  </div>
+
+  <div class="adm-table-wrap">
+    <% if(posts.length === 0) { %>
+      <div class="posts-empty">
+        <i class="bi bi-file-earmark-x"></i>
+        <p>No posts found<% if(search) { %> matching "<strong><%= search %></strong>"<% } %>.</p>
+        <% if(search) { %>
+          <a href="/admin/posts" class="posts-clear-btn" style="display:inline-flex; margin-top:8px;">
+            <i class="bi bi-arrow-left"></i> Back to all posts
+          </a>
+        <% } %>
+      </div>
+    <% } else { %>
+    <table>
+      <thead>
+        <tr>
+          <th class="<%= sort === 'id_desc' || sort === 'id_asc' ? 'sort-active' : '' %>">
+            #<% if(sort === 'id_desc') { %><i class="bi bi-arrow-down sort-icon"></i><% } else if(sort === 'id_asc') { %><i class="bi bi-arrow-up sort-icon"></i><% } %>
+          </th>
+          <th class="<%= sort === 'title_az' || sort === 'title_za' ? 'sort-active' : '' %>">
+            Title<% if(sort === 'title_az') { %><i class="bi bi-arrow-down sort-icon"></i><% } else if(sort === 'title_za') { %><i class="bi bi-arrow-up sort-icon"></i><% } %>
+          </th>
+          <th>Author</th>
+          <th>Category</th>
+          <th class="<%= sort === 'views' ? 'sort-active' : '' %>">
+            Views<% if(sort === 'views') { %><i class="bi bi-arrow-down sort-icon"></i><% } %>
+          </th>
+          <th title="Comments">💬</th>
+          <th title="Claps">👏</th>
+          <th title="Coffees">☕</th>
+          <th title="Reposts">🔄</th>
+          <th>Status</th>
+          <th class="<%= sort === 'newest' || sort === 'oldest' ? 'sort-active' : '' %>">
+            Date<% if(sort === 'oldest') { %><i class="bi bi-arrow-up sort-icon"></i><% } else if(sort === 'newest') { %><i class="bi bi-arrow-down sort-icon"></i><% } %>
+          </th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% posts.forEach(p => { %>
+          <tr>
+            <td style="color:var(--admin-muted); font-size:0.75rem;"><%= p.id %></td>
+            <td>
+              <a href="/posts/<%= p.id %>" target="_blank"
+                style="color:var(--admin-text); font-weight:600; text-decoration:none; display:block; max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"
+                title="<%= p.title %>">
+                <%= p.title %>
+              </a>
+            </td>
+            <td style="color:var(--admin-muted);"><%= p.author.username %></td>
+            <td>
+              <% if(p.category) { %>
+                <span class="badge badge-blue"><%= p.category.name %></span>
+              <% } else { %>
+                <span style="color:var(--admin-muted); font-size:0.75rem;">—</span>
+              <% } %>
+            </td>
+            <td><%= p.viewsCount %></td>
+            <td><%= p._count ? p._count.comments : (p.commentCount || 0) %></td>
+            <td><span style="font-weight:600;"><%= typeof p.clapCount !== 'undefined' ? p.clapCount : (p._count ? p._count.reactions : 0) %></span></td>
+            <td><span style="font-weight:700; color:#f59e0b;">☕ <%= p.coffeeCount || 0 %></span></td>
+            <td><span style="color:var(--admin-muted);"><%= p.repostCount || 0 %></span></td>
+            <td>
+              <% if(p.status === 'PUBLISHED') { %>
+                <span class="badge badge-green"><i class="bi bi-globe2"></i> Published</span>
+              <% } else if(p.status === 'SCHEDULED') { %>
+                <span class="badge badge-yellow" style="background:rgba(210,153,34,0.15);color:var(--admin-yellow);" title="Scheduled for <%= new Date(p.scheduledAt).toLocaleString() %>">
+                  <i class="bi bi-clock-fill"></i> Scheduled
+                </span>
+                <div style="font-size:0.68rem;color:var(--admin-yellow);margin-top:3px;white-space:nowrap;">
+                  <%= new Date(p.scheduledAt).toLocaleString('en-US',{month:'short',day:'numeric',year:'numeric',hour:'2-digit',minute:'2-digit'}) %>
+                </div>
+              <% } else { %>
+                <span class="badge badge-gray"><i class="bi bi-file-earmark"></i> Draft</span>
+              <% } %>
+            </td>
+            <td style="color:var(--admin-muted); font-size:0.75rem; white-space:nowrap;">
+              <%= new Date(p.createdAt).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) %>
+            </td>
+            <td>
+              <a href="/posts/<%= p.id %>" target="_blank" class="adm-btn adm-btn-ghost" style="padding:5px 10px; font-size:0.8rem; display:inline-flex; align-items:center; gap:5px;">
+                <i class="bi bi-eye-fill"></i> View
+              </a>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+    <% } %>
+  </div>
+</div>
+
+<script>
+  // Submit on Enter in search box
+  document.getElementById('postsSearchInput').addEventListener('keydown', function(e) {
+    if (e.key === 'Enter') { e.preventDefault(); this.form.submit(); }
+  });
+</script>
+
+<%- include('layout-bottom') %>

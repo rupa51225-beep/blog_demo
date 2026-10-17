@@ -25,30 +25,23 @@
     </a>
   </h2>
 
-  <!-- Content & Side Meta Row -->
-  <div class="featured-article-content-row">
-    <div class="featured-article-excerpt-col">
-      <span class="featured-article-date-inline">
-        <%= new Date(post.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase() %> —
-      </span>
-      <span class="featured-article-text">
-        <%= post.content.replace(/<[^>]*>/g, '').substring(0, 240) %><%= post.content.replace(/<[^>]*>/g, '').length > 240 ? '…' : '' %>
-      </span>
-    </div>
-
-    <div class="featured-article-meta-col">
-      <div class="featured-meta-line">
-        <i class="bi bi-calendar3" style="color: #d9381e; font-size: 0.9rem;"></i>
-        <span><%= post.readingTime || 1 %> min read</span>
-      </div>
-      <div class="featured-meta-line">
-        <i class="bi bi-chat-left-text" style="color: #d9381e; font-size: 0.9rem;"></i>
-        <a href="/posts/<%= post.id %>#comments" style="color: inherit; text-decoration: underline;">
-          <%= post._count ? post._count.comments : 0 %> comments
-        </a>
-      </div>
-    </div>
+  <!-- Post Meta Row: Date & Category/Tags on their own clean line -->
+  <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+    <span style="font-size: 0.82rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b;">
+      <%= new Date(post.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase() %>
+    </span>
+    <% if (post.category) { %>
+      <span style="color: #cbd5e1;">•</span>
+      <a href="/articles?category=<%= post.category.id %>" class="sm-cat-pill">
+        <%= post.category.name %>
+      </a>
+    <% } %>
   </div>
+
+  <!-- Excerpt on its own separate line -->
+  <p style="font-family: var(--font-body); font-size: 1.08rem; line-height: 1.7; color: #374151; margin-bottom: 14px;">
+    <%= post.content.replace(/<[^>]*>/g, '').substring(0, 240) %><%= post.content.replace(/<[^>]*>/g, '').length > 240 ? '…' : '' %>
+  </p>
 
   <!-- Read More Footer -->
   <div class="featured-article-footer">
@@ -56,4 +49,7 @@
       Read more…
     </a>
   </div>
+
+  <!-- Interactive Action Bar -->
+  <%- include('post-action-bar', { post }) %>
 </section>

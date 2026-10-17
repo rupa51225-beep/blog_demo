@@ -6,7 +6,7 @@
   <title>Register — Blog</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link rel="stylesheet" href="/css/style.css" />
@@ -20,7 +20,7 @@
     }
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Inter', sans-serif;
+      font-family: 'DM Sans', system-ui, sans-serif;
       background: var(--off-white);
       color: var(--dark-900);
       min-height: 100vh;
@@ -62,7 +62,7 @@
     }
     .form-input {
       width: 100%; padding: 10px 14px;
-      font-family: 'Inter', sans-serif; font-size: .9rem;
+      font-family: 'DM Sans', system-ui, sans-serif; font-size: .9rem;
       color: var(--dark-900); background: var(--off-white);
       border: 1px solid var(--divider); border-radius: 9px;
       outline: none; transition: border-color .15s, box-shadow .15s;
@@ -74,7 +74,7 @@
     }
     .btn-submit {
       width: 100%; padding: 11px;
-      font-family: 'Inter', sans-serif; font-size: .92rem; font-weight: 700;
+      font-family: 'DM Sans', system-ui, sans-serif; font-size: .92rem; font-weight: 700;
       color: #fff; background: var(--green-600); border: none; border-radius: 10px;
       cursor: pointer; margin-top: 8px;
       transition: background .15s, transform .15s, box-shadow .15s;
@@ -89,6 +89,64 @@
     .auth-link { font-size: .83rem; color: var(--dark-400); text-align: center; }
     .auth-link a { color: var(--green-600); font-weight: 600; text-decoration: none; }
     .auth-link a:hover { color: var(--green-700); text-decoration: underline; }
+    /* Avatar upload zone */
+    .avatar-upload-wrap {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 24px;
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--divider);
+    }
+    .avatar-upload-circle {
+      width: 84px;
+      height: 84px;
+      border-radius: 50%;
+      background: linear-gradient(135deg, #15803d, #16a34a);
+      border: 3px solid var(--green-400);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 2.2rem;
+      color: #fff;
+      cursor: pointer;
+      overflow: hidden;
+      position: relative;
+      transition: opacity 0.2s;
+      flex-shrink: 0;
+    }
+    .avatar-upload-circle:hover { opacity: 0.88; }
+    .avatar-camera-badge {
+      position: absolute;
+      bottom: 2px; right: 2px;
+      width: 24px; height: 24px;
+      border-radius: 50%;
+      background: var(--green-600);
+      border: 2px solid #fff;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 0.7rem; color: #fff;
+      pointer-events: none;
+    }
+    .avatar-upload-label {
+      font-size: 0.78rem;
+      color: var(--dark-400);
+      text-align: center;
+      line-height: 1.4;
+    }
+    .avatar-upload-btn {
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 5px 12px;
+      background: var(--green-50);
+      border: 1.5px solid var(--green-100);
+      color: var(--green-700);
+      border-radius: 7px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
   </style>
 </head>
 <body>
@@ -103,7 +161,31 @@
       <h1>Create an account</h1>
       <p class="auth-subtitle">Join the community — it's free</p>
 
+
+
       <form action="/auth/register" method="POST" id="register-form">
+
+        <!-- Avatar Upload -->
+        <div class="avatar-upload-wrap">
+          <div class="avatar-upload-circle" id="regAvatarCircle" onclick="document.getElementById('regAvatarFile').click()" title="Upload profile photo">
+            <i class="bi bi-person-fill" id="regAvatarIcon" style="font-size: 2.2rem;"></i>
+            <img id="regAvatarImg" src="" alt="" style="width: 100%; height: 100%; object-fit: cover; display: none; position: absolute; inset: 0;" />
+            <div class="avatar-camera-badge"><i class="bi bi-camera-fill"></i></div>
+          </div>
+          <span class="avatar-upload-label">Optional profile photo</span>
+          <div style="display: flex; gap: 8px;">
+            <button type="button" class="avatar-upload-btn" onclick="document.getElementById('regAvatarFile').click()">
+              <i class="bi bi-upload"></i> Upload Photo
+            </button>
+            <button type="button" id="regClearBtn" onclick="clearRegAvatar()" style="font-size: 0.78rem; font-weight: 700; padding: 5px 12px; background: #fef2f2; border: 1.5px solid #fecaca; color: #dc2626; border-radius: 7px; cursor: pointer; display: none; align-items: center; gap: 5px;">
+              <i class="bi bi-trash"></i>
+            </button>
+          </div>
+          <input type="file" id="regAvatarFile" accept="image/*" style="display:none;" onchange="handleRegAvatar(event)" />
+          <!-- Hidden field: carries base64 data to server -->
+          <input type="hidden" id="regAvatarData" name="avatarUrl" />
+        </div>
+
         <div class="form-group">
           <label class="form-label" for="email">Email address</label>
           <input type="email" id="email" name="email" class="form-input" placeholder="you@example.com" required />
@@ -125,5 +207,42 @@
       </p>
     </div>
   </div>
+
+  <script>
+    function handleRegAvatar(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        alert('Image is too large. Please choose an image under 5 MB.');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const base64 = e.target.result;
+        const img = document.getElementById('regAvatarImg');
+        const icon = document.getElementById('regAvatarIcon');
+        const hidden = document.getElementById('regAvatarData');
+        const clearBtn = document.getElementById('regClearBtn');
+        img.src = base64;
+        img.style.display = 'block';
+        icon.style.display = 'none';
+        if (hidden) hidden.value = base64;
+        if (clearBtn) clearBtn.style.display = 'inline-flex';
+      };
+      reader.readAsDataURL(file);
+    }
+    function clearRegAvatar() {
+      const img = document.getElementById('regAvatarImg');
+      const icon = document.getElementById('regAvatarIcon');
+      const hidden = document.getElementById('regAvatarData');
+      const clearBtn = document.getElementById('regClearBtn');
+      const fileInput = document.getElementById('regAvatarFile');
+      img.src = ''; img.style.display = 'none';
+      icon.style.display = '';
+      if (hidden) hidden.value = '';
+      if (clearBtn) clearBtn.style.display = 'none';
+      if (fileInput) fileInput.value = '';
+    }
+  </script>
 </body>
 </html>

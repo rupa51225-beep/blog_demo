@@ -1,0 +1,101 @@
+<%- include('layout-top') %>
+
+<% if(typeof query !== 'undefined') { %>
+  <% if(query.success === 'banned') { %><div class="adm-alert adm-alert-error"><i class="bi bi-slash-circle-fill"></i> User has been banned.</div><% } %>
+  <% if(query.success === 'unbanned') { %><div class="adm-alert adm-alert-success"><i class="bi bi-check-circle-fill"></i> User has been unbanned.</div><% } %>
+  <% if(query.error === 'self') { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> You cannot ban your own account.</div><% } %>
+  <% if(query.error === 'fail') { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> Operation failed. Try again.</div><% } %>
+<% } %>
+
+<style>
+  .usr-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    object-fit: cover;
+    display: block;
+    border: 1.5px solid var(--admin-border);
+  }
+  .usr-avatar-placeholder {
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    background: #388bfd22;
+    color: var(--admin-blue);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 800;
+    font-size: 0.88rem;
+    flex-shrink: 0;
+    border: 1.5px solid var(--admin-border);
+  }
+</style>
+
+<div class="adm-card">
+  <div class="adm-card-header">
+    <span class="adm-card-title"><i class="bi bi-people-fill" style="color:#3fb950;"></i> All Users (<%= users.length %>)</span>
+  </div>
+  <div class="adm-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>#</th>
+          <th>Avatar</th>
+          <th>User</th>
+          <th>Email</th>
+          <th>Status</th>
+          <th>Posts</th>
+          <th>Comments</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% users.forEach(u => { %>
+          <tr>
+            <td style="color:var(--admin-muted); font-size:0.75rem;"><%= u.id %></td>
+            <td>
+              <% if(u.avatarUrl) { %>
+                <img src="<%= u.avatarUrl %>" alt="<%= u.username %>" class="usr-avatar" />
+              <% } else { %>
+                <div class="usr-avatar-placeholder">
+                  <%= u.username.charAt(0).toUpperCase() %>
+                </div>
+              <% } %>
+            </td>
+            <td>
+              <span style="font-weight:600;"><%= u.username %></span>
+            </td>
+            <td style="color:var(--admin-muted);"><%= u.email %></td>
+            <td>
+              <% if(u.isBanned) { %>
+                <span class="badge" style="background:rgba(248,81,73,0.15); color:#f85149; border:1px solid rgba(248,81,73,0.3); font-size:0.72rem;">
+                  <i class="bi bi-slash-circle"></i> Banned
+                </span>
+              <% } else { %>
+                <span class="badge badge-green" style="font-size:0.72rem;">
+                  <i class="bi bi-check-circle"></i> Active
+                </span>
+              <% } %>
+            </td>
+            <td><%= u._count.posts %></td>
+            <td><%= u._count.comments %></td>
+            <td>
+              <form method="POST" action="/admin/users/<%= u.id %>/ban"
+                onsubmit="return confirm('<%= u.isBanned ? 'Unban' : 'Ban' %> user <%= u.username %>?')">
+                <button type="submit"
+                  class="adm-btn <%= u.isBanned ? 'adm-btn-blue' : 'adm-btn-danger' %>"
+                  style="display:flex; align-items:center; gap:5px; padding:5px 12px; font-size:0.8rem;">
+                  <i class="bi <%= u.isBanned ? 'bi-person-check-fill' : 'bi-slash-circle-fill' %>"></i>
+                  <%= u.isBanned ? 'Unban' : 'Ban' %>
+                </button>
+              </form>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<%- include('layout-bottom') %>

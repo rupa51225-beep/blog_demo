@@ -1,6 +1,7 @@
 import "dotenv/config";
 import express from "express";
 import session from "express-session";
+import passport from "./lib/passport.js";
 import prisma from "./lib/prisma.js";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -28,10 +29,30 @@ app.use(
   }),
 );
 
+// ── Passport (OAuth) ────────────────────────────────────────────────────────
+app.use(passport.initialize());
+app.use(passport.session());
+
 // middleware to set userId, username, and globalCategories in res.locals for use in views
 app.use(async (req, res, next) => {
-  res.locals.userId = req.session.userId; //important session key
-  res.locals.username = req.session.username; //important session key
+  res.locals.userId = req.session.userId;
+  res.locals.username = req.session.username;
+  res.locals.role = req.session.role || 'USER';
+  res.locals.query = req.query; // expose query string to all views
+
+  if (req.session.userId) {
+    try {
+      const liveUser = await prisma.user.findUnique({
+        where: { id: req.session.userId },
+        select: { role: true, isBanned: true },
+      });
+      if (liveUser) {
+        req.session.role = liveUser.role;
+        res.locals.role = liveUser.role;
+      }
+    } catch (e) {}
+  }
+
   try {
     res.locals.globalCategories = await prisma.category.findMany({ orderBy: { name: "asc" } });
   } catch (err) {
@@ -43,7 +64,12 @@ app.use(async (req, res, next) => {
 import authRoutes from "./routes/authRoute.js";
 import postRoutes from "./routes/postRoute.js";
 import profileRoutes from "./routes/profileRoute.js";
+import adminRoutes from "./routes/adminRoute.js";
 import postController from "./controller/postController.js";
+import visitorLogger from "./middleware/visitorLogger.js";
+
+// Visitor logging (before all routes)
+app.use(visitorLogger);
 
 // Routes
 app.get("/", postController.getHomePage);
@@ -52,6 +78,7 @@ app.get("/articles", postController.listArticles);
 app.use("/auth", authRoutes);
 app.use("/posts", postRoutes);
 app.use("/profile", profileRoutes);
+app.use("/admin", adminRoutes);
 
 // Contact Us GET route
 app.get("/contact", (req, res) => {
@@ -72,6 +99,15 @@ app.post("/contact", (req, res) => {
 
 const PORT = process.env.PORT || 3500;
 const HOST = process.env.HOST || "localhost";
+
+import { publishScheduledPosts } from "./lib/scheduler.js";
+
+// ── Auto-publish scheduler ──────────────────────────────────────────────────
+// Run immediately on startup, then every 30 seconds
+publishScheduledPosts();
+setInterval(publishScheduledPosts, 30 * 1000);
+// ────────────────────────────────────────────────────────────────────────────
+
 app.listen(PORT, () => {
   console.log(`Server is running on http://${HOST}:${PORT}`);
 });

@@ -1,58 +1,74 @@
-<article class="editorial-post-item">
-  <!-- Author Row: Avatar + Name + wrote -->
-  <div class="editorial-author-row">
-    <div class="editorial-avatar-box">
+<article class="editorial-post-item" style="padding: 28px 0; border-bottom: 1px solid #f1f5f9;">
+  <!-- 1. Author Byline Row -->
+  <div class="editorial-author-row" style="display: flex; align-items: center; gap: 10px; margin-bottom: 10px;">
+    <div class="editorial-avatar-box" style="width: 28px; height: 28px; border-radius: 50%; overflow: hidden; flex-shrink: 0; background: #f1f5f9; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.82rem; color: #15803d; border: 1.5px solid #bbf7d0;">
       <% if (post.author && post.author.avatarUrl) { %>
-        <img src="<%= post.author.avatarUrl %>" alt="<%= post.author.username %>" class="editorial-avatar-img" />
-        <% } else { %>
-          <div class="editorial-avatar-initial">
-            <%= post.author ? post.author.username.charAt(0).toUpperCase() : 'A' %>
-          </div>
-          <% } %>
+        <img src="<%= post.author.avatarUrl %>" alt="<%= post.author.username %>" style="width: 100%; height: 100%; object-fit: cover;" />
+      <% } else { %>
+        <span><%= post.author ? post.author.username.charAt(0).toUpperCase() : 'A' %></span>
+      <% } %>
     </div>
-    <div class="editorial-author-meta">
-      <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="editorial-author-name">
+    <div style="font-size: 0.88rem; display: flex; align-items: baseline; gap: 5px;">
+      <a href="/profile/<%= post.author ? post.author.id : '#' %>" style="font-weight: 700; color: #1e293b; text-decoration: none;">
         <%= post.author ? post.author.username : 'Author' %>
       </a>
-      <span class="editorial-author-wrote">wrote</span>
+      <span style="color: #64748b; font-style: italic; font-size: 0.82rem;">wrote</span>
     </div>
   </div>
 
-  <!-- Big Bold Title -->
-  <h2 class="editorial-post-title">
-    <a href="/posts/<%= post.id %>">
-      <%= post.title %>
-    </a>
-  </h2>
+  <!-- 2. Two-Column Card Body: Content Left, Thumbnail Right (Compact & Aligned) -->
+  <div style="display: flex; gap: 24px; align-items: flex-start; justify-content: space-between; margin-bottom: 12px;">
+    <!-- Left Column: Title + Date/Category + Excerpt Paragraph -->
+    <div style="flex: 1; min-width: 0;">
+      <!-- Title -->
+      <h2 style="font-family: var(--font-title); font-size: 1.38rem; font-weight: 800; line-height: 1.32; letter-spacing: -0.015em; margin: 0 0 8px; color: #0f172a;">
+        <a href="/posts/<%= post.id %>" style="color: inherit; text-decoration: none; transition: color 0.15s ease;">
+          <%= post.title %>
+        </a>
+      </h2>
 
-  <!-- Clean Editorial Excerpt -->
-  <p class="editorial-post-excerpt">
-    <%= post.content.replace(/<[^>]*>/g, '').substring(0, 220) %><%= post.content.replace(/<[^>]*>/g, '').length > 220 ?
-        '…' : '' %>
-  </p>
-
-  <!-- Footer Meta: Pin Icon + Uppercase Date + in Category/Tags -->
-  <div class="editorial-post-footer">
-    <span class="editorial-footer-pin"><i class="bi bi-pin-angle-fill"></i></span>
-    <span class="editorial-footer-date">
-      <%= new Date(post.createdAt).toLocaleDateString('en-US', { month: 'long' , day: 'numeric' , year: 'numeric'
-        }).toUpperCase() %>
-    </span>
-    <% if (post.category || (post.tags && post.tags.length> 0)) { %>
-      <span class="editorial-footer-in">in</span>
-      <span class="editorial-footer-cats">
+      <!-- Date & Category / Tags Metadata Row -->
+      <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+        <span class="sm-date">
+          <%= new Date(post.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase() %>
+        </span>
+        <% if (post.status === 'SCHEDULED') { %>
+          <span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 0.72rem; font-weight: 700; padding: 2px 8px; border-radius: 50px; display: inline-flex; align-items: center; gap: 4px;">
+            <i class="bi bi-clock-history"></i> Scheduled for <%= new Date(post.scheduledAt).toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) %>
+          </span>
+        <% } %>
         <% if (post.category) { %>
-          <a href="/articles?category=<%= post.category.id %>">
+          <span style="color: #cbd5e1; font-size: 0.75rem;">•</span>
+          <a href="/articles?category=<%= post.category.id %>" class="sm-cat-pill">
             <%= post.category.name %>
           </a>
-          <% } %>
-            <% if (post.tags && post.tags.length> 0) { %>
-              <% post.tags.forEach((tag, idx)=> { %>
-                <% if (post.category || idx> 0) { %>, <% } %>
-                    <a href="/articles?tag=<%= tag.id %>">#<%= tag.name %></a>
-                    <% }) %>
-                      <% } %>
-      </span>
+        <% } %>
+        <% if (post.tags && post.tags.length > 0) { %>
+          <% post.tags.slice(0, 3).forEach(tag => { %>
+            <a href="/articles?tag=<%= tag.id %>" class="sm-tag-pill">#<%= tag.name %></a>
+          <% }) %>
+        <% } %>
+      </div>
+
+      <!-- Rich Multi-line Paragraph Excerpt -->
+      <p style="font-family: var(--font-body); font-size: 0.96rem; line-height: 1.62; color: #475569; margin: 0; word-break: break-word;">
+        <%= post.content.replace(/<[^>]*>/g, '').substring(0, 220) %><%= post.content.replace(/<[^>]*>/g, '').length > 220 ? '…' : '' %>
+      </p>
+    </div>
+
+    <!-- Right Column: Thumbnail Image (150px x 105px - Medium proportions) -->
+    <a href="/posts/<%= post.id %>" style="flex-shrink: 0; width: 145px; height: 100px; border-radius: 6px; overflow: hidden; display: block; text-decoration: none; box-shadow: 0 1px 4px rgba(0,0,0,0.08); background: #f8fafc; border: 1px solid #e2e8f0; margin-top: 2px;">
+      <% if (post.featureImage) { %>
+        <img src="<%= post.featureImage %>" alt="<%= post.title %>" style="width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.25s ease;" onmouseover="this.style.transform='scale(1.04)'" onmouseout="this.style.transform='scale(1)'" />
+      <% } else { %>
+        <div style="width: 100%; height: 100%; background: linear-gradient(135deg, #f0fdf4 0%, #dcfce7 100%); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; color: #16a34a;">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/></svg>
+          <span style="font-size: 0.65rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.05em; color: #15803d;"><%= post.category ? post.category.name : 'Story' %></span>
+        </div>
       <% } %>
+    </a>
   </div>
+
+  <!-- 3. Action Bar: Full-width matching detail post style -->
+  <%- include('post-action-bar', { post }) %>
 </article>

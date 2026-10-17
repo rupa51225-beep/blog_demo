@@ -1,4 +1,46 @@
 import prisma from "../lib/prisma.js";
+import { publishScheduledPosts } from "../lib/scheduler.js";
+import { enrichPost } from "../lib/postHelper.js";
+import fs from "fs";
+import path from "path";
+import { fileURLToPath } from "url";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const saveImageIfBase64 = (imageData, prefix = "avatar") => {
+  if (!imageData || typeof imageData !== "string") return null;
+  const trimmed = imageData.trim();
+  if (!trimmed.startsWith("data:image/")) {
+    return trimmed; // Already a URL or existing file path
+  }
+
+  try {
+    const matches = trimmed.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+    if (!matches || matches.length !== 3) return null;
+
+    let ext = matches[1].toLowerCase();
+    if (ext === "jpeg") ext = "jpg";
+    if (ext === "svg+xml") ext = "svg";
+    const base64Data = matches[2];
+    const buffer = Buffer.from(base64Data, "base64");
+
+    const uploadsDir = path.join(__dirname, "../public/uploads");
+    if (!fs.existsSync(uploadsDir)) {
+      fs.mkdirSync(uploadsDir, { recursive: true });
+    }
+
+    const fileName = `${prefix}-${Date.now()}-${Math.floor(Math.random() * 100000)}.${ext}`;
+    const filePath = path.join(uploadsDir, fileName);
+    fs.writeFileSync(filePath, buffer);
+
+    return `/uploads/${fileName}`;
+  } catch (err) {
+    console.error(`Error saving ${prefix}:`, err);
+    return null;
+  }
+};
+const saveAvatarIfBase64 = (data) => saveImageIfBase64(data, "avatar");
 
 // GET /profile/:id - View profile
 const showProfile = async (req, res) => {
@@ -13,8 +55,14 @@ const showProfile = async (req, res) => {
       select: {
         id: true,
         username: true,
+        avatarUrl: true,
         email: true,
         phone: true,
+        bio: true,
+        buyMeACoffeeUrl: true,
+        kbzQrUrl: true,
+        kbzAccountName: true,
+        kbzPhone: true,
         _count: {
           select: {
             posts: true,
@@ -30,42 +78,108 @@ const showProfile = async (req, res) => {
       return res.status(404).send("User not found");
     }
 
-    const posts = await prisma.post.findMany({
-      where: { authorId: user.id },
+    await publishScheduledPosts();
+    const currentUserId = req.session.userId;
+    const isOwnProfile = currentUserId === user.id;
+
+    // Fetch author's received tips and coffees
+    const receivedTips = await prisma.coffeeTip.findMany({
+      where: { receiverId: user.id },
       include: {
-        author: true,
-        category: true,
-        _count: {
-          select: { comments: true, reactions: true },
-        },
+        sender: { select: { id: true, username: true, avatarUrl: true } },
+        post: { select: { id: true, title: true } },
       },
       orderBy: { createdAt: "desc" },
+      take: 20,
     });
+
+    const totalReceivedCoffees = receivedTips.reduce((sum, t) => sum + (t.amount || 1), 0);
+    const totalReceivedMmk = receivedTips.reduce((sum, t) => sum + (t.amountMmk || 0), 0);
+
+    // Bookmarks of current viewer
+    const userBookmarks = currentUserId
+      ? await prisma.bookmark.findMany({
+          where: { userId: currentUserId },
+          select: { postId: true },
+        })
+      : [];
+    const bookmarkedPostIds = new Set(userBookmarks.map((b) => b.postId));
+
+    const postIncludeQuery = {
+      author: true,
+      category: true,
+      tags: true,
+      reactions: {
+        select: { id: true, type: true, count: true, authorId: true },
+      },
+      coffeeTips: {
+        select: { id: true, amount: true, senderId: true },
+      },
+      _count: {
+        select: { comments: true },
+      },
+    };
+
+    const posts = await prisma.post.findMany({
+      where: {
+        authorId: user.id,
+        ...(!isOwnProfile ? { status: "PUBLISHED" } : {}),
+      },
+      include: postIncludeQuery,
+      orderBy: { createdAt: "desc" },
+    });
+
+    const postsWithCounts = posts.map((p) => enrichPost(p, currentUserId, bookmarkedPostIds));
 
     const followersRows = await prisma.follow.findMany({
       where: { followingId: user.id },
       include: {
         follower: {
-          select: { id: true, username: true, email: true }
-        }
+          select: { id: true, username: true, avatarUrl: true, email: true },
+        },
       },
-      orderBy: { createdAt: "desc" }
+      orderBy: { createdAt: "desc" },
     });
 
     const followingRows = await prisma.follow.findMany({
       where: { followerId: user.id },
       include: {
         following: {
-          select: { id: true, username: true, email: true }
-        }
+          select: { id: true, username: true, avatarUrl: true, email: true },
+        },
       },
-      orderBy: { createdAt: "desc" }
+      orderBy: { createdAt: "desc" },
     });
 
-    const followers = followersRows.map(r => r.follower).filter(Boolean);
-    const following = followingRows.map(r => r.following).filter(Boolean);
+    const followers = followersRows.map((r) => r.follower).filter(Boolean);
+    const following = followingRows.map((r) => r.following).filter(Boolean);
 
-    const isOwnProfile = req.session.userId === user.id;
+    // Fetch posts reposted by this user (Reaction type REPOST)
+    const repostReactions = await prisma.reaction.findMany({
+      where: {
+        authorId: user.id,
+        type: "REPOST",
+        post: { status: "PUBLISHED" },
+      },
+      include: {
+        post: {
+          include: postIncludeQuery,
+        },
+      },
+      orderBy: { createdAt: "desc" },
+    });
+
+    const repostedPosts = repostReactions
+      .map((r) => {
+        if (!r.post) return null;
+        const enriched = enrichPost(r.post, currentUserId, bookmarkedPostIds);
+        return {
+          ...enriched,
+          repostNote: r.note || null,
+          repostId: r.id,
+        };
+      })
+      .filter(Boolean);
 
     let bookmarkedPosts = [];
     if (isOwnProfile) {
@@ -73,29 +187,31 @@ const showProfile = async (req, res) => {
         where: { userId: user.id },
         include: {
           post: {
-            include: {
-              author: true,
-              category: true,
-              tags: true,
-              _count: {
-                select: { comments: true, reactions: true },
-              },
-            },
+            include: postIncludeQuery,
           },
         },
         orderBy: { createdAt: "desc" },
       });
-      bookmarkedPosts = bookmarks.map((b) => b.post).filter(Boolean);
+      bookmarkedPosts = bookmarks
+        .map((b) => {
+          if (!b.post) return null;
+          return enrichPost(b.post, currentUserId, bookmarkedPostIds);
+        })
+        .filter(Boolean);
     }
 
     res.render("posts/profile", {
       title: `${user.username}'s Profile`,
       user,
-      posts,
+      posts: postsWithCounts,
+      repostedPosts,
       followers,
       following,
       bookmarkedPosts,
       isOwnProfile,
+      totalReceivedCoffees,
+      totalReceivedMmk,
+      receivedTips,
     });
   } catch (error) {
     console.error("Error in showProfile:", error);
@@ -116,8 +232,14 @@ const showEditProfile = async (req, res) => {
       select: {
         id: true,
         username: true,
+        avatarUrl: true,
         email: true,
         phone: true,
+        bio: true,
+        buyMeACoffeeUrl: true,
+        kbzQrUrl: true,
+        kbzAccountName: true,
+        kbzPhone: true,
       },
     });
 
@@ -145,7 +267,7 @@ const updateProfile = async (req, res) => {
       return res.redirect("/auth/login");
     }
 
-    const { username, email, phone } = req.body;
+    const { username, email, phone, avatarUrl, bio, buyMeACoffeeUrl, kbzQrUrl, kbzAccountName, kbzPhone } = req.body;
 
     const currentUser = await prisma.user.findUnique({
       where: { id: userId },
@@ -159,7 +281,7 @@ const updateProfile = async (req, res) => {
     if (!username || !username.trim()) {
       return res.render("profile/edit", {
         title: "Edit Profile Settings",
-        user: { id: userId, username: username || "", email: email || "", phone: phone || "" },
+        user: { id: userId, username: username || "", avatarUrl: currentUser.avatarUrl, email: email || "", phone: phone || "", bio, buyMeACoffeeUrl, kbzQrUrl: currentUser.kbzQrUrl, kbzAccountName, kbzPhone },
         message: "Username cannot be empty.",
         successMessage: null,
       });
@@ -168,7 +290,7 @@ const updateProfile = async (req, res) => {
     if (!email || !email.trim()) {
       return res.render("profile/edit", {
         title: "Edit Profile Settings",
-        user: { id: userId, username: username.trim(), email: email || "", phone: phone || "" },
+        user: { id: userId, username: username.trim(), avatarUrl: currentUser.avatarUrl, email: email || "", phone: phone || "", bio, buyMeACoffeeUrl, kbzQrUrl: currentUser.kbzQrUrl, kbzAccountName, kbzPhone },
         message: "Email cannot be empty.",
         successMessage: null,
       });
@@ -186,11 +308,25 @@ const updateProfile = async (req, res) => {
       if (existingUserWithEmail) {
         return res.render("profile/edit", {
           title: "Edit Profile Settings",
-          user: { id: userId, username: trimmedUsername, email: trimmedEmail, phone: trimmedPhone },
+          user: { id: userId, username: trimmedUsername, avatarUrl: currentUser.avatarUrl, email: trimmedEmail, phone: trimmedPhone, bio, buyMeACoffeeUrl, kbzQrUrl: currentUser.kbzQrUrl, kbzAccountName, kbzPhone },
           message: "Email is already taken by another account.",
           successMessage: null,
         });
       }
+    }
+
+    let savedAvatar = currentUser.avatarUrl;
+    if (avatarUrl && avatarUrl.trim()) {
+      savedAvatar = saveAvatarIfBase64(avatarUrl);
+    } else if (avatarUrl === "") {
+      savedAvatar = null;
+    }
+
+    let savedKbzQr = currentUser.kbzQrUrl;
+    if (kbzQrUrl && kbzQrUrl.trim()) {
+      savedKbzQr = saveImageIfBase64(kbzQrUrl, "kbzqr");
+    } else if (kbzQrUrl === "") {
+      savedKbzQr = null;
     }
 
     // Update user in database
@@ -198,20 +334,27 @@ const updateProfile = async (req, res) => {
       where: { id: userId },
       data: {
         username: trimmedUsername,
+        avatarUrl: savedAvatar,
         email: trimmedEmail,
         phone: trimmedPhone,
+        bio: bio ? bio.trim() : null,
+        buyMeACoffeeUrl: buyMeACoffeeUrl ? buyMeACoffeeUrl.trim() : null,
+        kbzQrUrl: savedKbzQr,
+        kbzAccountName: kbzAccountName ? kbzAccountName.trim() : null,
+        kbzPhone: kbzPhone ? kbzPhone.trim() : null,
       },
     });
 
     // Update session data so header and application reflect the change
     req.session.username = updatedUser.username;
+    req.session.avatarUrl = updatedUser.avatarUrl;
 
     res.redirect("/profile/" + userId);
   } catch (error) {
     console.error("Error in updateProfile:", error);
     res.render("profile/edit", {
       title: "Edit Profile Settings",
-      user: { id: req.session.userId, username: req.body.username, email: req.body.email, phone: req.body.phone },
+      user: { id: req.session.userId, username: req.body.username, avatarUrl: req.body.avatarUrl, email: req.body.email, phone: req.body.phone },
       message: "An error occurred while updating your profile.",
       successMessage: null,
     });

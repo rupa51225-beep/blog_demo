@@ -1,0 +1,152 @@
+<%- include('layout-top') %>
+
+<style>
+  .tb-toolbar { display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:14px 18px; border-bottom:1px solid var(--admin-border); }
+  .tb-search-wrap { position:relative; flex:1; min-width:180px; max-width:320px; }
+  .tb-search-wrap i { position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--admin-muted); font-size:0.85rem; pointer-events:none; }
+  .tb-search { width:100%; padding:7px 10px 7px 32px; background:var(--admin-bg); border:1px solid var(--admin-border); border-radius:8px; font-size:0.855rem; color:var(--admin-text); font-family:inherit; outline:none; transition:border-color .15s; }
+  .tb-search:focus { border-color:var(--admin-green); }
+  .tb-select { background:var(--admin-bg); border:1px solid var(--admin-border); border-radius:8px; padding:7px 10px; font-size:0.835rem; color:var(--admin-text); font-family:inherit; outline:none; cursor:pointer; }
+  .tb-btn { display:inline-flex; align-items:center; gap:5px; padding:7px 13px; border-radius:7px; font-size:0.82rem; font-weight:600; border:none; cursor:pointer; font-family:inherit; text-decoration:none; transition:all .15s; }
+  .tb-btn-green  { background:var(--admin-green-dim); color:var(--admin-green); }
+  .tb-btn-green:hover { background:var(--admin-green); color:#fff; }
+  .tb-btn-ghost  { background:rgba(128,128,128,.07); color:var(--admin-muted); border:1px solid var(--admin-border); }
+  .tb-btn-ghost:hover { color:var(--admin-text); }
+  .tb-clear { font-size:0.78rem; color:var(--admin-muted); text-decoration:none; padding:4px 8px; border-radius:6px; }
+  .tb-clear:hover { background:rgba(128,128,128,.1); color:var(--admin-text); }
+  /* Inline edit row */
+  .edit-form-row { display:none; }
+  .edit-form-row.open { display:table-row; }
+  .edit-input { background:var(--admin-bg); border:1px solid var(--admin-green); border-radius:7px; padding:6px 10px; font-size:0.855rem; color:var(--admin-text); font-family:inherit; outline:none; width:100%; }
+  .actions-cell { display:flex; gap:6px; align-items:center; flex-wrap:wrap; }
+  .adm-btn-edit { background:var(--admin-blue-dim); color:var(--admin-blue); }
+  .adm-btn-edit:hover { background:var(--admin-blue); color:#fff; }
+  .empty-state { text-align:center; padding:50px 20px; color:var(--admin-muted); }
+  .empty-state i { font-size:2.5rem; display:block; margin-bottom:12px; }
+</style>
+
+<% if(typeof query !== 'undefined') { %>
+  <% if(query.success === 'created') { %><div class="adm-alert adm-alert-success"><i class="bi bi-check-circle-fill"></i> Category created.</div><% } %>
+  <% if(query.success === 'updated') { %><div class="adm-alert adm-alert-success"><i class="bi bi-check-circle-fill"></i> Category renamed successfully.</div><% } %>
+  <% if(query.success === 'deleted') { %><div class="adm-alert adm-alert-success"><i class="bi bi-check-circle-fill"></i> Category deleted.</div><% } %>
+  <% if(query.error === 'exists') { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> Category already exists.</div><% } %>
+  <% if(query.error === 'fail') { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> Failed. It may have posts attached.</div><% } %>
+<% } %>
+
+<!-- Add New Category -->
+<div class="adm-card" style="margin-bottom:20px;">
+  <div class="adm-card-header">
+    <span class="adm-card-title"><i class="bi bi-plus-circle-fill" style="color:#3fb950;"></i> Add New Category</span>
+  </div>
+  <div style="padding:16px 20px;">
+    <form method="POST" action="/admin/categories" style="display:flex; gap:10px; align-items:center;">
+      <input type="text" name="name" id="newCatName" class="adm-input" placeholder="Category name…" required style="flex:1; max-width:300px;" />
+      <button type="submit" class="adm-btn adm-btn-green"><i class="bi bi-plus-lg"></i> Add Category</button>
+    </form>
+  </div>
+</div>
+
+<!-- All Categories -->
+<div class="adm-card">
+  <div class="adm-card-header">
+    <span class="adm-card-title">
+      <i class="bi bi-bookmark-fill" style="color:#bc8cff;"></i>
+      All Categories (<%= categories.length %>)
+      <% if(search) { %><span style="font-size:0.75rem; color:var(--admin-muted); font-weight:400; margin-left:6px;">— searching "<%= search %>"</span><% } %>
+    </span>
+    <% if(search || sort !== 'name_az') { %>
+      <a href="/admin/categories" class="tb-clear"><i class="bi bi-x-circle"></i> Clear</a>
+    <% } %>
+  </div>
+
+  <!-- Toolbar -->
+  <form method="GET" action="/admin/categories" id="filterForm">
+    <div class="tb-toolbar">
+      <div class="tb-search-wrap">
+        <i class="bi bi-search"></i>
+        <input type="text" name="search" value="<%= search %>" class="tb-search" placeholder="Search categories…" id="catSearch" />
+      </div>
+      <select name="sort" class="tb-select" onchange="document.getElementById('filterForm').submit()">
+        <option value="name_az"   <%= sort==='name_az'    ? 'selected':'' %>>Name: A → Z</option>
+        <option value="name_za"   <%= sort==='name_za'    ? 'selected':'' %>>Name: Z → A</option>
+        <option value="id_asc"    <%= sort==='id_asc'     ? 'selected':'' %>>ID: Low → High</option>
+        <option value="id_desc"   <%= sort==='id_desc'    ? 'selected':'' %>>ID: High → Low</option>
+        <option value="most_posts"<%= sort==='most_posts' ? 'selected':'' %>>Most Posts</option>
+      </select>
+      <button type="submit" class="tb-btn tb-btn-green"><i class="bi bi-search"></i> Search</button>
+    </div>
+  </form>
+
+  <div class="adm-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th style="width:50px;">#</th>
+          <th>Name</th>
+          <th>Slug</th>
+          <th>Posts</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if(categories.length === 0) { %>
+          <tr><td colspan="5"><div class="empty-state"><i class="bi bi-bookmark-x"></i>No categories found<% if(search){ %> for "<%= search %>"<% } %>.</div></td></tr>
+        <% } %>
+        <% categories.forEach(c => { %>
+          <!-- View Row -->
+          <tr id="view-cat-<%= c.id %>">
+            <td style="color:var(--admin-muted); font-size:0.75rem;"><%= c.id %></td>
+            <td style="font-weight:600;"><%= c.name %></td>
+            <td><code style="font-size:0.75rem; color:var(--admin-muted);"><%= c.slug %></code></td>
+            <td><span class="badge badge-blue"><%= c._count.posts %> posts</span></td>
+            <td>
+              <div class="actions-cell">
+                <button type="button" class="adm-btn adm-btn-edit" onclick="openEdit(<%= c.id %>)">
+                  <i class="bi bi-pencil-fill"></i> Edit
+                </button>
+                <form method="POST" action="/admin/categories/<%= c.id %>/delete" onsubmit="return confirm('Delete category <%= c.name %>?')" style="display:inline;">
+                  <button type="submit" class="adm-btn adm-btn-danger"><i class="bi bi-trash3-fill"></i> Delete</button>
+                </form>
+              </div>
+            </td>
+          </tr>
+          <!-- Edit Row -->
+          <tr id="edit-cat-<%= c.id %>" class="edit-form-row" style="background:rgba(63,185,80,0.04);">
+            <td style="color:var(--admin-muted); font-size:0.75rem;"><%= c.id %></td>
+            <td colspan="2">
+              <form method="POST" action="/admin/categories/<%= c.id %>/update" style="display:flex; gap:8px; align-items:center;" id="editCatForm-<%= c.id %>">
+                <input type="text" name="name" value="<%= c.name %>" class="edit-input" required id="editCatInput-<%= c.id %>" />
+              </form>
+            </td>
+            <td><span class="badge badge-blue"><%= c._count.posts %> posts</span></td>
+            <td>
+              <div class="actions-cell">
+                <button type="submit" form="editCatForm-<%= c.id %>" class="adm-btn adm-btn-green"><i class="bi bi-check-lg"></i> Save</button>
+                <button type="button" class="adm-btn tb-btn-ghost" onclick="closeEdit(<%= c.id %>)"><i class="bi bi-x-lg"></i> Cancel</button>
+              </div>
+            </td>
+          </tr>
+        <% }) %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<script>
+  function openEdit(id) {
+    document.getElementById('view-cat-' + id).style.display = 'none';
+    const er = document.getElementById('edit-cat-' + id);
+    er.classList.add('open');
+    document.getElementById('editCatInput-' + id).focus();
+  }
+  function closeEdit(id) {
+    document.getElementById('view-cat-' + id).style.display = '';
+    document.getElementById('edit-cat-' + id).classList.remove('open');
+  }
+  // Live search on Enter
+  document.getElementById('catSearch').addEventListener('keydown', e => {
+    if(e.key === 'Enter') document.getElementById('filterForm').submit();
+  });
+</script>
+
+<%- include('layout-bottom') %>

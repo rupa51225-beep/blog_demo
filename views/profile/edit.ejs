@@ -6,7 +6,7 @@
   <title><%= title %> — Blog</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400&family=DM+Sans:ital,wght@0,300;0,400;0,500;0,600;0,700;1,400&display=swap" rel="stylesheet" />
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
   <link rel="stylesheet" href="/css/style.css" />
@@ -266,17 +266,49 @@
 
     <!-- Main Profile Edit Card -->
     <div class="settings-card">
-      <div class="avatar-preview-section">
-        <div class="avatar-circle-lg">
-          <%= user && user.username ? user.username.charAt(0).toUpperCase() : 'U' %>
+
+      <!-- ── AVATAR UPLOAD SECTION ── -->
+      <div class="avatar-preview-section" style="align-items: flex-start; gap: 28px;">
+        <!-- Clickable Avatar Preview -->
+        <div style="position: relative; flex-shrink: 0;">
+          <div id="avatarDisplayCircle" style="width: 88px; height: 88px; border-radius: 50%; background: linear-gradient(135deg, #15803d, #16a34a); border: 3px solid #4ade80; display: flex; align-items: center; justify-content: center; font-size: 2rem; font-weight: 800; color: #fff; overflow: hidden; cursor: pointer; transition: opacity 0.2s;" onclick="document.getElementById('avatarFileInput').click()" title="Click to upload photo">
+            <% if (user && user.avatarUrl) { %>
+              <img id="avatarPreviewImg" src="<%= user.avatarUrl %>" alt="Avatar" style="width: 100%; height: 100%; object-fit: cover;" />
+            <% } else { %>
+              <span id="avatarInitialSpan"><%= user && user.username ? user.username.charAt(0).toUpperCase() : 'U' %></span>
+              <img id="avatarPreviewImg" src="" alt="Avatar" style="width: 100%; height: 100%; object-fit: cover; display: none;" />
+            <% } %>
+          </div>
+          <!-- Camera badge -->
+          <div onclick="document.getElementById('avatarFileInput').click()" style="position: absolute; bottom: 2px; right: 2px; width: 26px; height: 26px; border-radius: 50%; background: #16a34a; border: 2px solid #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.75rem; color: #fff;" title="Upload photo">
+            <i class="bi bi-camera-fill"></i>
+          </div>
         </div>
-        <div class="avatar-details">
-          <h3><%= user ? user.username : 'User' %></h3>
-          <p>Public profile badge and avatar</p>
+
+        <!-- Avatar Info & Actions -->
+        <div style="flex: 1;">
+          <h3 style="font-size: 1.05rem; font-weight: 800; color: #0f172a; margin-bottom: 4px;"><%= user ? user.username : 'User' %></h3>
+          <p style="font-size: 0.82rem; color: #64748b; margin-bottom: 14px;">Click the avatar or the button below to upload a profile photo.</p>
+          <div style="display: flex; gap: 10px; align-items: center;">
+            <button type="button" onclick="document.getElementById('avatarFileInput').click()" style="font-size: 0.82rem; font-weight: 700; padding: 7px 14px; background: #f0fdf4; border: 1.5px solid #bbf7d0; color: #15803d; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px;">
+              <i class="bi bi-upload"></i> Upload Photo
+            </button>
+            <button type="button" id="avatarClearBtn" onclick="clearAvatarUpload()" style="font-size: 0.82rem; font-weight: 700; padding: 7px 14px; background: #fef2f2; border: 1.5px solid #fecaca; color: #dc2626; border-radius: 8px; cursor: pointer; display: none; align-items: center; gap: 6px;">
+              <i class="bi bi-trash"></i> Remove Photo
+            </button>
+          </div>
+          <p style="font-size: 0.74rem; color: #94a3b8; margin-top: 8px;">PNG, JPG, GIF, WebP · Max 5 MB</p>
+          <!-- Hidden file input -->
+          <input type="file" id="avatarFileInput" accept="image/*" style="display: none;" onchange="handleAvatarChange(event)" />
         </div>
       </div>
 
-      <form action="/profile/edit" method="POST">
+      <hr style="border: none; border-top: 1px solid #e2e8f0; margin: 20px 0 24px;" />
+
+      <form action="/profile/edit" method="POST" id="editProfileForm">
+        <!-- Hidden field carries base64 or existing path -->
+        <input type="hidden" id="avatarUrlHidden" name="avatarUrl" value="<%= user && user.avatarUrl ? user.avatarUrl : '' %>" />
+
         <div class="form-group">
           <label class="form-label" for="username">
             <i class="bi bi-person"></i> Username
@@ -319,6 +351,120 @@
           />
         </div>
 
+        <div class="form-group">
+          <label class="form-label" for="bio">
+            <i class="bi bi-card-text"></i> Short Bio
+          </label>
+          <textarea
+            id="bio"
+            name="bio"
+            class="form-input"
+            rows="3"
+            placeholder="Tell readers about yourself, what you write about, and what inspires you..."
+            style="resize: vertical; font-family: inherit; font-size: 0.92rem;"
+          ><%= user && user.bio ? user.bio : '' %></textarea>
+        </div>
+
+        <!-- ── TIP JAR & KBZPAY QR CODE SETTINGS ── -->
+        <div style="margin-top: 32px; padding: 24px; background: #f8fafc; border: 1.5px dashed #cbd5e1; border-radius: 16px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px;">
+            <div style="display: flex; align-items: center; gap: 10px;">
+              <div style="width: 38px; height: 38px; border-radius: 10px; background: #16a34a; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; box-shadow: 0 4px 12px rgba(22, 163, 74, 0.25);">
+                ☕
+              </div>
+              <div>
+                <h3 style="font-size: 1.05rem; font-weight: 800; color: #0f172a; margin: 0;">Author Tip Jar & KBZPay QR</h3>
+                <p style="font-size: 0.8rem; color: #64748b; margin: 2px 0 0;">Allow grateful readers to award or buy you coffee directly using KBZPay or online tips.</p>
+              </div>
+            </div>
+            <span style="font-size: 0.75rem; font-weight: 700; background: #dcfce7; color: #15803d; padding: 4px 10px; border-radius: 50px; display: inline-flex; align-items: center; gap: 4px;">
+              <i class="bi bi-qr-code-scan"></i> KBZPay Ready
+            </span>
+          </div>
+
+          <!-- KBZ QR Upload Row -->
+          <div style="display: flex; gap: 20px; align-items: center; margin-top: 18px; padding-bottom: 20px; border-bottom: 1px solid #e2e8f0;">
+            <!-- QR Preview Square -->
+            <div style="position: relative; flex-shrink: 0;">
+              <div id="kbzQrDisplayBox" style="width: 108px; height: 108px; border-radius: 14px; background: #fff; border: 2px solid #bbf7d0; display: flex; flex-direction: column; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; transition: all 0.2s; box-shadow: 0 4px 12px rgba(0,0,0,0.06);" onclick="document.getElementById('kbzQrFileInput').click()" title="Click to upload KBZPay QR">
+                <% if (user && user.kbzQrUrl) { %>
+                  <img id="kbzQrPreviewImg" src="<%= user.kbzQrUrl %>" alt="KBZPay QR" style="width: 100%; height: 100%; object-fit: contain; padding: 4px;" />
+                <% } else { %>
+                  <div id="kbzQrPlaceholder" style="text-align: center; color: #16a34a; padding: 8px;">
+                    <i class="bi bi-qr-code" style="font-size: 2.2rem; display: block; margin-bottom: 2px;"></i>
+                    <span style="font-size: 0.68rem; font-weight: 700;">Upload QR</span>
+                  </div>
+                  <img id="kbzQrPreviewImg" src="" alt="KBZPay QR" style="width: 100%; height: 100%; object-fit: contain; padding: 4px; display: none;" />
+                <% } %>
+              </div>
+            </div>
+
+            <!-- Upload instructions and buttons -->
+            <div style="flex: 1;">
+              <div style="font-size: 0.88rem; font-weight: 700; color: #0f172a; margin-bottom: 4px;">KBZPay QR Code</div>
+              <p style="font-size: 0.8rem; color: #64748b; margin-bottom: 12px;">Upload the screenshot or image of your personal/merchant KBZPay QR code.</p>
+              <div style="display: flex; gap: 10px; align-items: center;">
+                <button type="button" onclick="document.getElementById('kbzQrFileInput').click()" style="font-size: 0.82rem; font-weight: 700; padding: 7px 14px; background: #fff; border: 1.5px solid #16a34a; color: #16a34a; border-radius: 8px; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: all 0.15s;">
+                  <i class="bi bi-upload"></i> Choose QR Image
+                </button>
+                <button type="button" id="kbzQrClearBtn" onclick="clearKbzQrUpload()" class="<%= (user && user.kbzQrUrl) ? 'has-qr' : '' %>" style="font-size: 0.82rem; font-weight: 700; padding: 7px 14px; background: #fef2f2; border: 1.5px solid #fecaca; color: #dc2626; border-radius: 8px; cursor: pointer; display: none; align-items: center; gap: 6px;">
+                  <i class="bi bi-trash"></i> Remove QR
+                </button>
+              </div>
+              <input type="file" id="kbzQrFileInput" accept="image/*" style="display: none;" onchange="handleKbzQrChange(event)" />
+              <input type="hidden" id="kbzQrUrlHidden" name="kbzQrUrl" value="<%= user && user.kbzQrUrl ? user.kbzQrUrl : '' %>" />
+            </div>
+          </div>
+
+          <!-- KBZ Account Details Inputs -->
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 18px;">
+            <div>
+              <label class="form-label" for="kbzAccountName" style="font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 6px;">
+                <i class="bi bi-person-badge"></i> KBZPay Account Name
+              </label>
+              <input
+                type="text"
+                id="kbzAccountName"
+                name="kbzAccountName"
+                class="form-input"
+                placeholder="e.g. Ko Aung / Daw Thida"
+                value="<%= user && user.kbzAccountName ? user.kbzAccountName : '' %>"
+                style="padding: 9px 12px; font-size: 0.88rem;"
+              />
+            </div>
+            <div>
+              <label class="form-label" for="kbzPhone" style="font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 6px;">
+                <i class="bi bi-phone"></i> KBZPay Phone / Account No.
+              </label>
+              <input
+                type="text"
+                id="kbzPhone"
+                name="kbzPhone"
+                class="form-input"
+                placeholder="e.g. 09 123 456 789"
+                value="<%= user && user.kbzPhone ? user.kbzPhone : '' %>"
+                style="padding: 9px 12px; font-size: 0.88rem;"
+              />
+            </div>
+          </div>
+
+          <!-- BuyMeACoffee URL input -->
+          <div style="margin-top: 14px;">
+            <label class="form-label" for="buyMeACoffeeUrl" style="font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 6px;">
+              <i class="bi bi-cup-hot"></i> Buy Me a Coffee / Ko-fi URL (Optional)
+            </label>
+            <input
+              type="url"
+              id="buyMeACoffeeUrl"
+              name="buyMeACoffeeUrl"
+              class="form-input"
+              placeholder="https://buymeacoffee.com/yourname or https://ko-fi.com/yourname"
+              value="<%= user && user.buyMeACoffeeUrl ? user.buyMeACoffeeUrl : '' %>"
+              style="padding: 9px 12px; font-size: 0.88rem;"
+            />
+          </div>
+        </div>
+
         <div class="form-actions">
           <button type="submit" class="btn-save">
             <i class="bi bi-check-lg"></i> Save Changes
@@ -341,5 +487,115 @@
       </a>
     </div>
   </div>
+
+  <script>
+    // Show existing avatar and KBZ QR remove buttons if already set
+    (function() {
+      const existingAvatar = document.getElementById('avatarPreviewImg');
+      const clearBtn = document.getElementById('avatarClearBtn');
+      if (existingAvatar && existingAvatar.src && existingAvatar.style.display !== 'none') {
+        if (clearBtn) clearBtn.style.display = 'inline-flex';
+      }
+
+      const qrClearBtn = document.getElementById('kbzQrClearBtn');
+      if (qrClearBtn && qrClearBtn.classList.contains('has-qr')) {
+        qrClearBtn.style.display = 'inline-flex';
+      }
+    })();
+
+    function handleAvatarChange(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      if (file.size > 5 * 1024 * 1024) {
+        alert('Image is too large. Please choose an image under 5 MB.');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const base64 = e.target.result;
+
+        const previewImg = document.getElementById('avatarPreviewImg');
+        const initialSpan = document.getElementById('avatarInitialSpan');
+
+        if (previewImg) {
+          previewImg.src = base64;
+          previewImg.style.display = 'block';
+        }
+        if (initialSpan) {
+          initialSpan.style.display = 'none';
+        }
+
+        const hidden = document.getElementById('avatarUrlHidden');
+        if (hidden) hidden.value = base64;
+
+        const clearBtn = document.getElementById('avatarClearBtn');
+        if (clearBtn) clearBtn.style.display = 'inline-flex';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearAvatarUpload() {
+      const previewImg = document.getElementById('avatarPreviewImg');
+      const initialSpan = document.getElementById('avatarInitialSpan');
+      const hidden = document.getElementById('avatarUrlHidden');
+      const clearBtn = document.getElementById('avatarClearBtn');
+      const fileInput = document.getElementById('avatarFileInput');
+
+      if (previewImg) { previewImg.src = ''; previewImg.style.display = 'none'; }
+      if (initialSpan) initialSpan.style.display = '';
+      if (hidden) hidden.value = '';
+      if (clearBtn) clearBtn.style.display = 'none';
+      if (fileInput) fileInput.value = '';
+    }
+
+    function handleKbzQrChange(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      if (file.size > 5 * 1024 * 1024) {
+        alert('Image is too large. Please choose a QR code image under 5 MB.');
+        return;
+      }
+
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        const base64 = e.target.result;
+
+        const previewImg = document.getElementById('kbzQrPreviewImg');
+        const placeholder = document.getElementById('kbzQrPlaceholder');
+
+        if (previewImg) {
+          previewImg.src = base64;
+          previewImg.style.display = 'block';
+        }
+        if (placeholder) {
+          placeholder.style.display = 'none';
+        }
+
+        const hidden = document.getElementById('kbzQrUrlHidden');
+        if (hidden) hidden.value = base64;
+
+        const clearBtn = document.getElementById('kbzQrClearBtn');
+        if (clearBtn) clearBtn.style.display = 'inline-flex';
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function clearKbzQrUpload() {
+      const previewImg = document.getElementById('kbzQrPreviewImg');
+      const placeholder = document.getElementById('kbzQrPlaceholder');
+      const hidden = document.getElementById('kbzQrUrlHidden');
+      const clearBtn = document.getElementById('kbzQrClearBtn');
+      const fileInput = document.getElementById('kbzQrFileInput');
+
+      if (previewImg) { previewImg.src = ''; previewImg.style.display = 'none'; }
+      if (placeholder) placeholder.style.display = 'block';
+      if (hidden) hidden.value = '';
+      if (clearBtn) clearBtn.style.display = 'none';
+      if (fileInput) fileInput.value = '';
+    }
+  </script>
 </body>
 </html>

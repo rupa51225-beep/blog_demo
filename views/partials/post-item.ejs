@@ -25,46 +25,31 @@
     </a>
   </h2>
 
-  <!-- Middle Excerpt & Right Meta Row -->
-  <div class="smashing-content-row">
-    <div class="smashing-excerpt-col">
-      <span class="smashing-date-prefix">
-        <%= new Date(post.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }).toUpperCase() %> —
-      </span>
-      <span class="smashing-excerpt-text">
-        <%= post.content.replace(/<[^>]*>/g, '').substring(0, 260) %><%= post.content.replace(/<[^>]*>/g, '').length > 260 ? '…' : '' %>
-      </span>
-    </div>
-
-    <div class="smashing-meta-col">
-      <div class="smashing-meta-line">
-        <i class="bi bi-calendar3" style="color: #d9381e; font-size: 0.85rem;"></i>
-        <span><%= post.readingTime || 1 %> min read</span>
+  <!-- Post Meta Row: Date & Category/Tags on their own clean line -->
+  <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap;">
+    <span style="font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; color: #64748b;">
+      <%= new Date(post.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }).toUpperCase() %>
+    </span>
+    <% if (post.category) { %>
+      <span style="color: #cbd5e1;">•</span>
+      <a href="/articles?category=<%= post.category.id %>" class="sm-cat-pill">
+        <%= post.category.name %>
+      </a>
+    <% } %>
+    <% if (typeof userId !== 'undefined' && post.authorId === userId) { %>
+      <div style="margin-left: auto; display: inline-flex; gap: 6px;">
+        <a href="/posts/edit/<%= post.id %>" class="smashing-action-btn edit" title="Edit Post"><i class="bi bi-pencil"></i></a>
+        <form action="/posts/delete/<%= post.id %>" method="POST" style="display:inline;" onsubmit="return confirm('Delete post?');">
+          <button type="submit" class="smashing-action-btn delete" title="Delete Post"><i class="bi bi-trash"></i></button>
+        </form>
       </div>
-      <div class="smashing-meta-line">
-        <i class="bi bi-chat-left-text" style="color: #d9381e; font-size: 0.85rem;"></i>
-        <a href="/posts/<%= post.id %>#comments" style="color: inherit; text-decoration: underline;">
-          <%= post._count ? post._count.comments : 0 %> comments
-        </a>
-      </div>
-      <% if (post.category) { %>
-        <div class="smashing-meta-line">
-          <i class="bi bi-folder2-open" style="color: #d9381e; font-size: 0.85rem;"></i>
-          <a href="/articles?category=<%= post.category.id %>" style="color: inherit; font-weight: 700; text-decoration: underline;">
-            <%= post.category.name %>
-          </a>
-        </div>
-      <% } %>
-      <% if (typeof userId !== 'undefined' && post.authorId === userId) { %>
-        <div class="smashing-meta-line" style="margin-top: 4px; gap: 8px;">
-          <a href="/posts/edit/<%= post.id %>" class="smashing-action-btn edit" title="Edit Post"><i class="bi bi-pencil"></i></a>
-          <form action="/posts/delete/<%= post.id %>" method="POST" style="display:inline;" onsubmit="return confirm('Delete post?');">
-            <button type="submit" class="smashing-action-btn delete" title="Delete Post"><i class="bi bi-trash"></i></button>
-          </form>
-        </div>
-      <% } %>
-    </div>
+    <% } %>
   </div>
+
+  <!-- Excerpt on its own separate line -->
+  <p style="font-family: var(--font-body); font-size: 1.05rem; line-height: 1.68; color: #374151; margin-bottom: 12px;">
+    <%= post.content.replace(/<[^>]*>/g, '').substring(0, 260) %><%= post.content.replace(/<[^>]*>/g, '').length > 260 ? '…' : '' %>
+  </p>
 
   <!-- Read More Link -->
   <div class="smashing-footer-link-row">
@@ -72,4 +57,7 @@
       Read more…
     </a>
   </div>
+
+  <!-- Interactive Action Bar -->
+  <%- include('post-action-bar', { post }) %>
 </article>
