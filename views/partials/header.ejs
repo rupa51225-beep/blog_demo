@@ -101,9 +101,15 @@
     <!-- Right Actions -->
     <div class="nav-right-actions">
       <% if (typeof userId !== 'undefined' && userId) { %>
-        <a href="/posts/new" class="nav-link-item" style="color:var(--primary-green);font-weight:700;display:inline-flex;align-items:center;gap:4px;">
-          <i class="bi bi-plus-square-fill"></i> Write
-        </a>
+        <% if (typeof role !== 'undefined' && (role === 'AUTHOR' || role === 'ADMIN')) { %>
+          <a href="/posts/new" class="nav-link-item" style="color:var(--primary-green);font-weight:700;display:inline-flex;align-items:center;gap:4px;">
+            <i class="bi bi-plus-square-fill"></i> Write
+          </a>
+        <% } else { %>
+          <a href="/posts/new" class="nav-link-item" style="color:#64748b;font-weight:600;display:inline-flex;align-items:center;gap:4px;">
+            <i class="bi bi-pencil"></i> Write
+          </a>
+        <% } %>
         <div class="user-dropdown-wrapper">
           <button class="user-dropdown-btn" type="button" onclick="toggleUserDropdown(event)">
             <i class="bi bi-person-circle"></i>
@@ -111,8 +117,17 @@
             <i class="bi bi-chevron-down dropdown-arrow"></i>
           </button>
           <div class="user-dropdown-menu" id="userDropdownMenu">
-            <div class="user-dropdown-header">
-              <strong><%= typeof username !== 'undefined' ? username : 'User' %></strong>
+            <div class="user-dropdown-header" style="display:flex; flex-direction:column; gap:4px;">
+              <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+                <strong><%= typeof username !== 'undefined' ? username : 'User' %></strong>
+                <% if (typeof role !== 'undefined' && role === 'ADMIN') { %>
+                  <span style="font-size:0.68rem; font-weight:700; color:#15803d; background:#dcfce7; padding:2px 7px; border-radius:4px; text-transform:uppercase; letter-spacing:0.04em;">Admin</span>
+                <% } else if (typeof role !== 'undefined' && role === 'AUTHOR') { %>
+                  <span style="font-size:0.68rem; font-weight:700; color:#7e22ce; background:#f3e8ff; padding:2px 7px; border-radius:4px; text-transform:uppercase; letter-spacing:0.04em;">Author</span>
+                <% } else { %>
+                  <span style="font-size:0.68rem; font-weight:700; color:#475569; background:#f1f5f9; padding:2px 7px; border-radius:4px; text-transform:uppercase; letter-spacing:0.04em;">Reader</span>
+                <% } %>
+              </div>
               <span>Account Settings</span>
             </div>
             <div class="user-dropdown-divider"></div>
@@ -120,8 +135,15 @@
             <a href="/profile/<%= userId %>#bookmarks" class="user-dropdown-item"><i class="bi bi-bookmark-fill"></i> Saved Bookmarks</a>
             <a href="/profile/edit" class="user-dropdown-item"><i class="bi bi-sliders"></i> Edit Profile</a>
             <a href="/auth/change-password" class="user-dropdown-item"><i class="bi bi-shield-lock"></i> Change Password</a>
-            <div class="user-dropdown-divider"></div>
-            <a href="/admin" target="_blank" rel="noopener noreferrer" class="user-dropdown-item" style="color:#16a34a;font-weight:700;"><i class="bi bi-shield-lock-fill"></i> Admin Dashboard <i class="bi bi-box-arrow-up-right" style="font-size:0.75rem;margin-left:auto;"></i></a>
+
+            <!-- Admin Dashboard: ONLY visible to users with ADMIN role -->
+            <% if (typeof role !== 'undefined' && role === 'ADMIN') { %>
+              <div class="user-dropdown-divider"></div>
+              <a href="/admin" target="_blank" rel="noopener noreferrer" class="user-dropdown-item" style="color:#16a34a;font-weight:700;">
+                <i class="bi bi-shield-lock-fill"></i> Admin Dashboard <i class="bi bi-box-arrow-up-right" style="font-size:0.75rem;margin-left:auto;"></i>
+              </a>
+            <% } %>
+
             <div class="user-dropdown-divider"></div>
             <a href="/auth/logout" class="user-dropdown-item text-danger"><i class="bi bi-box-arrow-right"></i> Logout</a>
           </div>
@@ -131,9 +153,15 @@
       <% } %>
     </div>
   </div>
+  <div id="authStatusIndicator" data-logged-in="<%= (typeof userId !== 'undefined' && !!userId) ? 'true' : 'false' %>" style="display:none;"></div>
 </header>
 
 <script>
+  window.__isUserLoggedIn = (function() {
+    var el = document.getElementById('authStatusIndicator');
+    return el ? el.getAttribute('data-logged-in') === 'true' : false;
+  })();
+
   function toggleNavDropdown(menuId, event) {
     event.stopPropagation();
     const allPopovers = document.querySelectorAll('.custom-dropdown-popover, .user-dropdown-menu');

@@ -26,22 +26,47 @@
 </style>
 
 <% if(typeof query !== 'undefined') { %>
-  <% if(query.success === 'created') { %><div class="adm-alert adm-alert-success"><i class="bi bi-check-circle-fill"></i> Tag created.</div><% } %>
-  <% if(query.success === 'updated') { %><div class="adm-alert adm-alert-success"><i class="bi bi-check-circle-fill"></i> Tag renamed successfully.</div><% } %>
-  <% if(query.success === 'deleted') { %><div class="adm-alert adm-alert-success"><i class="bi bi-check-circle-fill"></i> Tag deleted.</div><% } %>
-  <% if(query.error === 'exists') { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> Tag already exists.</div><% } %>
-  <% if(query.error === 'fail') { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> Failed to delete tag.</div><% } %>
+  <% if(query.success === 'created') { %>
+    <div class="adm-alert adm-alert-success">
+      <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> Tag created.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.success === 'updated') { %>
+    <div class="adm-alert adm-alert-success">
+      <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> Tag renamed successfully.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.success === 'deleted') { %>
+    <div class="adm-alert adm-alert-success">
+      <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> Tag deleted.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.error === 'exists') { %>
+    <div class="adm-alert adm-alert-error">
+      <span class="adm-alert-content"><i class="bi bi-x-circle-fill"></i> Tag already exists.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.error === 'fail') { %>
+    <div class="adm-alert adm-alert-error">
+      <span class="adm-alert-content"><i class="bi bi-x-circle-fill"></i> Failed to delete tag.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
 <% } %>
 
 <!-- Add New Tag -->
 <div class="adm-card" style="margin-bottom:20px;">
   <div class="adm-card-header">
-    <span class="adm-card-title"><i class="bi bi-plus-circle-fill" style="color:#3fb950;"></i> Add New Tag</span>
+    <span class="adm-card-title"><i class="bi bi-tag-fill" style="color:#3fb950;"></i> Add New Tag</span>
   </div>
   <div style="padding:16px 20px;">
     <form method="POST" action="/admin/tags" style="display:flex; gap:10px; align-items:center;">
       <input type="text" name="name" id="newTagName" class="adm-input" placeholder="Tag name…" required style="flex:1; max-width:300px;" />
-      <button type="submit" class="adm-btn adm-btn-green"><i class="bi bi-plus-lg"></i> Add Tag</button>
+      <button type="submit" class="adm-btn adm-btn-green">Add Tag</button>
     </form>
   </div>
 </div>
@@ -54,7 +79,7 @@
       All Tags (<%= tags.length %>)
       <% if(search) { %><span style="font-size:0.75rem; color:var(--admin-muted); font-weight:400; margin-left:6px;">— searching "<%= search %>"</span><% } %>
     </span>
-    <% if(search || sort !== 'name_az') { %>
+    <% if(search || (sort && sort !== '')) { %>
       <a href="/admin/tags" class="tb-clear"><i class="bi bi-x-circle"></i> Clear</a>
     <% } %>
   </div>
@@ -67,11 +92,15 @@
         <input type="text" name="search" value="<%= search %>" class="tb-search" placeholder="Search tags…" id="tagSearch" />
       </div>
       <select name="sort" class="tb-select" onchange="document.getElementById('filterForm').submit()">
-        <option value="name_az"   <%= sort==='name_az'    ? 'selected':'' %>>Name: A → Z</option>
-        <option value="name_za"   <%= sort==='name_za'    ? 'selected':'' %>>Name: Z → A</option>
-        <option value="id_asc"    <%= sort==='id_asc'     ? 'selected':'' %>>ID: Low → High</option>
-        <option value="id_desc"   <%= sort==='id_desc'    ? 'selected':'' %>>ID: High → Low</option>
-        <option value="most_posts"<%= sort==='most_posts' ? 'selected':'' %>>Most Posts</option>
+        <option value=""            <%= !sort                 ? 'selected':'' %>>Normal Order</option>
+        <option value="name_az"     <%= sort==='name_az'     ? 'selected':'' %>>🏷️ Name: A → Z (▲)</option>
+        <option value="name_za"     <%= sort==='name_za'     ? 'selected':'' %>>🏷️ Name: Z → A (▼)</option>
+        <option value="id_asc"      <%= sort==='id_asc'      ? 'selected':'' %>># ID: Low → High (▲)</option>
+        <option value="id_desc"     <%= sort==='id_desc'     ? 'selected':'' %>># ID: High → Low (▼)</option>
+        <option value="slug_az"     <%= sort==='slug_az'     ? 'selected':'' %>>🔗 Slug: A → Z (▲)</option>
+        <option value="slug_za"     <%= sort==='slug_za'     ? 'selected':'' %>>🔗 Slug: Z → A (▼)</option>
+        <option value="most_posts"  <%= sort==='most_posts'  ? 'selected':'' %>>📚 Posts: High → Low (▼)</option>
+        <option value="least_posts" <%= sort==='least_posts' ? 'selected':'' %>>📚 Posts: Low → High (▲)</option>
       </select>
       <button type="submit" class="tb-btn tb-btn-green"><i class="bi bi-search"></i> Search</button>
     </div>
@@ -81,10 +110,10 @@
     <table>
       <thead>
         <tr>
-          <th style="width:50px;">#</th>
-          <th>Name</th>
-          <th>Slug</th>
-          <th>Posts</th>
+          <%- sortTh('#', 'id_asc', 'id_desc', sort, search, 'asc') %>
+          <%- sortTh('Name', 'name_az', 'name_za', sort, search, 'asc') %>
+          <%- sortTh('Slug', 'slug_az', 'slug_za', sort, search, 'asc') %>
+          <%- sortTh('Posts', 'least_posts', 'most_posts', sort, search, 'desc') %>
           <th>Actions</th>
         </tr>
       </thead>

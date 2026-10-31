@@ -27,8 +27,8 @@ function parseOS(ua) {
   return 'Unknown';
 }
 
-// ── Paths to skip (static assets, admin panel itself) ───────────────────────
-const SKIP_PREFIXES = ['/css', '/js', '/images', '/uploads', '/favicon', '/admin'];
+// ── Paths to skip (static assets, admin panel itself, internal APIs) ─────────
+const SKIP_PREFIXES = ['/css', '/js', '/images', '/uploads', '/favicon', '/admin', '/api', '/visitor-activity'];
 const SKIP_EXTENSIONS = ['.ico', '.png', '.jpg', '.jpeg', '.gif', '.svg', '.webp', '.woff', '.woff2', '.ttf', '.map'];
 
 // ── Middleware ────────────────────────────────────────────────────────────────

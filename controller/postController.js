@@ -1,5 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { publishScheduledPosts } from "../lib/scheduler.js";
+import { scanPost, calculateBanDurationMonths, getBanExpiryDate, formatBanDuration } from "../lib/contentFilter.js";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -45,7 +46,7 @@ const enrichPost = (post, currentUserId = null, bookmarkedPostIds = null) => {
 
     // 1. Coffees / Tips
     const coffeeTips = post.coffeeTips || [];
-    const totalCoffees = coffeeTips.reduce((sum, t) => sum + (t.amount || 1), 0);
+    const totalCoffees = coffeeTips.length;
     const hasGivenCoffee = currentUserId
         ? coffeeTips.some((t) => t.senderId === currentUserId)
         : false;
@@ -372,6 +373,29 @@ const createPost = async (req, res) => {
     if (!authorId) {
         return res.redirect("/auth/login");
     }
+
+    // Check if user is currently banned
+    const author = await prisma.user.findUnique({
+        where: { id: authorId },
+        select: { id: true, isBanned: true, bannedUntil: true, banReason: true, strikeCount: true }
+    });
+
+    if (author && author.isBanned) {
+        // Auto-unban if ban has expired
+        if (author.bannedUntil && new Date() >= new Date(author.bannedUntil)) {
+            await prisma.user.update({
+                where: { id: authorId },
+                data: { isBanned: false, bannedUntil: null, banReason: null }
+            });
+            author.isBanned = false;
+        } else {
+            const untilStr = formatBanDuration(author.bannedUntil);
+            return res.status(403).render("auth/login", {
+                message: `Your account is suspended until ${untilStr}. Publishing new posts is restricted during this ban.`
+            });
+        }
+    }
+
     let imageVal = featureImage;
     if (Array.isArray(imageVal)) {
         imageVal = imageVal.find(img => img && typeof img === 'string' && img.trim() !== '') || null;
@@ -394,6 +418,38 @@ const createPost = async (req, res) => {
         }
     }
 
+    // ── Content Policy Check for Prohibited Words ──────────────────────────────
+    const scanResult = scanPost({ title, content, tags });
+    let isFlagged = false;
+    let flagReason = null;
+    let redirectNotice = "";
+
+    if (scanResult.hasViolation) {
+        isFlagged = true;
+        flagReason = `Contains prohibited words: ${scanResult.matchedWords.join(", ")}`;
+        // If prohibited words are used: Post is NOT shown publicly, only the person can see it!
+        status = 'DRAFT';
+
+        // Ban user for 1 month (1st strike) or 3 months (repeat strike)
+        const currentStrikes = author?.strikeCount || 0;
+        const newStrikes = currentStrikes + 1;
+        const banMonths = calculateBanDurationMonths(currentStrikes);
+        const bannedUntil = getBanExpiryDate(banMonths);
+        const banReason = `Used prohibited words in post (${scanResult.matchedWords.join(", ")}). Banned for ${banMonths} month(s).`;
+
+        await prisma.user.update({
+            where: { id: authorId },
+            data: {
+                isBanned: true,
+                bannedUntil,
+                banReason,
+                strikeCount: newStrikes
+            }
+        });
+
+        redirectNotice = `?violation=prohibited_words&months=${banMonths}&words=${encodeURIComponent(scanResult.matchedWords.join(", "))}`;
+    }
+
     const post = await prisma.post.create({
         data: {
             title,
@@ -404,10 +460,13 @@ const createPost = async (req, res) => {
             status,
             scheduledAt: scheduledAtDate,
             createdAt: initialCreatedAt,
+            isFlagged,
+            flagReason,
             ...(tagConnect.length > 0 ? { tags: { connect: tagConnect } } : {})
         }
     });
-    res.redirect("/profile/" + authorId);
+
+    res.redirect("/profile/" + authorId + redirectNotice);
 }
 
 // post deatils
@@ -573,7 +632,7 @@ const showPost = async (req, res) => {
         where: { postId: post.id }
     });
 
-    const totalCoffees = (post.coffeeTips || []).reduce((acc, t) => acc + (t.amount || 1), 0);
+    const totalCoffees = (post.coffeeTips || []).length;
 
     const enrichedPost = enrichPost(post, currentUserId, new Set(isBookmarked ? [post.id] : []));
     enrichedPost.isBookmarked = isBookmarked;
@@ -621,14 +680,65 @@ const updatePost = async (req, res) => {
         return res.status(403).send("You are not authorized to edit this post");
     }
 
+    // Check if user is currently banned
+    const author = await prisma.user.findUnique({
+        where: { id: req.session.userId },
+        select: { id: true, isBanned: true, bannedUntil: true, banReason: true, strikeCount: true }
+    });
+
+    if (author && author.isBanned) {
+        if (author.bannedUntil && new Date() >= new Date(author.bannedUntil)) {
+            await prisma.user.update({
+                where: { id: author.id },
+                data: { isBanned: false, bannedUntil: null, banReason: null }
+            });
+            author.isBanned = false;
+        } else {
+            const untilStr = formatBanDuration(author.bannedUntil);
+            return res.status(403).send(`Your account is currently suspended until ${untilStr}. Editing posts is disabled.`);
+        }
+    }
+
     let imageVal = featureImage;
     if (Array.isArray(imageVal)) {
         imageVal = imageVal.find(img => img && typeof img === 'string' && img.trim() !== '') || null;
     }
 
     const savedImagePath = saveImageIfBase64(imageVal);
-
     const tagConnect = await resolveTags(tags);
+
+    // ── Content Policy Check for Prohibited Words on Update ───────────────────
+    const scanResult = scanPost({ title, content, tags });
+    let isFlagged = post.isFlagged;
+    let flagReason = post.flagReason;
+    let status = post.status;
+    let redirectNotice = "";
+
+    if (scanResult.hasViolation) {
+        isFlagged = true;
+        flagReason = `Contains prohibited words: ${scanResult.matchedWords.join(", ")}`;
+        // Post is NOT shown publicly, only author can see it
+        status = 'DRAFT';
+
+        // Ban author for 1 month or 3 months
+        const currentStrikes = author?.strikeCount || 0;
+        const newStrikes = currentStrikes + 1;
+        const banMonths = calculateBanDurationMonths(currentStrikes);
+        const bannedUntil = getBanExpiryDate(banMonths);
+        const banReason = `Used prohibited words in post update (${scanResult.matchedWords.join(", ")}). Banned for ${banMonths} month(s).`;
+
+        await prisma.user.update({
+            where: { id: author.id },
+            data: {
+                isBanned: true,
+                bannedUntil,
+                banReason,
+                strikeCount: newStrikes
+            }
+        });
+
+        redirectNotice = `?violation=prohibited_words&months=${banMonths}&words=${encodeURIComponent(scanResult.matchedWords.join(", "))}`;
+    }
 
     await prisma.post.update({
         where: { id: postId },
@@ -637,13 +747,16 @@ const updatePost = async (req, res) => {
             content,
             categoryId: categoryId ? parseInt(categoryId) : null,
             featureImage: savedImagePath || null,
+            status,
+            isFlagged,
+            flagReason,
             tags: {
                 set: tagConnect,
             }
         }
     });
 
-    res.redirect('/profile/' + req.session.userId);
+    res.redirect('/profile/' + req.session.userId + redirectNotice);
 }
 
 // ── Toggle follow ─────────────────────────────────────────────────────────
@@ -981,15 +1094,29 @@ const giveCoffeeTip = async (req, res) => {
         }
 
         const { amount, amountMmk, awardType, message, senderName } = req.body;
-        const currentUserId = req.session.userId || null;
+        const currentUserId = req.session.userId;
+        if (!currentUserId) {
+            return res.status(401).json({ success: false, message: "Please log in to buy a coffee." });
+        }
         let finalSenderName = senderName ? senderName.trim().slice(0, 50) : null;
         if (!finalSenderName) {
             finalSenderName = req.session.username || "Warm Supporter";
         }
 
-        const coffeeAmount = Math.max(1, parseInt(amount) || 1);
-        const parsedMmk = amountMmk ? parseInt(amountMmk) : null;
-        const validAwardType = (awardType && ["COFFEE", "HEART", "TROPHY", "DIAMOND"].includes(awardType)) ? awardType : "COFFEE";
+        const validTypes = [
+            "COFFEE", "TEA", "BOUQUET", "FLOWERS", "BOOK", "PENCIL",
+            "CAKE", "CHOCOLATE", "PIZZA", "ICECREAM", "GIFTBOX", "CROWN", "ROCKET", "IDEA",
+            "HEART", "TROPHY", "DIAMOND", "STAR", "SUPERSTAR", "PARTY"
+        ];
+        if (!awardType || !validTypes.includes(awardType.toUpperCase())) {
+            return res.status(400).json({ success: false, message: "Please choose a gift category first." });
+        }
+        const validAwardType = awardType.toUpperCase();
+
+        const parsedMmk = amountMmk ? parseInt(amountMmk) : 0;
+        if (!parsedMmk || isNaN(parsedMmk) || parsedMmk <= 0) {
+            return res.status(400).json({ success: false, message: "Please enter the money amount sent." });
+        }
 
         const newTip = await prisma.coffeeTip.create({
             data: {
@@ -997,7 +1124,7 @@ const giveCoffeeTip = async (req, res) => {
                 receiverId: post.authorId,
                 senderId: currentUserId,
                 senderName: finalSenderName,
-                amount: coffeeAmount,
+                amount: 1,
                 amountMmk: parsedMmk,
                 awardType: validAwardType,
                 message: message ? message.trim().slice(0, 500) : null,
@@ -1010,16 +1137,26 @@ const giveCoffeeTip = async (req, res) => {
         });
 
         // Compute updated total coffees for this post
-        const allTips = await prisma.coffeeTip.findMany({
-            where: { postId },
-            select: { amount: true }
+        const totalCoffees = await prisma.coffeeTip.count({
+            where: { postId }
         });
-        const totalCoffees = allTips.reduce((sum, t) => sum + (t.amount || 1), 0);
 
+        // Compute updated author total coffees and author total mmk across ALL posts
+        const authorTips = await prisma.coffeeTip.findMany({
+            where: { receiverId: post.authorId },
+            select: { amount: true, amountMmk: true }
+        });
+        const authorTotalCoffees = authorTips.length;
+        const authorTotalMmk = authorTips.reduce((sum, t) => sum + (t.amountMmk || 0), 0);
+
+        const isAuthor = currentUserId === post.authorId;
         return res.json({
             success: true,
             tip: newTip,
             totalCoffees,
+            authorTotalCoffees,
+            authorTotalMmk: isAuthor ? authorTotalMmk : null,
+            authorId: post.authorId,
             message: "Thank you so much for supporting the writer!"
         });
     } catch (err) {
@@ -1044,9 +1181,14 @@ const getPostTipInfo = async (req, res) => {
                         id: true,
                         username: true,
                         avatarUrl: true,
+                        acceptCoffee: true,
                         kbzQrUrl: true,
                         kbzAccountName: true,
                         kbzPhone: true,
+                        waveAccountName: true,
+                        wavePhone: true,
+                        ayaAccountName: true,
+                        ayaPhone: true,
                         buyMeACoffeeUrl: true
                     }
                 },
@@ -1058,7 +1200,9 @@ const getPostTipInfo = async (req, res) => {
 
         if (!post) return res.status(404).json({ success: false, message: "Post not found" });
 
-        const totalCoffees = (post.coffeeTips || []).reduce((acc, t) => acc + (t.amount || 1), 0);
+        const totalCoffees = await prisma.coffeeTip.count({
+            where: { postId: post.id }
+        });
 
         return res.json({
             success: true,

@@ -116,7 +116,6 @@
 </head>
 <body>
   <%- include('../partials/header') %>
-  <%- include('../partials/message') %>
 
   <div class="auth-page">
     <div class="auth-card">
@@ -155,6 +154,20 @@
           <label class="form-label" for="password">Password</label>
           <input type="password" id="password" name="password" class="form-input" placeholder="••••••••" required />
         </div>
+
+        <!-- Terms and Content Policy Agreement -->
+        <div class="terms-group" id="loginTermsGroup">
+          <label class="terms-checkbox-label" for="loginTermsCheckbox">
+            <input type="checkbox" id="loginTermsCheckbox" name="terms" value="accepted" class="terms-checkbox" required />
+            <span class="terms-text">
+              I agree to the <a href="javascript:void(0)" onclick="openTermsModal('terms')">Terms & Content Policy</a> and <a href="javascript:void(0)" onclick="openTermsModal('policy')">Privacy Policy</a> (including prohibited words rules & suspension terms) <span class="required-asterisk">*</span>
+            </span>
+          </label>
+          <div class="terms-error-msg" id="loginTermsError" style="display: none;">
+            <i class="bi bi-exclamation-circle-fill"></i> Please accept the Terms and Content Policy to proceed with sign in.
+          </div>
+        </div>
+
         <button type="submit" class="btn-submit">Sign In</button>
       </form>
 
@@ -191,5 +204,7 @@
       </div>
     </div>
   </div>
+
+  <%- include('../partials/terms-policy-modal') %>
 </body>
 </html>

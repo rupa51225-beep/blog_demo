@@ -1,7 +1,12 @@
 <%- include('layout-top') %>
 
 <% if(typeof query !== 'undefined') { %>
-  <% if(query.error) { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> An error occurred.</div><% } %>
+  <% if(query.error) { %>
+    <div class="adm-alert adm-alert-error">
+      <span class="adm-alert-content"><i class="bi bi-x-circle-fill"></i> An error occurred.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
 <% } %>
 
 <style>
@@ -146,20 +151,26 @@
       </div>
 
       <select name="sort" class="posts-sort-select" onchange="this.form.submit()" id="postsSortSelect">
-        <option value="newest"   <%= sort === 'newest'   ? 'selected' : '' %>>📅 Newest First</option>
-        <option value="oldest"   <%= sort === 'oldest'   ? 'selected' : '' %>>📅 Oldest First</option>
-        <option value="id_desc"  <%= sort === 'id_desc'  ? 'selected' : '' %>># ID: High → Low</option>
-        <option value="id_asc"   <%= sort === 'id_asc'   ? 'selected' : '' %>># ID: Low → High</option>
-        <option value="title_az" <%= sort === 'title_az' ? 'selected' : '' %>>🔤 Title: A → Z</option>
-        <option value="title_za" <%= sort === 'title_za' ? 'selected' : '' %>>🔤 Title: Z → A</option>
-        <option value="views"    <%= sort === 'views'    ? 'selected' : '' %>>👁 Most Views</option>
+        <option value=""            <%= !sort                  ? 'selected' : '' %>>Normal Order</option>
+        <option value="newest"      <%= sort === 'newest'      ? 'selected' : '' %>>📅 Date: Newest First (▼)</option>
+        <option value="oldest"      <%= sort === 'oldest'      ? 'selected' : '' %>>📅 Date: Oldest First (▲)</option>
+        <option value="id_desc"     <%= sort === 'id_desc'     ? 'selected' : '' %>># ID: High → Low (▼)</option>
+        <option value="id_asc"      <%= sort === 'id_asc'      ? 'selected' : '' %>># ID: Low → High (▲)</option>
+        <option value="title_az"    <%= sort === 'title_az'    ? 'selected' : '' %>>🔤 Title: A → Z (▲)</option>
+        <option value="title_za"    <%= sort === 'title_za'    ? 'selected' : '' %>>🔤 Title: Z → A (▼)</option>
+        <option value="author_az"   <%= sort === 'author_az'   ? 'selected' : '' %>>👤 Author: A → Z (▲)</option>
+        <option value="author_za"   <%= sort === 'author_za'   ? 'selected' : '' %>>👤 Author: Z → A (▼)</option>
+        <option value="category_az" <%= sort === 'category_az' ? 'selected' : '' %>>📁 Category: A → Z (▲)</option>
+        <option value="category_za" <%= sort === 'category_za' ? 'selected' : '' %>>📁 Category: Z → A (▼)</option>
+        <option value="status_az"   <%= sort === 'status_az'   ? 'selected' : '' %>>🏷️ Status: A → Z (▲)</option>
+        <option value="status_za"   <%= sort === 'status_za'   ? 'selected' : '' %>>🏷️ Status: Z → A (▼)</option>
       </select>
 
       <button type="submit" class="posts-search-btn">
         <i class="bi bi-search"></i> Search
       </button>
 
-      <% if(search || sort !== 'newest') { %>
+      <% if(search || (sort && sort !== '')) { %>
         <a href="/admin/posts" class="posts-clear-btn">
           <i class="bi bi-x"></i> Clear
         </a>
@@ -182,25 +193,12 @@
     <table>
       <thead>
         <tr>
-          <th class="<%= sort === 'id_desc' || sort === 'id_asc' ? 'sort-active' : '' %>">
-            #<% if(sort === 'id_desc') { %><i class="bi bi-arrow-down sort-icon"></i><% } else if(sort === 'id_asc') { %><i class="bi bi-arrow-up sort-icon"></i><% } %>
-          </th>
-          <th class="<%= sort === 'title_az' || sort === 'title_za' ? 'sort-active' : '' %>">
-            Title<% if(sort === 'title_az') { %><i class="bi bi-arrow-down sort-icon"></i><% } else if(sort === 'title_za') { %><i class="bi bi-arrow-up sort-icon"></i><% } %>
-          </th>
-          <th>Author</th>
-          <th>Category</th>
-          <th class="<%= sort === 'views' ? 'sort-active' : '' %>">
-            Views<% if(sort === 'views') { %><i class="bi bi-arrow-down sort-icon"></i><% } %>
-          </th>
-          <th title="Comments">💬</th>
-          <th title="Claps">👏</th>
-          <th title="Coffees">☕</th>
-          <th title="Reposts">🔄</th>
-          <th>Status</th>
-          <th class="<%= sort === 'newest' || sort === 'oldest' ? 'sort-active' : '' %>">
-            Date<% if(sort === 'oldest') { %><i class="bi bi-arrow-up sort-icon"></i><% } else if(sort === 'newest') { %><i class="bi bi-arrow-down sort-icon"></i><% } %>
-          </th>
+          <%- sortTh('#', 'id_asc', 'id_desc', sort, search, 'desc') %>
+          <%- sortTh('Title', 'title_az', 'title_za', sort, search, 'asc') %>
+          <%- sortTh('Author', 'author_az', 'author_za', sort, search, 'asc') %>
+          <%- sortTh('Category', 'category_az', 'category_za', sort, search, 'asc') %>
+          <%- sortTh('Status', 'status_az', 'status_za', sort, search, 'asc') %>
+          <%- sortTh('Date', 'oldest', 'newest', sort, search, 'desc') %>
           <th>Actions</th>
         </tr>
       </thead>
@@ -214,8 +212,20 @@
                 title="<%= p.title %>">
                 <%= p.title %>
               </a>
+              <% if(p.isFlagged) { %>
+                <span class="badge" style="background:rgba(248,81,73,0.15); color:#f85149; border:1px solid rgba(248,81,73,0.3); font-size:0.68rem; padding:1px 6px; margin-top:3px; display:inline-flex; align-items:center; gap:3px;" title="<%= p.flagReason || 'Violated content policy' %>">
+                  <i class="bi bi-shield-exclamation"></i> Flagged: <%= p.flagReason || 'Policy Violation' %>
+                </span>
+              <% } %>
             </td>
-            <td style="color:var(--admin-muted);"><%= p.author.username %></td>
+            <td style="color:var(--admin-muted);">
+              <div><%= p.author ? p.author.username : 'Unknown' %></div>
+              <% if(p.author && p.author.isBanned) { %>
+                <span class="badge" style="background:rgba(248,81,73,0.15); color:#f85149; border:1px solid rgba(248,81,73,0.3); font-size:0.68rem; padding:1px 6px; margin-top:3px; display:inline-flex; align-items:center; gap:3px;" title="<%= p.author.banReason || 'Author is suspended / blocked' %>">
+                  <i class="bi bi-slash-circle"></i> Banned
+                </span>
+              <% } %>
+            </td>
             <td>
               <% if(p.category) { %>
                 <span class="badge badge-blue"><%= p.category.name %></span>
@@ -223,11 +233,6 @@
                 <span style="color:var(--admin-muted); font-size:0.75rem;">—</span>
               <% } %>
             </td>
-            <td><%= p.viewsCount %></td>
-            <td><%= p._count ? p._count.comments : (p.commentCount || 0) %></td>
-            <td><span style="font-weight:600;"><%= typeof p.clapCount !== 'undefined' ? p.clapCount : (p._count ? p._count.reactions : 0) %></span></td>
-            <td><span style="font-weight:700; color:#f59e0b;">☕ <%= p.coffeeCount || 0 %></span></td>
-            <td><span style="color:var(--admin-muted);"><%= p.repostCount || 0 %></span></td>
             <td>
               <% if(p.status === 'PUBLISHED') { %>
                 <span class="badge badge-green"><i class="bi bi-globe2"></i> Published</span>

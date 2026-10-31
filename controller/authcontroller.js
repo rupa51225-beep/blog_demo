@@ -3,6 +3,8 @@ import prisma from "../lib/prisma.js";
 import fs from "fs";
 import path from "path";
 import { fileURLToPath } from "url";
+import { checkLoginRateLimit, recordFailedLogin, resetLoginAttempts, getClientIp } from "../middleware/securityMiddleware.js";
+import { logSecurityEvent } from "../services/securityService.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -16,7 +18,10 @@ const saveAvatarIfBase64 = (avatarData) => {
     if (!matches) return null;
     let ext = matches[1].toLowerCase();
     if (ext === "jpeg") ext = "jpg";
-    if (ext === "svg+xml") ext = "svg";
+    // Disallow SVG or executable formats to prevent Stored XSS
+    if (!["jpg", "png", "webp", "gif"].includes(ext)) {
+      return null;
+    }
     const buffer = Buffer.from(matches[2], "base64");
     const uploadsDir = path.join(__dirname, "../public/uploads");
     if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
@@ -39,14 +44,26 @@ const showLogin = (req, res) => {
 }
 
 
+import { formatBanDuration } from "../lib/contentFilter.js";
+
 const register = async (req, res) => {
-    const { email, password, phone, avatarUrl } = req.body;
+    const { email, password, phone, avatarUrl, terms } = req.body;
+    if (!terms) {
+        return res.render('auth/register', { message: "You must accept the Terms & Content Policy to create an account." });
+    }
+    const cleanEmail = email ? email.trim().toLowerCase() : '';
+    if (!cleanEmail || !cleanEmail.includes('@')) {
+        return res.render('auth/register', { message: "Please enter a valid email address." });
+    }
+    if (!password || password.length < 8) {
+        return res.render('auth/register', { message: "Security requirement: Password must be at least 8 characters long." });
+    }
     const hashedPassword = await bcrypt.hash(password, 10);
     try {
-        const existEmail = await prisma.user.findUnique({ where: { email } })
+        const existEmail = await prisma.user.findUnique({ where: { email: cleanEmail } });
 
         if (existEmail) {
-            return res.render('auth/register', { message: "Email already existe" })
+            return res.render('auth/register', { message: "Email already exists" });
         }
 
         const savedAvatar = saveAvatarIfBase64(avatarUrl);
@@ -67,30 +84,93 @@ const register = async (req, res) => {
 }
 
 const login = async (req, res) => {
-    const { email, password } = req.body;
+    const { email, password, terms } = req.body;
+    const clientIp = getClientIp(req);
 
-    const user = await prisma.user.findUnique({ where: { email } });
+    // Rate-limit brute force protection
+    const rateLimit = checkLoginRateLimit(clientIp);
+    if (rateLimit.isLocked) {
+        return res.render('auth/login', { message: rateLimit.reason });
+    }
+
+    if (!terms) {
+        return res.render('auth/login', { message: "You must agree to the Terms & Content Policy to sign in." });
+    }
+
+    // Allow login by email or username
+    const user = await prisma.user.findFirst({
+        where: {
+            OR: [
+                { email },
+                { username: email }
+            ]
+        }
+    });
+
     if (!user) {
-        return res.render('auth/login', { message: "email not found" })
+        await recordFailedLogin(req, email);
+        return res.render('auth/login', { message: "Account not found with provided credentials" });
     }
+
     if (user.isBanned) {
-        return res.render('auth/login', { message: "Your account has been banned. Please contact support." });
+        // Check if ban has expired
+        if (user.bannedUntil && new Date() >= new Date(user.bannedUntil)) {
+            await prisma.user.update({
+                where: { id: user.id },
+                data: { isBanned: false, bannedUntil: null, banReason: null }
+            });
+            user.isBanned = false;
+        } else {
+            await logSecurityEvent({
+                eventType: 'Suspicious Login',
+                actionTaken: 'Banned Account Blocked',
+                sourceIp: clientIp,
+                targetUser: user.username,
+                path: '/auth/login',
+                severity: 'High',
+                details: `Banned user (${user.username}) attempted login while under suspension`,
+            });
+            const untilStr = formatBanDuration(user.bannedUntil);
+            const reasonStr = user.banReason ? ` Reason: ${user.banReason}` : "";
+            return res.render('auth/login', {
+                message: `Your account is suspended until ${untilStr}.${reasonStr}`
+            });
+        }
     }
+
     if (user && (await bcrypt.compare(password, user.password))) {
-        req.session.userId = user.id;
-        req.session.username = user.username;
-        req.session.role = user.role;
-        req.session.status = true;
-        req.session.save(() => {
-            // Redirect admins straight to the dashboard
-            if (user.role === 'ADMIN') {
-                return res.redirect('/admin');
-            }
-            res.redirect('/');
+        resetLoginAttempts(clientIp);
+
+        await logSecurityEvent({
+            eventType: 'User Login',
+            actionTaken: 'Session Created',
+            sourceIp: clientIp,
+            targetUser: user.username,
+            path: '/auth/login',
+            severity: 'Low',
+            details: `${user.role} user logged in successfully`,
+        });
+
+        // Regenerate session to prevent Session Fixation attacks
+        req.session.regenerate((err) => {
+            if (err) console.error("Session regeneration error:", err);
+            req.session.userId = user.id;
+            req.session.username = user.username;
+            req.session.role = user.role;
+            req.session.status = true;
+
+            req.session.save(() => {
+                // Redirect admins straight to the dashboard
+                if (user.role === 'ADMIN') {
+                    return res.redirect('/admin');
+                }
+                res.redirect('/');
+            });
         });
 
     } else {
-        return res.render('auth/login', { message: 'Invalid password' })
+        await recordFailedLogin(req, user.username);
+        return res.render('auth/login', { message: 'Invalid password' });
     }
 }
 const logout = (req, res) => {

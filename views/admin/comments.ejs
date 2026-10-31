@@ -1,23 +1,69 @@
 <%- include('layout-top') %>
 
 <% if(typeof query !== 'undefined') { %>
-  <% if(query.success === 'deleted') { %><div class="adm-alert adm-alert-success"><i class="bi bi-check-circle-fill"></i> Comment deleted.</div><% } %>
-  <% if(query.error) { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> Failed to delete comment.</div><% } %>
+  <% if(query.success === 'deleted') { %>
+    <div class="adm-alert adm-alert-success">
+      <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> Comment deleted.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.error) { %>
+    <div class="adm-alert adm-alert-error">
+      <span class="adm-alert-content"><i class="bi bi-x-circle-fill"></i> Failed to delete comment.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
 <% } %>
 
 <div class="adm-card">
   <div class="adm-card-header">
     <span class="adm-card-title"><i class="bi bi-chat-square-text-fill" style="color:#d29922;"></i> All Comments (<%= comments.length %>)</span>
+    <% if((typeof search !== 'undefined' && search) || (typeof sort !== 'undefined' && sort)) { %>
+      <a href="/admin/comments" class="tb-clear"><i class="bi bi-x-circle"></i> Clear Filters</a>
+    <% } %>
   </div>
+
+  <!-- Search & Sort Toolbar -->
+  <form method="GET" action="/admin/comments" class="tb-toolbar" id="commentsFilterForm">
+    <div class="tb-search-wrap">
+      <i class="bi bi-search"></i>
+      <input
+        type="text"
+        name="search"
+        id="commentsSearchInput"
+        class="tb-search"
+        placeholder="Search comment, author, or post…"
+        value="<%= typeof search !== 'undefined' ? search : '' %>"
+        autocomplete="off"
+      />
+    </div>
+
+    <select name="sort" class="tb-select" onchange="this.form.submit()" id="commentsSortSelect">
+      <option value=""           <%= (!sort)                                                ? 'selected' : '' %>>Normal Order</option>
+      <option value="newest"     <%= (typeof sort !== 'undefined' && sort === 'newest')     ? 'selected' : '' %>>📅 Date: Newest First (▼)</option>
+      <option value="oldest"     <%= (typeof sort !== 'undefined' && sort === 'oldest')     ? 'selected' : '' %>>📅 Date: Oldest First (▲)</option>
+      <option value="id_desc"    <%= (typeof sort !== 'undefined' && sort === 'id_desc')    ? 'selected' : '' %>># ID: High → Low (▼)</option>
+      <option value="id_asc"     <%= (typeof sort !== 'undefined' && sort === 'id_asc')     ? 'selected' : '' %>># ID: Low → High (▲)</option>
+      <option value="content_az" <%= (typeof sort !== 'undefined' && sort === 'content_az') ? 'selected' : '' %>>💬 Content: A → Z (▲)</option>
+      <option value="content_za" <%= (typeof sort !== 'undefined' && sort === 'content_za') ? 'selected' : '' %>>💬 Content: Z → A (▼)</option>
+      <option value="author_az"  <%= (typeof sort !== 'undefined' && sort === 'author_az')  ? 'selected' : '' %>>👤 Author: A → Z (▲)</option>
+      <option value="author_za"  <%= (typeof sort !== 'undefined' && sort === 'author_za')  ? 'selected' : '' %>>👤 Author: Z → A (▼)</option>
+    </select>
+
+    <button type="submit" class="tb-btn tb-btn-green">
+      <i class="bi bi-search"></i> Search
+    </button>
+  </form>
+
   <div class="adm-table-wrap">
     <table>
       <thead>
         <tr>
-          <th>#</th>
-          <th>Comment</th>
-          <th>Author</th>
+          <%- sortTh('#', 'id_asc', 'id_desc', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'desc') %>
+          <%- sortTh('Comment', 'content_az', 'content_za', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'asc') %>
+          <%- sortTh('Author', 'author_az', 'author_za', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'asc') %>
           <th>Post</th>
-          <th>Date</th>
+          <%- sortTh('Date', 'oldest', 'newest', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'desc') %>
           <th>Actions</th>
         </tr>
       </thead>

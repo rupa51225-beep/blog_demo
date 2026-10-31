@@ -5,28 +5,19 @@
   <div class="adm-stat">
     <div class="adm-stat-icon" style="color:#3fb950;">👥</div>
     <div class="adm-stat-val"><%= totalUsers %></div>
-    <div class="adm-stat-label">Total Users</div>
+    <div class="adm-stat-label">Users</div>
+  </div>
+  <div class="adm-stat">
+    <div class="adm-stat-icon" style="color:#bc8cff;">✍️</div>
+    <div class="adm-stat-val"><%= typeof totalAuthors !== 'undefined' ? totalAuthors : 0 %></div>
+    <div class="adm-stat-label">Authors</div>
   </div>
   <div class="adm-stat">
     <div class="adm-stat-icon" style="color:#388bfd;">📝</div>
     <div class="adm-stat-val"><%= totalPosts %></div>
     <div class="adm-stat-label">Total Posts</div>
   </div>
-  <div class="adm-stat">
-    <div class="adm-stat-icon" style="color:#d29922;">💬</div>
-    <div class="adm-stat-val"><%= totalComments %></div>
-    <div class="adm-stat-label">Comments</div>
-  </div>
-  <div class="adm-stat">
-    <div class="adm-stat-icon" style="color:#3fb950;">👏</div>
-    <div class="adm-stat-val"><%= typeof totalClaps !== 'undefined' ? totalClaps : 0 %></div>
-    <div class="adm-stat-label">Claps (<%= typeof totalReactionsCount !== 'undefined' ? totalReactionsCount : 0 %> acts)</div>
-  </div>
-  <div class="adm-stat">
-    <div class="adm-stat-icon" style="color:#f59e0b;">☕</div>
-    <div class="adm-stat-val"><%= typeof totalCoffees !== 'undefined' ? totalCoffees : 0 %></div>
-    <div class="adm-stat-label">Coffees (<%= typeof totalCoffeeTipsCount !== 'undefined' ? totalCoffeeTipsCount : 0 %> tips)</div>
-  </div>
+
   <div class="adm-stat">
     <div class="adm-stat-icon" style="color:#bc8cff;">🏷️</div>
     <div class="adm-stat-val"><%= totalCategories %></div>
@@ -53,7 +44,7 @@
         <thead>
           <tr>
             <th>User</th>
-            <th>Role</th>
+            <th>Email</th>
           </tr>
         </thead>
         <tbody>
@@ -61,13 +52,8 @@
             <tr>
               <td>
                 <div style="font-weight:600;"><%= u.username %></div>
-                <div style="font-size:0.75rem; color:var(--admin-muted);"><%= u.email %></div>
               </td>
-              <td>
-                <span class="badge <%= u.role === 'ADMIN' ? 'badge-green' : 'badge-gray' %>">
-                  <%= u.role %>
-                </span>
-              </td>
+              <td style="color:var(--admin-muted); font-size:0.8rem;"><%= u.email %></td>
             </tr>
           <% }) %>
         </tbody>
@@ -93,12 +79,31 @@
           <% recentPosts.forEach(p => { %>
             <tr>
               <td>
-                <a href="/posts/<%= p.id %>" target="_blank" style="color:var(--admin-text); text-decoration:none; font-weight:600; display:block; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="<%= p.title %>">
+                <a href="/posts/<%= p.id %>" target="_blank" style="color:var(--admin-text); text-decoration:none; font-weight:600; display:block; max-width:200px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="<%= p.title %>">
                   <%= p.title %>
                 </a>
-                <% if(p.category) { %><span class="badge badge-blue" style="margin-top:2px;"><%= p.category.name %></span><% } %>
+                <div style="display:flex; align-items:center; gap:4px; margin-top:3px; flex-wrap:wrap;">
+                  <% if(p.category) { %><span class="badge badge-blue"><%= p.category.name %></span><% } %>
+                  <% if(p.isFlagged) { %>
+                    <span class="badge" style="background:rgba(248,81,73,0.15); color:#f85149; border:1px solid rgba(248,81,73,0.3); font-size:0.68rem; padding:1px 6px; display:inline-flex; align-items:center; gap:3px;" title="<%= p.flagReason || 'Flagged for content violation' %>">
+                      <i class="bi bi-shield-exclamation"></i> Flagged
+                    </span>
+                  <% } %>
+                  <% if(p.status === 'DRAFT') { %>
+                    <span class="badge badge-gray" style="font-size:0.68rem; padding:1px 5px;"><i class="bi bi-file-earmark"></i> Draft</span>
+                  <% } else if(p.status === 'SCHEDULED') { %>
+                    <span class="badge badge-yellow" style="font-size:0.68rem; padding:1px 5px;"><i class="bi bi-clock"></i> Scheduled</span>
+                  <% } %>
+                </div>
               </td>
-              <td style="color:var(--admin-muted);"><%= p.author.username %></td>
+              <td>
+                <div style="font-weight:500; color:var(--admin-muted);"><%= p.author ? p.author.username : 'Unknown' %></div>
+                <% if(p.author && p.author.isBanned) { %>
+                  <span class="badge" style="background:rgba(248,81,73,0.15); color:#f85149; border:1px solid rgba(248,81,73,0.3); font-size:0.68rem; padding:1px 6px; margin-top:3px; display:inline-flex; align-items:center; gap:3px;" title="<%= p.author.banReason || 'Author is suspended / blocked' %>">
+                    <i class="bi bi-slash-circle"></i> Banned
+                  </span>
+                <% } %>
+              </td>
             </tr>
           <% }) %>
         </tbody>
@@ -108,113 +113,7 @@
 
 </div>
 
-<!-- ── Recent Reactions & Coffee Tips Grid ── -->
-<div class="adm-grid-2" style="margin-top: 18px;">
 
-  <!-- Recent Reactions -->
-  <div class="adm-card">
-    <div class="adm-card-header">
-      <span class="adm-card-title"><i class="bi bi-hand-thumbs-up-fill" style="color:#3fb950;"></i> Recent Reactions</span>
-      <span style="font-size:0.75rem; color:var(--admin-muted);"><%= typeof totalReactionsCount !== 'undefined' ? totalReactionsCount : 0 %> total</span>
-    </div>
-    <div class="adm-table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>User</th>
-            <th>Reaction</th>
-            <th>Post</th>
-            <th>Date</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% if (typeof recentReactions === 'undefined' || !recentReactions || recentReactions.length === 0) { %>
-            <tr><td colspan="4" style="text-align:center; color:var(--admin-muted); padding:16px;">No reactions recorded yet.</td></tr>
-          <% } else { %>
-            <% recentReactions.forEach(r => { %>
-              <tr>
-                <td style="font-weight:600;"><%= r.author ? r.author.username : 'Anonymous' %></td>
-                <td>
-                  <% if (r.type === 'LIKE') { %>
-                    <span class="badge badge-green">👏 <%= r.count || 1 %> Clap<%= (r.count || 1) !== 1 ? 's' : '' %></span>
-                  <% } else if (r.type === 'REPOST') { %>
-                    <span class="badge badge-blue">🔄 Repost</span>
-                  <% } else { %>
-                    <span class="badge badge-gray"><%= r.type %></span>
-                  <% } %>
-                </td>
-                <td>
-                  <a href="/posts/<%= r.postId %>" target="_blank" style="color:var(--admin-text); text-decoration:none; font-size:0.8rem; display:block; max-width:140px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="<%= r.post ? r.post.title : '' %>">
-                    <%= r.post ? r.post.title : 'Post #' + r.postId %>
-                  </a>
-                </td>
-                <td style="color:var(--admin-muted); font-size:0.72rem; white-space:nowrap;">
-                  <%= new Date(r.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) %>
-                </td>
-              </tr>
-            <% }) %>
-          <% } %>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-  <!-- Recent Coffee Tips -->
-  <div class="adm-card">
-    <div class="adm-card-header">
-      <span class="adm-card-title"><i class="bi bi-cup-hot-fill" style="color:#f59e0b;"></i> Recent Coffee Tips</span>
-      <span style="font-size:0.75rem; color:var(--admin-muted);"><%= typeof totalCoffees !== 'undefined' ? totalCoffees : 0 %> ☕ (<%= (typeof totalCoffeeAmountMmk !== 'undefined' && totalCoffeeAmountMmk > 0) ? Number(totalCoffeeAmountMmk).toLocaleString() + ' Ks' : 'Tips' %>)</span>
-    </div>
-    <div class="adm-table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>From → To</th>
-            <th>Amount</th>
-            <th>Post</th>
-            <th>Date</th>
-          </tr>
-        </thead>
-        <tbody>
-          <% if (typeof recentCoffeeTips === 'undefined' || !recentCoffeeTips || recentCoffeeTips.length === 0) { %>
-            <tr><td colspan="4" style="text-align:center; color:var(--admin-muted); padding:16px;">No coffee tips given yet.</td></tr>
-          <% } else { %>
-            <% recentCoffeeTips.forEach(tip => { %>
-              <tr>
-                <td>
-                  <div style="font-weight:600; font-size:0.82rem;"><%= tip.sender ? tip.sender.username : (tip.senderName || 'Reader') %></div>
-                  <div style="font-size:0.72rem; color:var(--admin-muted);">to <%= tip.receiver ? tip.receiver.username : 'Author' %></div>
-                </td>
-                <td>
-                  <span class="badge" style="background:rgba(245,158,11,0.15); color:#f59e0b; border:1px solid rgba(245,158,11,0.3);">
-                    ☕ <%= tip.amount %> <%= tip.amount > 1 ? 'coffees' : 'coffee' %>
-                  </span>
-                  <% if (tip.amountMmk) { %>
-                    <div style="font-size:0.7rem; color:var(--admin-muted); margin-top:2px;"><%= Number(tip.amountMmk).toLocaleString() %> Ks</div>
-                  <% } %>
-                </td>
-                <td>
-                  <a href="/posts/<%= tip.postId %>" target="_blank" style="color:var(--admin-text); text-decoration:none; font-size:0.8rem; display:block; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="<%= tip.post ? tip.post.title : '' %>">
-                    <%= tip.post ? tip.post.title : 'Post #' + tip.postId %>
-                  </a>
-                  <% if (tip.message) { %>
-                    <div style="font-size:0.7rem; color:var(--admin-muted); font-style:italic; max-width:130px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="<%= tip.message %>">
-                      "<%= tip.message %>"
-                    </div>
-                  <% } %>
-                </td>
-                <td style="color:var(--admin-muted); font-size:0.72rem; white-space:nowrap;">
-                  <%= new Date(tip.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) %>
-                </td>
-              </tr>
-            <% }) %>
-          <% } %>
-        </tbody>
-      </table>
-    </div>
-  </div>
-
-</div>
 
 <!-- ── Visitor Log ─────────────────────────────────────────────────────────── -->
 <style>
@@ -228,6 +127,16 @@
     gap: 5px;
     font-size: 0.8rem;
     font-weight: 600;
+    padding: 3px 8px;
+    border-radius: 6px;
+    transition: all 0.15s ease;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .vlog-device-badge:hover {
+    background: rgba(56, 139, 253, 0.14);
+    text-decoration: underline;
+    transform: translateY(-1px);
   }
   .vlog-path {
     font-family: monospace;
@@ -294,7 +203,7 @@
   }
 </style>
 
-<div class="adm-card" style="margin-top: 0;">
+<div class="adm-card" style="margin-top: 24px;">
   <div class="adm-card-header" style="flex-wrap: wrap; gap: 10px; align-items: center;">
     <div>
       <span class="adm-card-title">
@@ -372,10 +281,10 @@
         <tr data-log-id="<%= v.id %>">
           <td style="color:var(--admin-muted); font-size:0.72rem;"><%= v.id %></td>
           <td>
-            <span class="vlog-device-badge <%= devClass %>">
+            <a href="/admin/visitor-activity?ip=<%= encodeURIComponent(v.ip) %>&id=<%= v.id %>" class="vlog-device-badge <%= devClass %>" title="Click to view all activity for this visitor (<%= v.ip %>)">
               <i class="bi <%= deviceIcon %> device-icon"></i>
               <%= v.device %>
-            </span>
+            </a>
           </td>
           <td>
             <span style="display:flex; align-items:center; gap:5px; font-size:0.8rem;">
@@ -513,10 +422,10 @@
     tr.innerHTML = `
       <td style="color:var(--admin-muted); font-size:0.72rem;">${v.id}</td>
       <td>
-        <span style="display:flex; align-items:center; gap:5px; color:${deviceColor}; font-size:0.8rem; font-weight:600;">
+        <a href="/admin/visitor-activity?ip=${encodeURIComponent(v.ip || '')}&id=${v.id}" class="vlog-device-badge" style="display:inline-flex; align-items:center; gap:5px; color:${deviceColor}; font-size:0.8rem; font-weight:600; text-decoration:none; cursor:pointer;" title="Click to view all activity for this visitor (${escapeHtml(v.ip || '')})">
           <i class="bi ${deviceIcon} device-icon"></i>
           ${escapeHtml(v.device || 'Desktop')}
-        </span>
+        </a>
       </td>
       <td>
         <span style="display:flex; align-items:center; gap:5px; font-size:0.8rem;">

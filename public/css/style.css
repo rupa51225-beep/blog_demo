@@ -1701,6 +1701,25 @@ a {
   z-index: 100;
 }
 
+/* Floating Coffee Bubble */
+.global-coffee-bubble {
+  position: absolute;
+  top: -28px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: linear-gradient(135deg, #f59e0b, #d97706);
+  color: #ffffff;
+  font-size: 0.76rem;
+  font-weight: 800;
+  padding: 3px 9px;
+  border-radius: 20px;
+  pointer-events: none;
+  box-shadow: 0 4px 12px rgba(217, 119, 6, 0.4);
+  animation: clapFloatUp 0.85s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  white-space: nowrap;
+  z-index: 1000;
+}
+
 @keyframes clapFloatUp {
   0% {
     opacity: 0;

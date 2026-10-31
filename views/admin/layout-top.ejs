@@ -260,6 +260,158 @@
     tr:last-child td { border-bottom: none; }
     tr:hover td { background: rgba(128,128,128,0.04); }
 
+    /* ── SORTABLE TABLE HEADERS ── */
+    th.adm-th-sortable {
+      padding: 0 !important;
+      user-select: none;
+      cursor: pointer;
+    }
+    .adm-th-sort-link {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 11px 16px;
+      color: var(--admin-muted);
+      text-decoration: none;
+      font-size: 0.71rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      transition: color 0.15s, background 0.15s;
+      white-space: nowrap;
+      box-sizing: border-box;
+      line-height: 1;
+      cursor: pointer;
+    }
+    .adm-th-sort-link:hover {
+      color: var(--admin-green);
+      background: rgba(63,185,80,0.06);
+    }
+    .adm-th-sort-link.active {
+      color: var(--admin-green);
+      font-weight: 800;
+    }
+    .adm-sort-arrow {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.88rem;
+      line-height: 1;
+      vertical-align: middle;
+      transition: color 0.15s, opacity 0.15s, transform 0.15s;
+    }
+    .adm-sort-arrow.neutral {
+      font-size: 0.78rem;
+      opacity: 0.35;
+      color: var(--admin-muted);
+    }
+    .adm-th-sort-link:hover .adm-sort-arrow.neutral {
+      opacity: 0.85;
+      color: var(--admin-green);
+    }
+    .adm-sort-arrow.active-asc,
+    .adm-sort-arrow.active-desc {
+      color: var(--admin-green);
+      font-weight: 800;
+      opacity: 1;
+      font-size: 0.92rem;
+    }
+
+    /* ── SHARED ADMIN TOOLBAR ── */
+    .tb-toolbar {
+      display: flex;
+      gap: 10px;
+      align-items: center;
+      flex-wrap: wrap;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--admin-border);
+    }
+    .tb-search-wrap {
+      position: relative;
+      flex: 1;
+      min-width: 180px;
+      max-width: 320px;
+    }
+    .tb-search-wrap i {
+      position: absolute;
+      left: 10px;
+      top: 50%;
+      transform: translateY(-50%);
+      color: var(--admin-muted);
+      font-size: 0.85rem;
+      pointer-events: none;
+    }
+    .tb-search {
+      width: 100%;
+      padding: 7px 10px 7px 32px;
+      background: var(--admin-bg);
+      border: 1px solid var(--admin-border);
+      border-radius: 8px;
+      font-size: 0.855rem;
+      color: var(--admin-text);
+      font-family: inherit;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s;
+    }
+    .tb-search:focus {
+      border-color: var(--admin-green);
+      box-shadow: 0 0 0 3px rgba(63,185,80,0.12);
+    }
+    .tb-select {
+      background: var(--admin-bg);
+      border: 1px solid var(--admin-border);
+      border-radius: 8px;
+      padding: 7px 10px;
+      font-size: 0.835rem;
+      color: var(--admin-text);
+      font-family: inherit;
+      outline: none;
+      cursor: pointer;
+      transition: border-color .15s;
+    }
+    .tb-select:focus {
+      border-color: var(--admin-green);
+    }
+    .tb-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 7px 13px;
+      border-radius: 7px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border: none;
+      cursor: pointer;
+      font-family: inherit;
+      text-decoration: none;
+      transition: all .15s;
+    }
+    .tb-btn-green  {
+      background: var(--admin-green-dim);
+      color: var(--admin-green);
+    }
+    .tb-btn-green:hover {
+      background: var(--admin-green);
+      color: #fff;
+    }
+    .tb-clear {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 0.78rem;
+      color: var(--admin-muted);
+      text-decoration: none;
+      padding: 6px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--admin-border);
+      background: transparent;
+      transition: all .15s;
+    }
+    .tb-clear:hover {
+      background: rgba(128,128,128,.1);
+      color: var(--admin-text);
+    }
+
     /* ── BADGES ── */
     .badge {
       display: inline-flex; align-items: center; gap: 4px;
@@ -292,7 +444,38 @@
     .adm-alert {
       padding: 12px 16px; border-radius: 8px; font-size: 0.875rem;
       font-weight: 500; margin-bottom: 20px;
-      display: flex; align-items: center; gap: 10px;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      animation: alertSlideIn 0.2s ease-out;
+    }
+    @keyframes alertSlideIn {
+      from { opacity: 0; transform: translateY(-4px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .adm-alert-content {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      flex: 1;
+    }
+    .adm-alert-close {
+      background: transparent;
+      border: none;
+      color: currentColor;
+      opacity: 0.65;
+      cursor: pointer;
+      font-size: 0.92rem;
+      padding: 4px 6px;
+      border-radius: 5px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      transition: all 0.15s;
+      flex-shrink: 0;
+      line-height: 1;
+    }
+    .adm-alert-close:hover {
+      opacity: 1;
+      background: rgba(128,128,128,0.15);
     }
     .adm-alert-success { background: var(--admin-green-dim); color: var(--admin-green); border: 1px solid rgba(63,185,80,0.25); }
     .adm-alert-error   { background: var(--admin-red-dim);   color: var(--admin-red);   border: 1px solid rgba(248,81,73,0.25); }
@@ -342,9 +525,7 @@
       <a href="/admin/posts" class="adm-nav-link <%= currentPage === 'posts' ? 'active' : '' %>">
         <i class="bi bi-file-earmark-text-fill"></i> Posts
       </a>
-      <a href="/admin/comments" class="adm-nav-link <%= currentPage === 'comments' ? 'active' : '' %>">
-        <i class="bi bi-chat-square-text-fill"></i> Comments
-      </a>
+
 
       <div class="adm-nav-label">Taxonomy</div>
       <a href="/admin/categories" class="adm-nav-link <%= currentPage === 'categories' ? 'active' : '' %>">
@@ -357,6 +538,17 @@
       <div class="adm-nav-label">Access</div>
       <a href="/admin/users" class="adm-nav-link <%= currentPage === 'users' ? 'active' : '' %>">
         <i class="bi bi-people-fill"></i> Users
+      </a>
+      <a href="/admin/authors" class="adm-nav-link <%= currentPage === 'authors' ? 'active' : '' %>">
+        <i class="bi bi-pencil-square"></i> Authors
+      </a>
+
+      <div class="adm-nav-label">Security & Audit</div>
+      <a href="/admin/security" class="adm-nav-link <%= currentPage === 'security' ? 'active' : '' %>">
+        <i class="bi bi-shield-shaded"></i> Security Log
+      </a>
+      <a href="/admin/visitor-activity" class="adm-nav-link <%= currentPage === 'visitor-activity' ? 'active' : '' %>">
+        <i class="bi bi-activity"></i> Visitor Activity
       </a>
     </nav>
 

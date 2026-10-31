@@ -58,11 +58,20 @@ const showProfile = async (req, res) => {
         avatarUrl: true,
         email: true,
         phone: true,
+        role: true,
+        isBanned: true,
+        bannedUntil: true,
+        banReason: true,
         bio: true,
+        acceptCoffee: true,
         buyMeACoffeeUrl: true,
         kbzQrUrl: true,
         kbzAccountName: true,
         kbzPhone: true,
+        waveAccountName: true,
+        wavePhone: true,
+        ayaAccountName: true,
+        ayaPhone: true,
         _count: {
           select: {
             posts: true,
@@ -82,19 +91,28 @@ const showProfile = async (req, res) => {
     const currentUserId = req.session.userId;
     const isOwnProfile = currentUserId === user.id;
 
-    // Fetch author's received tips and coffees
-    const receivedTips = await prisma.coffeeTip.findMany({
+    // Aggregate total coffees and MMK for author (readers can see how much coffee author has)
+    const allTips = await prisma.coffeeTip.findMany({
       where: { receiverId: user.id },
-      include: {
-        sender: { select: { id: true, username: true, avatarUrl: true } },
-        post: { select: { id: true, title: true } },
-      },
-      orderBy: { createdAt: "desc" },
-      take: 20,
+      select: { amount: true, amountMmk: true },
     });
+    const totalReceivedCoffees = allTips.length;
+    // The money amount only the author owner can see
+    const totalReceivedMmk = isOwnProfile ? allTips.reduce((sum, t) => sum + (t.amountMmk || 0), 0) : null;
 
-    const totalReceivedCoffees = receivedTips.reduce((sum, t) => sum + (t.amount || 1), 0);
-    const totalReceivedMmk = receivedTips.reduce((sum, t) => sum + (t.amountMmk || 0), 0);
+    // Only the author can see WHO sent him and WHAT sent him
+    let receivedTips = [];
+    if (isOwnProfile) {
+      receivedTips = await prisma.coffeeTip.findMany({
+        where: { receiverId: user.id },
+        include: {
+          sender: { select: { id: true, username: true, avatarUrl: true } },
+          post: { select: { id: true, title: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take: 50,
+      });
+    }
 
     // Bookmarks of current viewer
     const userBookmarks = currentUserId
@@ -234,12 +252,16 @@ const showEditProfile = async (req, res) => {
         username: true,
         avatarUrl: true,
         email: true,
-        phone: true,
         bio: true,
+        acceptCoffee: true,
         buyMeACoffeeUrl: true,
         kbzQrUrl: true,
         kbzAccountName: true,
         kbzPhone: true,
+        waveAccountName: true,
+        wavePhone: true,
+        ayaAccountName: true,
+        ayaPhone: true,
       },
     });
 
@@ -267,7 +289,22 @@ const updateProfile = async (req, res) => {
       return res.redirect("/auth/login");
     }
 
-    const { username, email, phone, avatarUrl, bio, buyMeACoffeeUrl, kbzQrUrl, kbzAccountName, kbzPhone } = req.body;
+    const {
+      username,
+      email,
+      phone,
+      avatarUrl,
+      bio,
+      acceptCoffee,
+      buyMeACoffeeUrl,
+      kbzQrUrl,
+      kbzAccountName,
+      kbzPhone,
+      waveAccountName,
+      wavePhone,
+      ayaAccountName,
+      ayaPhone
+    } = req.body;
 
     const currentUser = await prisma.user.findUnique({
       where: { id: userId },
@@ -281,7 +318,7 @@ const updateProfile = async (req, res) => {
     if (!username || !username.trim()) {
       return res.render("profile/edit", {
         title: "Edit Profile Settings",
-        user: { id: userId, username: username || "", avatarUrl: currentUser.avatarUrl, email: email || "", phone: phone || "", bio, buyMeACoffeeUrl, kbzQrUrl: currentUser.kbzQrUrl, kbzAccountName, kbzPhone },
+        user: { id: userId, username: username || "", avatarUrl: currentUser.avatarUrl, email: email || "", phone: phone || "", bio, acceptCoffee: currentUser.acceptCoffee, buyMeACoffeeUrl, kbzQrUrl: currentUser.kbzQrUrl, kbzAccountName, kbzPhone, waveAccountName, wavePhone, ayaAccountName, ayaPhone },
         message: "Username cannot be empty.",
         successMessage: null,
       });
@@ -290,7 +327,7 @@ const updateProfile = async (req, res) => {
     if (!email || !email.trim()) {
       return res.render("profile/edit", {
         title: "Edit Profile Settings",
-        user: { id: userId, username: username.trim(), avatarUrl: currentUser.avatarUrl, email: email || "", phone: phone || "", bio, buyMeACoffeeUrl, kbzQrUrl: currentUser.kbzQrUrl, kbzAccountName, kbzPhone },
+        user: { id: userId, username: username.trim(), avatarUrl: currentUser.avatarUrl, email: email || "", phone: phone || "", bio, acceptCoffee: currentUser.acceptCoffee, buyMeACoffeeUrl, kbzQrUrl: currentUser.kbzQrUrl, kbzAccountName, kbzPhone, waveAccountName, wavePhone, ayaAccountName, ayaPhone },
         message: "Email cannot be empty.",
         successMessage: null,
       });
@@ -308,7 +345,7 @@ const updateProfile = async (req, res) => {
       if (existingUserWithEmail) {
         return res.render("profile/edit", {
           title: "Edit Profile Settings",
-          user: { id: userId, username: trimmedUsername, avatarUrl: currentUser.avatarUrl, email: trimmedEmail, phone: trimmedPhone, bio, buyMeACoffeeUrl, kbzQrUrl: currentUser.kbzQrUrl, kbzAccountName, kbzPhone },
+          user: { id: userId, username: trimmedUsername, avatarUrl: currentUser.avatarUrl, email: trimmedEmail, phone: trimmedPhone, bio, acceptCoffee: currentUser.acceptCoffee, buyMeACoffeeUrl, kbzQrUrl: currentUser.kbzQrUrl, kbzAccountName, kbzPhone, waveAccountName, wavePhone, ayaAccountName, ayaPhone },
           message: "Email is already taken by another account.",
           successMessage: null,
         });
@@ -329,6 +366,8 @@ const updateProfile = async (req, res) => {
       savedKbzQr = null;
     }
 
+    const isCoffeeAccepted = acceptCoffee === 'true' || acceptCoffee === 'on' || acceptCoffee === 'yes' || acceptCoffee === true;
+
     // Update user in database
     const updatedUser = await prisma.user.update({
       where: { id: userId },
@@ -338,10 +377,15 @@ const updateProfile = async (req, res) => {
         email: trimmedEmail,
         phone: trimmedPhone,
         bio: bio ? bio.trim() : null,
+        acceptCoffee: isCoffeeAccepted,
         buyMeACoffeeUrl: buyMeACoffeeUrl ? buyMeACoffeeUrl.trim() : null,
         kbzQrUrl: savedKbzQr,
         kbzAccountName: kbzAccountName ? kbzAccountName.trim() : null,
         kbzPhone: kbzPhone ? kbzPhone.trim() : null,
+        waveAccountName: waveAccountName ? waveAccountName.trim() : null,
+        wavePhone: wavePhone ? wavePhone.trim() : null,
+        ayaAccountName: ayaAccountName ? ayaAccountName.trim() : null,
+        ayaPhone: ayaPhone ? ayaPhone.trim() : null,
       },
     });
 
@@ -361,8 +405,57 @@ const updateProfile = async (req, res) => {
   }
 };
 
+// POST /profile/coffee-preference - Quick update for author coffee choice and payment methods
+const updateCoffeePreference = async (req, res) => {
+  try {
+    const userId = req.session.userId;
+    if (!userId) {
+      return res.status(401).json({ success: false, message: "Unauthorized" });
+    }
+
+    const {
+      acceptCoffee,
+      kbzAccountName,
+      kbzPhone,
+      waveAccountName,
+      wavePhone,
+      ayaAccountName,
+      ayaPhone,
+    } = req.body;
+
+    const isCoffeeAccepted = acceptCoffee === 'true' || acceptCoffee === true || acceptCoffee === 'on' || acceptCoffee === 'yes';
+
+    const dataToUpdate = {
+      acceptCoffee: isCoffeeAccepted,
+    };
+
+    if (isCoffeeAccepted) {
+      if (kbzAccountName !== undefined) dataToUpdate.kbzAccountName = kbzAccountName ? kbzAccountName.trim() : null;
+      if (kbzPhone !== undefined) dataToUpdate.kbzPhone = kbzPhone ? kbzPhone.trim() : null;
+      if (waveAccountName !== undefined) dataToUpdate.waveAccountName = waveAccountName ? waveAccountName.trim() : null;
+      if (wavePhone !== undefined) dataToUpdate.wavePhone = wavePhone ? wavePhone.trim() : null;
+      if (ayaAccountName !== undefined) dataToUpdate.ayaAccountName = ayaAccountName ? ayaAccountName.trim() : null;
+      if (ayaPhone !== undefined) dataToUpdate.ayaPhone = ayaPhone ? ayaPhone.trim() : null;
+    }
+
+    const updatedUser = await prisma.user.update({
+      where: { id: userId },
+      data: dataToUpdate,
+    });
+
+    if (req.xhr || req.headers.accept?.includes("application/json")) {
+      return res.json({ success: true, user: updatedUser });
+    }
+    return res.redirect(`/profile/${userId}`);
+  } catch (err) {
+    console.error("updateCoffeePreference error:", err);
+    return res.status(500).json({ success: false, message: "Failed to update coffee preference" });
+  }
+};
+
 export default {
   showProfile,
   showEditProfile,
   updateProfile,
+  updateCoffeePreference,
 };

@@ -12,6 +12,7 @@ datasource db {
 
 enum Role {
   USER
+  AUTHOR
   ADMIN
 }
 
@@ -24,11 +25,19 @@ model User {
   password  String
   role      Role       @default(USER)
   isBanned  Boolean    @default(false)
+  bannedUntil DateTime?
+  banReason   String?
+  strikeCount Int        @default(0)
   bio              String?
+  acceptCoffee     Boolean    @default(false)
   buyMeACoffeeUrl  String?
   kbzQrUrl         String?
   kbzAccountName   String?
   kbzPhone         String?
+  waveAccountName  String?
+  wavePhone        String?
+  ayaAccountName   String?
+  ayaPhone         String?
   posts     Post[]
   comments  Comment[]
   reactions Reaction[]
@@ -55,6 +64,8 @@ model Post {
   viewsCount   Int        @default(0)
   status       PostStatus @default(PUBLISHED)
   scheduledAt  DateTime?
+  isFlagged    Boolean    @default(false)
+  flagReason   String?
   categoryId   Int?
   category     Category?  @relation(fields: [categoryId], references: [id])
   tags         Tag[]
@@ -167,5 +178,25 @@ model VisitorLog {
   os        String
   browser   String
   userAgent String
+  createdAt DateTime @default(now())
+}
+
+model SecurityLog {
+  id          Int      @id @default(autoincrement())
+  eventType   String   // e.g. "Unauthorized Access", "Suspicious Login", "Failed Login", "Admin Access Blocked", "Rate Limit Exceeded", "Account Banned"
+  actionTaken String   // e.g. "Login Attempt Blocked", "Access Denied & Redirected", "Account Locked", "IP Flagged", "Session Terminated"
+  sourceIp    String   // IP of requester
+  targetUser  String?  // Username or email involved
+  path        String?  // Targeted path
+  severity    String   // "Critical" | "High" | "Medium" | "Low"
+  details     String?  // Context or reason
+  createdAt   DateTime @default(now())
+}
+
+model BlockedIp {
+  id        Int      @id @default(autoincrement())
+  ip        String   @unique
+  reason    String?
+  blockedBy String?  @default("Admin") // "Admin" | "Firewall Auto-Rule"
   createdAt DateTime @default(now())
 }

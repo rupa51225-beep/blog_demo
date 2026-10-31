@@ -1,10 +1,42 @@
 <%- include('layout-top') %>
 
 <% if(typeof query !== 'undefined') { %>
-  <% if(query.success === 'banned') { %><div class="adm-alert adm-alert-error"><i class="bi bi-slash-circle-fill"></i> User has been banned.</div><% } %>
-  <% if(query.success === 'unbanned') { %><div class="adm-alert adm-alert-success"><i class="bi bi-check-circle-fill"></i> User has been unbanned.</div><% } %>
-  <% if(query.error === 'self') { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> You cannot ban your own account.</div><% } %>
-  <% if(query.error === 'fail') { %><div class="adm-alert adm-alert-error"><i class="bi bi-x-circle-fill"></i> Operation failed. Try again.</div><% } %>
+  <% if(query.success === 'banned') { %>
+    <div class="adm-alert adm-alert-error">
+      <span class="adm-alert-content"><i class="bi bi-slash-circle-fill"></i> User has been banned.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.success === 'unbanned') { %>
+    <div class="adm-alert adm-alert-success">
+      <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> User has been unbanned.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.success === 'promoted') { %>
+    <div class="adm-alert adm-alert-success">
+      <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> User promoted to Author successfully!</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.success === 'demoted') { %>
+    <div class="adm-alert adm-alert-success">
+      <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> Author changed to User successfully.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.error === 'self') { %>
+    <div class="adm-alert adm-alert-error">
+      <span class="adm-alert-content"><i class="bi bi-x-circle-fill"></i> You cannot perform this action on your own account.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.error === 'fail') { %>
+    <div class="adm-alert adm-alert-error">
+      <span class="adm-alert-content"><i class="bi bi-x-circle-fill"></i> Operation failed. Try again.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
 <% } %>
 
 <style>
@@ -35,22 +67,65 @@
 <div class="adm-card">
   <div class="adm-card-header">
     <span class="adm-card-title"><i class="bi bi-people-fill" style="color:#3fb950;"></i> All Users (<%= users.length %>)</span>
+    <% if((typeof search !== 'undefined' && search) || (typeof sort !== 'undefined' && sort)) { %>
+      <a href="/admin/users" class="tb-clear"><i class="bi bi-x-circle"></i> Clear Filters</a>
+    <% } %>
   </div>
+
+  <!-- Search & Sort Toolbar -->
+  <form method="GET" action="/admin/users" class="tb-toolbar" id="usersFilterForm">
+    <div class="tb-search-wrap">
+      <i class="bi bi-search"></i>
+      <input
+        type="text"
+        name="search"
+        id="usersSearchInput"
+        class="tb-search"
+        placeholder="Search by username or email…"
+        value="<%= typeof search !== 'undefined' ? search : '' %>"
+        autocomplete="off"
+      />
+    </div>
+
+    <select name="sort" class="tb-select" onchange="this.form.submit()" id="usersSortSelect">
+      <option value=""              <%= (!sort)                                                   ? 'selected' : '' %>>Normal Order</option>
+      <option value="id_desc"       <%= (typeof sort !== 'undefined' && sort === 'id_desc')       ? 'selected' : '' %>># ID: High → Low (▼)</option>
+      <option value="id_asc"        <%= (typeof sort !== 'undefined' && sort === 'id_asc')        ? 'selected' : '' %>># ID: Low → High (▲)</option>
+      <option value="username_az"   <%= (typeof sort !== 'undefined' && sort === 'username_az')   ? 'selected' : '' %>>👤 User: A → Z (▲)</option>
+      <option value="username_za"   <%= (typeof sort !== 'undefined' && sort === 'username_za')   ? 'selected' : '' %>>👤 User: Z → A (▼)</option>
+      <option value="email_az"      <%= (typeof sort !== 'undefined' && sort === 'email_az')      ? 'selected' : '' %>>✉️ Email: A → Z (▲)</option>
+      <option value="email_za"      <%= (typeof sort !== 'undefined' && sort === 'email_za')      ? 'selected' : '' %>>✉️ Email: Z → A (▼)</option>
+      <option value="status_active" <%= (typeof sort !== 'undefined' && sort === 'status_active') ? 'selected' : '' %>>✅ Status: Active First (▲)</option>
+      <option value="status_banned" <%= (typeof sort !== 'undefined' && sort === 'status_banned') ? 'selected' : '' %>>🚫 Status: Banned First (▼)</option>
+      <option value="strikes_desc"  <%= (typeof sort !== 'undefined' && sort === 'strikes_desc')  ? 'selected' : '' %>>⚠️ Strikes: High → Low (▼)</option>
+      <option value="strikes_asc"   <%= (typeof sort !== 'undefined' && sort === 'strikes_asc')   ? 'selected' : '' %>>⚠️ Strikes: Low → High (▲)</option>
+    </select>
+
+    <button type="submit" class="tb-btn tb-btn-green">
+      <i class="bi bi-search"></i> Search
+    </button>
+  </form>
+
   <div class="adm-table-wrap">
     <table>
       <thead>
         <tr>
-          <th>#</th>
+          <%- sortTh('#', 'id_asc', 'id_desc', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'desc') %>
           <th>Avatar</th>
-          <th>User</th>
-          <th>Email</th>
-          <th>Status</th>
-          <th>Posts</th>
-          <th>Comments</th>
+          <%- sortTh('User', 'username_az', 'username_za', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'asc') %>
+          <%- sortTh('Email', 'email_az', 'email_za', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'asc') %>
+          <%- sortTh('Status', 'status_active', 'status_banned', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'asc') %>
           <th>Actions</th>
         </tr>
       </thead>
       <tbody>
+        <% if (users.length === 0) { %>
+          <tr>
+            <td colspan="6" style="text-align:center; padding:32px; color:var(--admin-muted);">
+              No regular users found<% if(typeof search !== 'undefined' && search) { %> matching "<strong><%= search %></strong>"<% } %>.
+            </td>
+          </tr>
+        <% } %>
         <% users.forEach(u => { %>
           <tr>
             <td style="color:var(--admin-muted); font-size:0.75rem;"><%= u.id %></td>
@@ -69,27 +144,43 @@
             <td style="color:var(--admin-muted);"><%= u.email %></td>
             <td>
               <% if(u.isBanned) { %>
-                <span class="badge" style="background:rgba(248,81,73,0.15); color:#f85149; border:1px solid rgba(248,81,73,0.3); font-size:0.72rem;">
-                  <i class="bi bi-slash-circle"></i> Banned
-                </span>
+                <div style="display:flex; flex-direction:column; gap:3px;">
+                  <span class="badge" style="background:rgba(248,81,73,0.15); color:#f85149; border:1px solid rgba(248,81,73,0.3); font-size:0.72rem; width:fit-content;">
+                    <i class="bi bi-slash-circle"></i> Banned
+                  </span>
+                  <span style="font-size:0.7rem; color:var(--admin-muted);">
+                    <%= u.bannedUntil ? `Until ${new Date(u.bannedUntil).toLocaleDateString()}` : 'Permanent' %>
+                  </span>
+                </div>
               <% } else { %>
                 <span class="badge badge-green" style="font-size:0.72rem;">
                   <i class="bi bi-check-circle"></i> Active
                 </span>
               <% } %>
+              <% if (u.strikeCount > 0) { %>
+                <div style="font-size:0.68rem; color:#f59e0b; margin-top:2px;" title="Policy Violation Strikes">
+                  <i class="bi bi-exclamation-triangle-fill"></i> <%= u.strikeCount %> strike<%= u.strikeCount !== 1 ? 's' : '' %>
+                </div>
+              <% } %>
             </td>
-            <td><%= u._count.posts %></td>
-            <td><%= u._count.comments %></td>
             <td>
-              <form method="POST" action="/admin/users/<%= u.id %>/ban"
-                onsubmit="return confirm('<%= u.isBanned ? 'Unban' : 'Ban' %> user <%= u.username %>?')">
-                <button type="submit"
-                  class="adm-btn <%= u.isBanned ? 'adm-btn-blue' : 'adm-btn-danger' %>"
-                  style="display:flex; align-items:center; gap:5px; padding:5px 12px; font-size:0.8rem;">
-                  <i class="bi <%= u.isBanned ? 'bi-person-check-fill' : 'bi-slash-circle-fill' %>"></i>
-                  <%= u.isBanned ? 'Unban' : 'Ban' %>
-                </button>
-              </form>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <% if (u.isBanned) { %>
+                  <form method="POST" action="/admin/users/<%= u.id %>/ban"
+                    onsubmit="return confirm('Unban user <%= u.username %>?')">
+                    <button type="submit" class="adm-btn adm-btn-blue"
+                      style="display:flex; align-items:center; gap:5px; padding:5px 12px; font-size:0.78rem;">
+                      <i class="bi bi-person-check-fill"></i> Unban
+                    </button>
+                  </form>
+                <% } else { %>
+                  <button type="button" class="adm-btn adm-btn-danger"
+                    onclick="openBanModal('<%= u.id %>', '<%= u.username %>', '/admin/users/<%= u.id %>/ban')"
+                    style="display:flex; align-items:center; gap:5px; padding:5px 12px; font-size:0.78rem;">
+                    <i class="bi bi-slash-circle"></i> Ban
+                  </button>
+                <% } %>
+              </div>
             </td>
           </tr>
         <% }) %>
@@ -97,5 +188,133 @@
     </table>
   </div>
 </div>
+
+<!-- ── CUSTOMIZE BAN MODAL ── -->
+<style>
+  .ban-chip {
+    padding: 8px 4px;
+    border-radius: 8px;
+    border: 1px solid var(--admin-border);
+    background: var(--admin-surface2);
+    color: var(--admin-text);
+    font-size: 0.82rem;
+    font-weight: 500;
+    font-family: inherit;
+    cursor: pointer;
+    text-align: center;
+    transition: all 0.15s ease;
+    outline: none;
+    user-select: none;
+  }
+  .ban-chip:hover {
+    border-color: var(--admin-red);
+    color: var(--admin-red);
+  }
+  .ban-chip.active {
+    background: var(--admin-red) !important;
+    color: #ffffff !important;
+    border-color: var(--admin-red) !important;
+    font-weight: 700;
+    box-shadow: 0 2px 8px rgba(248,81,73,0.35);
+  }
+  .ban-chip-perm {
+    border: 1px dashed rgba(248,81,73,0.4);
+    color: var(--admin-red);
+  }
+  .ban-chip-perm.active {
+    background: var(--admin-red) !important;
+    color: #ffffff !important;
+    border-style: solid;
+  }
+</style>
+
+<div id="banModal" style="display:none; position:fixed; inset:0; z-index:99999; align-items:center; justify-content:center;">
+  <div onclick="closeBanModal()" style="position:absolute; inset:0; background:rgba(0,0,0,0.65); backdrop-filter:blur(4px);"></div>
+  <div style="position:relative; z-index:2; background:var(--admin-surface); border:1px solid var(--admin-border); border-radius:16px; padding:24px; width:92%; max-width:440px; box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px;">
+      <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--admin-text); display:flex; align-items:center; gap:8px;">
+        <i class="bi bi-slash-circle-fill" style="color:var(--admin-red);"></i> Ban Account
+      </h3>
+      <button type="button" onclick="closeBanModal()" style="background:none; border:none; color:var(--admin-muted); font-size:1.4rem; cursor:pointer; line-height:1;">&times;</button>
+    </div>
+    
+    <p style="margin:0 0 16px; font-size:0.86rem; color:var(--admin-muted);">
+      Choose ban duration for <strong id="banModalUsername" style="color:var(--admin-text);"></strong>:
+    </p>
+
+    <form id="banModalForm" method="POST" action="">
+      <input type="hidden" name="months" id="banMonthsInput" value="1" />
+
+      <!-- Active Selection Banner -->
+      <div style="background:rgba(248,81,73,0.08); border:1px solid rgba(248,81,73,0.22); border-radius:10px; padding:10px 14px; margin-bottom:16px; display:flex; align-items:center; justify-content:space-between;">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <i class="bi bi-clock-history" style="color:var(--admin-red); font-size:1.1rem;"></i>
+          <span style="font-size:0.82rem; color:var(--admin-muted);">Duration:</span>
+          <strong id="banDurationDisplay" style="font-size:0.92rem; color:var(--admin-text); font-weight:700;">1 Month</strong>
+        </div>
+        <span id="banDurationNote" style="font-size:0.75rem; color:var(--admin-muted); font-weight:500;">Temporary</span>
+      </div>
+
+      <!-- Quick Month Picker Grid -->
+      <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--admin-muted); margin-bottom:8px;">
+        Select Duration
+      </div>
+      <div style="display:grid; grid-template-columns:repeat(4, 1fr); gap:6px; margin-bottom:8px;">
+        <button type="button" class="ban-chip active" data-months="1" onclick="pickBanDuration(this, 1, '1 Month', 'Expires in 1 month')">1 Mo</button>
+        <button type="button" class="ban-chip" data-months="2" onclick="pickBanDuration(this, 2, '2 Months', 'Expires in 2 months')">2 Mo</button>
+        <button type="button" class="ban-chip" data-months="3" onclick="pickBanDuration(this, 3, '3 Months', 'Expires in 3 months')">3 Mo</button>
+        <button type="button" class="ban-chip" data-months="4" onclick="pickBanDuration(this, 4, '4 Months', 'Expires in 4 months')">4 Mo</button>
+        <button type="button" class="ban-chip" data-months="5" onclick="pickBanDuration(this, 5, '5 Months', 'Expires in 5 months')">5 Mo</button>
+        <button type="button" class="ban-chip" data-months="6" onclick="pickBanDuration(this, 6, '6 Months', 'Expires in 6 months')">6 Mo</button>
+        <button type="button" class="ban-chip" data-months="7" onclick="pickBanDuration(this, 7, '7 Months', 'Expires in 7 months')">7 Mo</button>
+        <button type="button" class="ban-chip" data-months="8" onclick="pickBanDuration(this, 8, '8 Months', 'Expires in 8 months')">8 Mo</button>
+        <button type="button" class="ban-chip" data-months="9" onclick="pickBanDuration(this, 9, '9 Months', 'Expires in 9 months')">9 Mo</button>
+        <button type="button" class="ban-chip" data-months="10" onclick="pickBanDuration(this, 10, '10 Months', 'Expires in 10 months')">10 Mo</button>
+        <button type="button" class="ban-chip" data-months="11" onclick="pickBanDuration(this, 11, '11 Months', 'Expires in 11 months')">11 Mo</button>
+        <button type="button" class="ban-chip" data-months="12" onclick="pickBanDuration(this, 12, '1 Year (12 Mo)', 'Expires in 1 year')">1 Year</button>
+      </div>
+
+      <!-- Permanent Ban Option -->
+      <button type="button" class="ban-chip ban-chip-perm" data-months="0" onclick="pickBanDuration(this, 0, 'Permanent Ban', 'Indefinite')"
+        style="width:100%; padding:9px; display:flex; align-items:center; justify-content:center; gap:8px;">
+        <i class="bi bi-infinity"></i> Always (Permanent Ban)
+      </button>
+
+      <!-- Actions -->
+      <div style="display:flex; justify-content:flex-end; gap:10px; margin-top:20px;">
+        <button type="button" onclick="closeBanModal()" class="adm-btn adm-btn-ghost" style="padding:8px 16px;">
+          Cancel
+        </button>
+        <button type="submit" class="adm-btn adm-btn-danger" style="padding:8px 18px;">
+          <i class="bi bi-slash-circle"></i> Confirm Ban
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  function pickBanDuration(btn, months, label, note) {
+    document.getElementById('banMonthsInput').value = months;
+    document.getElementById('banDurationDisplay').textContent = label;
+    document.getElementById('banDurationNote').textContent = note;
+    document.querySelectorAll('.ban-chip').forEach(c => c.classList.remove('active'));
+    btn.classList.add('active');
+  }
+
+  function openBanModal(userId, username, actionUrl) {
+    document.getElementById('banModalUsername').textContent = username;
+    document.getElementById('banModalForm').action = actionUrl;
+    const defaultBtn = document.querySelector('.ban-chip[data-months="1"]');
+    if (defaultBtn) {
+      pickBanDuration(defaultBtn, 1, '1 Month', 'Expires in 1 month');
+    }
+    document.getElementById('banModal').style.display = 'flex';
+  }
+
+  function closeBanModal() {
+    document.getElementById('banModal').style.display = 'none';
+  }
+</script>
 
 <%- include('layout-bottom') %>

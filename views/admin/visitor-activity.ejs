@@ -1,0 +1,538 @@
+<%- include('layout-top') %>
+
+<style>
+  .activity-top-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+  .act-kpi-card {
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: 14px;
+    padding: 18px 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    transition: transform 0.2s, box-shadow 0.2s;
+  }
+  .act-kpi-card:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 24px rgba(0,0,0,0.06);
+  }
+  .act-kpi-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.4rem;
+    flex-shrink: 0;
+  }
+  .act-kpi-val {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: var(--admin-text);
+    line-height: 1.2;
+  }
+  .act-kpi-label {
+    font-size: 0.76rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--admin-muted);
+    margin-top: 3px;
+  }
+
+  .activity-layout {
+    display: grid;
+    grid-template-columns: 1fr 350px;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 992px) {
+    .activity-layout {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  .timeline-item {
+    display: flex;
+    gap: 16px;
+    padding: 18px 0;
+    border-bottom: 1px solid var(--admin-border);
+    position: relative;
+    transition: background 0.15s ease;
+  }
+  .timeline-item:last-child {
+    border-bottom: none;
+  }
+  .timeline-icon-col {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    flex-shrink: 0;
+  }
+  .timeline-icon-bubble {
+    width: 42px;
+    height: 42px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.15rem;
+    flex-shrink: 0;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.05);
+  }
+  .timeline-content {
+    flex: 1;
+    min-width: 0;
+  }
+  .timeline-meta-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .timeline-time {
+    font-size: 0.74rem;
+    color: var(--admin-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+  .timeline-title {
+    font-size: 0.96rem;
+    font-weight: 700;
+    color: var(--admin-text);
+    margin-bottom: 4px;
+    word-break: break-word;
+    line-height: 1.35;
+  }
+  .timeline-title a:hover {
+    color: var(--admin-blue) !important;
+    text-decoration: underline !important;
+  }
+  .timeline-desc {
+    font-size: 0.85rem;
+    color: var(--admin-muted);
+    margin: 4px 0 10px;
+    line-height: 1.45;
+  }
+  .timeline-sub {
+    font-size: 0.78rem;
+    color: var(--admin-muted);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .timeline-tag {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    background: var(--admin-surface2);
+    border: 1px solid var(--admin-border);
+    padding: 3px 8px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    color: var(--admin-muted);
+  }
+
+  .filter-pill-btn {
+    background: transparent;
+    border: 1px solid var(--admin-border);
+    color: var(--admin-muted);
+    padding: 6px 14px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .filter-pill-btn:hover {
+    color: var(--admin-text);
+    border-color: var(--admin-blue);
+  }
+  .filter-pill-btn.active {
+    background: var(--admin-blue);
+    color: #ffffff;
+    border-color: var(--admin-blue);
+    box-shadow: 0 2px 8px rgba(56,139,253,0.3);
+  }
+
+  .page-freq-bar-wrap {
+    height: 6px;
+    background: var(--admin-surface2);
+    border-radius: 3px;
+    overflow: hidden;
+    margin-top: 5px;
+  }
+  .page-freq-bar {
+    height: 100%;
+    background: linear-gradient(90deg, var(--admin-blue), var(--admin-purple));
+    border-radius: 3px;
+  }
+</style>
+
+<!-- Header & Navigation -->
+<div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:20px; flex-wrap:wrap; gap:12px;">
+  <div>
+    <div style="display:flex; align-items:center; gap:8px; margin-bottom:6px;">
+      <a href="/admin" class="adm-btn adm-btn-ghost" style="padding:4px 10px; font-size:0.78rem; display:inline-flex; align-items:center; gap:5px;">
+        <i class="bi bi-arrow-left"></i> Dashboard
+      </a>
+      <span style="color:var(--admin-muted); font-size:0.8rem;">/</span>
+      <span style="font-size:0.8rem; color:var(--admin-muted);">User & Visitor Activity</span>
+    </div>
+    <h2 style="margin:0; font-size:1.45rem; font-weight:800; color:var(--admin-text); display:flex; align-items:center; gap:10px;">
+      <i class="bi bi-shield-check" style="color:var(--admin-blue);"></i>
+      Activity Stream & Audit Log
+    </h2>
+    <p style="margin:4px 0 0; font-size:0.86rem; color:var(--admin-muted);">
+      Real-time chronological events, reading journey, and user interactions for IP <code style="background:var(--admin-surface2); padding:2px 7px; border-radius:4px; font-family:monospace; color:var(--admin-blue); font-weight:600;"><%= targetIp %></code>
+    </p>
+  </div>
+
+  <div style="display:flex; gap:8px; align-items:center;">
+    <a href="/admin" class="adm-btn adm-btn-ghost" style="padding:7px 14px; font-size:0.82rem;">
+      <i class="bi bi-grid-1x2-fill"></i> View Dashboard
+    </a>
+  </div>
+</div>
+
+<!-- KPI Cards -->
+<div class="activity-top-grid">
+  <!-- Device & Environment -->
+  <div class="act-kpi-card">
+    <div class="act-kpi-icon" style="background:var(--admin-blue-dim); color:var(--admin-blue);">
+      <i class="bi <%= primaryDevice === 'Mobile' ? 'bi-phone-fill' : primaryDevice === 'Tablet' ? 'bi-tablet-fill' : 'bi-pc-display' %>"></i>
+    </div>
+    <div>
+      <div class="act-kpi-val"><%= primaryDevice %></div>
+      <div class="act-kpi-label"><%= primaryBrowser %> &bull; <%= primaryOs %></div>
+    </div>
+  </div>
+
+  <!-- Total Pageviews / Events -->
+  <div class="act-kpi-card">
+    <div class="act-kpi-icon" style="background:var(--admin-green-dim); color:var(--admin-green);">
+      <i class="bi bi-eye-fill"></i>
+    </div>
+    <div>
+      <div class="act-kpi-val"><%= totalVisits %></div>
+      <div class="act-kpi-label">Logged Page Reads</div>
+    </div>
+  </div>
+
+  <!-- First Seen -->
+  <div class="act-kpi-card">
+    <div class="act-kpi-icon" style="background:var(--admin-purple-dim); color:var(--admin-purple);">
+      <i class="bi bi-calendar-event-fill"></i>
+    </div>
+    <div>
+      <div class="act-kpi-val" style="font-size:0.95rem; font-weight:700;">
+        <%= firstSeen ? new Date(firstSeen).toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' }) : 'Unknown' %>
+      </div>
+      <div class="act-kpi-label">First Seen (<%= firstSeen ? new Date(firstSeen).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' }) : '—' %>)</div>
+    </div>
+  </div>
+
+  <!-- Last Active -->
+  <div class="act-kpi-card">
+    <div class="act-kpi-icon" style="background:rgba(245,158,11,0.14); color:#f59e0b;">
+      <i class="bi bi-clock-history"></i>
+    </div>
+    <div>
+      <div class="act-kpi-val" style="font-size:0.95rem; font-weight:700;">
+        <%= lastSeen ? new Date(lastSeen).toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' }) : 'Just now' %>
+      </div>
+      <div class="act-kpi-label">Last Active (<%= lastSeen ? new Date(lastSeen).toLocaleDateString('en-US', { month:'short', day:'numeric' }) : '—' %>)</div>
+    </div>
+  </div>
+</div>
+
+<!-- Main Two-Column Layout -->
+<div class="activity-layout">
+  <!-- Left Column: Activity Feed -->
+  <div>
+    <div class="adm-card">
+      <div class="adm-card-header" style="flex-wrap:wrap; gap:12px; align-items:center; justify-content:space-between;">
+        <span class="adm-card-title">
+          <i class="bi bi-lightning-charge-fill" style="color:var(--admin-blue);"></i> Real-World Activity Stream
+        </span>
+
+        <!-- Filter Pills -->
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button type="button" class="filter-pill-btn active" onclick="filterActivity('all', this)">
+            All Events (<%= activities.length %>)
+          </button>
+          <button type="button" class="filter-pill-btn" onclick="filterActivity('PAGE_VIEW', this)">
+            📖 Page Reads (<%= pageViewsCount %>)
+          </button>
+          <button type="button" class="filter-pill-btn" onclick="filterActivity('CONTENT', this)">
+            📝 Posts & Comments (<%= contentActionsCount %>)
+          </button>
+          <button type="button" class="filter-pill-btn" onclick="filterActivity('INTERACTION', this)">
+            👏 Claps & Coffees (<%= interactionsCount %>)
+          </button>
+        </div>
+      </div>
+
+      <div style="padding:0 20px;">
+        <% if (!activities || activities.length === 0) { %>
+          <div style="text-align:center; padding:48px 20px; color:var(--admin-muted);">
+            <i class="bi bi-inbox" style="font-size:2rem; display:block; margin-bottom:10px; opacity:0.5;"></i>
+            No activity records recorded yet for this visitor.
+          </div>
+        <% } else { %>
+          <div id="activityTimelineList">
+            <% activities.forEach(act => { 
+                const created = new Date(act.timestamp);
+                const fullDate = created.toLocaleString('en-US', { dateStyle:'medium', timeStyle:'medium' });
+                const now = new Date();
+                const diffMs = now - created;
+                const diffMins = Math.floor(diffMs / 60000);
+                const diffHrs = Math.floor(diffMins / 60);
+                const diffDays = Math.floor(diffHrs / 24);
+                const timeAgo = diffMins < 1 ? 'just now' :
+                                diffMins < 60 ? `${diffMins}m ago` :
+                                diffHrs < 24 ? `${diffHrs}h ago` :
+                                diffDays === 1 ? 'yesterday' :
+                                `${diffDays}d ago`;
+
+                const bgColors = {
+                  blue: 'var(--admin-blue-dim)',
+                  green: 'var(--admin-green-dim)',
+                  yellow: 'rgba(210,153,34,0.13)',
+                  purple: 'var(--admin-purple-dim)',
+                  amber: 'rgba(245,158,11,0.13)'
+                };
+                const textColors = {
+                  blue: 'var(--admin-blue)',
+                  green: 'var(--admin-green)',
+                  yellow: '#d29922',
+                  purple: 'var(--admin-purple)',
+                  amber: '#f59e0b'
+                };
+            %>
+              <div class="timeline-item" data-category="<%= act.category %>">
+                <div class="timeline-icon-col">
+                  <div class="timeline-icon-bubble" style="background:<%= bgColors[act.badgeColor] || 'var(--admin-surface2)' %>; color:<%= textColors[act.badgeColor] || 'var(--admin-text)' %>;">
+                    <i class="bi <%= act.icon %>"></i>
+                  </div>
+                </div>
+
+                <div class="timeline-content">
+                  <div class="timeline-meta-row">
+                    <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+                      <span class="badge" style="background:<%= bgColors[act.badgeColor] || 'var(--admin-surface2)' %>; color:<%= textColors[act.badgeColor] || 'var(--admin-text)' %>; font-size:0.74rem; font-weight:700;">
+                        <%= act.badge %>
+                      </span>
+                      <% if (act.user) { %>
+                        <span style="font-size:0.78rem; font-weight:700; color:var(--admin-text); display:inline-flex; align-items:center; gap:4px;">
+                          <i class="bi bi-person-fill" style="color:var(--admin-blue);"></i> @<%= act.user.username %>
+                        </span>
+                      <% } else { %>
+                        <span style="font-size:0.76rem; color:var(--admin-muted); display:inline-flex; align-items:center; gap:4px;">
+                          <i class="bi bi-globe"></i> Anonymous Visitor
+                        </span>
+                      <% } %>
+                    </div>
+                    <span class="timeline-time" title="<%= fullDate %>">
+                      <i class="bi bi-clock"></i> <%= timeAgo %> &bull; <%= created.toLocaleTimeString('en-US', { hour:'numeric', minute:'2-digit' }) %>
+                    </span>
+                  </div>
+
+                  <!-- Action Title in readable text -->
+                  <div class="timeline-title" style="margin-top:4px;">
+                    <% if (act.path) { %>
+                      <a href="<%= act.path %>" target="_blank" style="color:var(--admin-text); text-decoration:none; display:inline-flex; align-items:center; gap:6px;">
+                        <span><%= act.title %></span>
+                        <i class="bi bi-box-arrow-up-right" style="font-size:0.75rem; color:var(--admin-blue);"></i>
+                      </a>
+                    <% } else { %>
+                      <span><%= act.title %></span>
+                    <% } %>
+                  </div>
+
+                  <!-- Action Explanatory Description -->
+                  <% if (act.description) { %>
+                    <div class="timeline-desc">
+                      <%= act.description %>
+                    </div>
+                  <% } %>
+
+                  <!-- Technical Metadata Tags -->
+                  <div class="timeline-sub">
+                    <% if (act.path) { %>
+                      <span class="timeline-tag" style="font-family:monospace; color:var(--admin-blue);">
+                        <i class="bi bi-link-45deg"></i> <%= act.path %>
+                      </span>
+                    <% } %>
+                    <% if (act.device) { %>
+                      <span class="timeline-tag">
+                        <i class="bi <%= act.device === 'Mobile' ? 'bi-phone' : act.device === 'Tablet' ? 'bi-tablet' : 'bi-pc-display' %>"></i>
+                        <%= act.device %>
+                      </span>
+                    <% } %>
+                    <% if (act.browser) { %>
+                      <span class="timeline-tag">
+                        <i class="bi bi-globe2"></i> <%= act.browser %>
+                      </span>
+                    <% } %>
+                    <% if (act.os) { %>
+                      <span class="timeline-tag">
+                        <i class="bi bi-laptop"></i> <%= act.os %>
+                      </span>
+                    <% } %>
+                    <span class="timeline-tag" style="font-family:monospace;">
+                      <i class="bi bi-geo-alt"></i> <%= act.ip || targetIp %>
+                    </span>
+                  </div>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+
+  <!-- Right Column: Specs & Insights -->
+  <div style="display:flex; flex-direction:column; gap:20px;">
+    <!-- Visitor Profile Card -->
+    <div class="adm-card">
+      <div class="adm-card-header">
+        <span class="adm-card-title"><i class="bi bi-info-circle-fill" style="color:var(--admin-blue);"></i> Session Hardware & Specs</span>
+      </div>
+      <div style="padding:16px 20px;">
+        <div style="display:flex; flex-direction:column; gap:12px; font-size:0.84rem;">
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--admin-border); padding-bottom:8px;">
+            <span style="color:var(--admin-muted);">IP Address</span>
+            <code style="font-family:monospace; color:var(--admin-blue); font-weight:700;"><%= targetIp %></code>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--admin-border); padding-bottom:8px;">
+            <span style="color:var(--admin-muted);">Primary Device</span>
+            <span style="font-weight:600; color:var(--admin-text);"><%= primaryDevice %></span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--admin-border); padding-bottom:8px;">
+            <span style="color:var(--admin-muted);">Browser Engine</span>
+            <span style="font-weight:600; color:var(--admin-text);"><%= primaryBrowser %></span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid var(--admin-border); padding-bottom:8px;">
+            <span style="color:var(--admin-muted);">Operating System</span>
+            <span style="font-weight:600; color:var(--admin-text);"><%= primaryOs %></span>
+          </div>
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span style="color:var(--admin-muted);">Logged Page Visits</span>
+            <span class="badge badge-green"><%= totalVisits %> pages</span>
+          </div>
+        </div>
+
+        <% if (targetLog && targetLog.userAgent) { %>
+          <div style="margin-top:14px; padding-top:12px; border-top:1px solid var(--admin-border);">
+            <div style="font-size:0.72rem; font-weight:700; text-transform:uppercase; color:var(--admin-muted); margin-bottom:4px;">
+              Raw User Agent
+            </div>
+            <div style="font-family:monospace; font-size:0.7rem; color:var(--admin-muted); background:var(--admin-surface2); padding:8px 10px; border-radius:6px; word-break:break-all; max-height:80px; overflow-y:auto;">
+              <%= targetLog.userAgent %>
+            </div>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Most Visited Pages -->
+    <div class="adm-card">
+      <div class="adm-card-header">
+        <span class="adm-card-title"><i class="bi bi-bar-chart-fill" style="color:var(--admin-purple);"></i> Most Visited Content</span>
+      </div>
+      <div style="padding:14px 20px;">
+        <% if (!topPages || topPages.length === 0) { %>
+          <div style="font-size:0.82rem; color:var(--admin-muted); text-align:center; padding:12px 0;">
+            No page visits recorded.
+          </div>
+        <% } else { %>
+          <div style="display:flex; flex-direction:column; gap:14px;">
+            <% topPages.forEach(p => { 
+                const pct = totalVisits > 0 ? Math.round((p.count / totalVisits) * 100) : 0;
+            %>
+              <div>
+                <div style="display:flex; justify-content:space-between; align-items:center; font-size:0.82rem; margin-bottom:3px;">
+                  <a href="<%= p.path %>" target="_blank" style="color:var(--admin-text); text-decoration:none; font-weight:700; max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="<%= p.title || p.path %>">
+                    <%= p.title || p.path %>
+                  </a>
+                  <span style="color:var(--admin-muted); font-size:0.76rem; font-weight:600;">
+                    <%= p.count %> <span style="font-weight:400;">(<%= pct %>%)</span>
+                  </span>
+                </div>
+                <div style="font-size:0.72rem; color:var(--admin-muted); font-family:monospace; max-width:210px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">
+                  <%= p.path %>
+                </div>
+                <div class="page-freq-bar-wrap">
+                  <div class="page-freq-bar" style="width:<%= Math.max(8, pct) %>%;"></div>
+                </div>
+              </div>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+
+    <!-- Switch Other Visitors -->
+    <div class="adm-card">
+      <div class="adm-card-header">
+        <span class="adm-card-title"><i class="bi bi-people-fill" style="color:var(--admin-green);"></i> Recent Other Visitors</span>
+      </div>
+      <div style="padding:10px 14px;">
+        <% if (!recentDistinctLogs || recentDistinctLogs.length === 0) { %>
+          <div style="font-size:0.8rem; color:var(--admin-muted); padding:10px;">No other visitors recorded.</div>
+        <% } else { %>
+          <div style="display:flex; flex-direction:column; gap:4px;">
+            <% recentDistinctLogs.forEach(rl => { 
+                const isCurrent = rl.ip === targetIp;
+            %>
+              <a href="/admin/visitor-activity?ip=<%= encodeURIComponent(rl.ip) %>&id=<%= rl.id %>" 
+                 style="display:flex; align-items:center; justify-content:space-between; padding:7px 10px; border-radius:8px; text-decoration:none; background:<%= isCurrent ? 'var(--admin-blue-dim)' : 'transparent' %>; border:<%= isCurrent ? '1px solid var(--admin-blue)' : '1px solid transparent' %>; transition:all 0.15s ease;">
+                <div style="display:flex; align-items:center; gap:8px;">
+                  <i class="bi <%= rl.device === 'Mobile' ? 'bi-phone-fill text-success' : rl.device === 'Tablet' ? 'bi-tablet-fill text-warning' : 'bi-pc-display text-primary' %>" style="font-size:0.88rem;"></i>
+                  <span style="font-size:0.8rem; font-weight:600; color:<%= isCurrent ? 'var(--admin-blue)' : 'var(--admin-text)' %>; font-family:monospace;">
+                    <%= rl.ip %>
+                  </span>
+                </div>
+                <span style="font-size:0.72rem; color:var(--admin-muted);">
+                  <%= rl.browser %>
+                </span>
+              </a>
+            <% }) %>
+          </div>
+        <% } %>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+  function filterActivity(category, btn) {
+    document.querySelectorAll('.filter-pill-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+
+    const items = document.querySelectorAll('.timeline-item');
+    items.forEach(item => {
+      if (category === 'all') {
+        item.style.display = 'flex';
+      } else if (item.getAttribute('data-category') === category) {
+        item.style.display = 'flex';
+      } else {
+        item.style.display = 'none';
+      }
+    });
+  }
+</script>
+
+<%- include('layout-bottom') %>

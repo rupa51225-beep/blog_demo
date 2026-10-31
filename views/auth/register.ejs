@@ -151,7 +151,6 @@
 </head>
 <body>
   <%- include('../partials/header') %>
-  <%- include('../partials/message') %>
 
   <div class="auth-page">
     <div class="auth-card">
@@ -161,7 +160,11 @@
       <h1>Create an account</h1>
       <p class="auth-subtitle">Join the community — it's free</p>
 
-
+      <% if (typeof message !== 'undefined' && message) { %>
+        <div class="flash-msg flash-error" style="padding:10px 14px; border-radius:9px; font-size:.84rem; font-weight:500; margin-bottom:18px; background:#fff1f1; border:1px solid #fecaca; color:#dc2626; display:flex; align-items:center; gap:8px;">
+          <i class="bi bi-exclamation-circle"></i> <%= message %>
+        </div>
+      <% } %>
 
       <form action="/auth/register" method="POST" id="register-form">
 
@@ -198,6 +201,20 @@
           <label class="form-label" for="phone">Phone number</label>
           <input type="number" id="phone" name="phone" class="form-input" placeholder="e.g. 09123456789" required />
         </div>
+
+        <!-- Terms and Content Policy Agreement -->
+        <div class="terms-group" id="regTermsGroup">
+          <label class="terms-checkbox-label" for="regTermsCheckbox">
+            <input type="checkbox" id="regTermsCheckbox" name="terms" value="accepted" class="terms-checkbox" required />
+            <span class="terms-text">
+              I agree to the <a href="javascript:void(0)" onclick="openTermsModal('terms')">Terms & Content Policy</a> and <a href="javascript:void(0)" onclick="openTermsModal('policy')">Privacy Policy</a> (including prohibited words rules & suspension terms) <span class="required-asterisk">*</span>
+            </span>
+          </label>
+          <div class="terms-error-msg" id="regTermsError" style="display: none;">
+            <i class="bi bi-exclamation-circle-fill"></i> You must review and agree to the Terms and Content Policy before creating an account.
+          </div>
+        </div>
+
         <button type="submit" class="btn-submit">Create Account</button>
       </form>
 
@@ -207,6 +224,8 @@
       </p>
     </div>
   </div>
+
+  <%- include('../partials/terms-policy-modal') %>
 
   <script>
     function handleRegAvatar(event) {

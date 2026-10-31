@@ -1,0 +1,793 @@
+<%- include('layout-top') %>
+
+<% if(typeof query !== 'undefined') { %>
+  <% if(query.success === 'ip_blocked') { %>
+    <div class="adm-alert adm-alert-success">
+      <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> IP address has been successfully blocked and added to the firewall rules.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.success === 'ip_unblocked') { %>
+    <div class="adm-alert adm-alert-success">
+      <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> IP address has been unblocked. Traffic will now be allowed.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.success === 'logs_cleared') { %>
+    <div class="adm-alert adm-alert-success">
+      <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> Security log audit history cleared successfully.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.error === 'invalid_ip') { %>
+    <div class="adm-alert adm-alert-error">
+      <span class="adm-alert-content"><i class="bi bi-x-circle-fill"></i> Please provide a valid IP address.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+  <% if(query.error === 'fail') { %>
+    <div class="adm-alert adm-alert-error">
+      <span class="adm-alert-content"><i class="bi bi-x-circle-fill"></i> Action failed. Please try again.</span>
+      <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+    </div>
+  <% } %>
+<% } %>
+
+<style>
+  /* ── METRONIC SECURITY LOG STYLES ── */
+  .sec-top-header {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 14px;
+    margin-bottom: 20px;
+  }
+  .sec-top-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+
+  /* Push Alerts Switch */
+  .push-alerts-wrap {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    background: var(--admin-surface2);
+    border: 1px solid var(--admin-border);
+    padding: 6px 14px;
+    border-radius: 9px;
+    font-size: 0.82rem;
+    font-weight: 600;
+    color: var(--admin-text);
+  }
+  .switch-toggle {
+    position: relative;
+    display: inline-block;
+    width: 36px;
+    height: 20px;
+  }
+  .switch-toggle input {
+    opacity: 0;
+    width: 0;
+    height: 0;
+  }
+  .switch-slider {
+    position: absolute;
+    cursor: pointer;
+    inset: 0;
+    background-color: rgba(128,128,128,0.3);
+    transition: 0.25s;
+    border-radius: 20px;
+  }
+  .switch-slider:before {
+    position: absolute;
+    content: "";
+    height: 14px;
+    width: 14px;
+    left: 3px;
+    bottom: 3px;
+    background-color: white;
+    transition: 0.25s;
+    border-radius: 50%;
+  }
+  .switch-toggle input:checked + .switch-slider {
+    background-color: var(--admin-blue);
+  }
+  .switch-toggle input:checked + .switch-slider:before {
+    transform: translateX(16px);
+  }
+
+  /* KPI Stat Cards */
+  .sec-stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 14px;
+    margin-bottom: 22px;
+  }
+  .sec-stat-card {
+    background: var(--admin-surface);
+    border: 1px solid var(--admin-border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    transition: transform 0.15s, border-color 0.15s;
+  }
+  .sec-stat-card:hover {
+    transform: translateY(-2px);
+    border-color: rgba(56,139,253,0.4);
+  }
+  .sec-stat-val {
+    font-size: 1.6rem;
+    font-weight: 800;
+    color: var(--admin-text);
+    line-height: 1.1;
+    margin-bottom: 4px;
+  }
+  .sec-stat-label {
+    font-size: 0.76rem;
+    font-weight: 600;
+    color: var(--admin-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  .sec-stat-icon {
+    width: 44px;
+    height: 44px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    flex-shrink: 0;
+  }
+
+  /* Metronic Severity Badges */
+  .sev-badge {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 10px;
+    border-radius: 6px;
+    font-size: 0.72rem;
+    font-weight: 700;
+    text-transform: capitalize;
+    letter-spacing: 0.02em;
+    min-width: 58px;
+    justify-content: center;
+  }
+  .sev-critical {
+    background: rgba(248, 81, 73, 0.22);
+    color: #ff7b72;
+    border: 1px solid rgba(248, 81, 73, 0.45);
+  }
+  .sev-high {
+    background: rgba(210, 153, 34, 0.22);
+    color: #e3b341;
+    border: 1px solid rgba(210, 153, 34, 0.45);
+  }
+  .sev-medium {
+    background: rgba(56, 139, 253, 0.22);
+    color: #58a6ff;
+    border: 1px solid rgba(56, 139, 253, 0.45);
+  }
+  .sev-low {
+    background: rgba(63, 185, 80, 0.2);
+    color: #3fb950;
+    border: 1px solid rgba(63, 185, 80, 0.4);
+  }
+
+  /* Event Type Icon & Label */
+  .event-cell {
+    display: inline-flex;
+    align-items: center;
+    gap: 9px;
+    font-weight: 600;
+    font-size: 0.835rem;
+    color: var(--admin-text);
+  }
+  .event-icon {
+    font-size: 0.95rem;
+    width: 16px;
+    text-align: center;
+    display: inline-block;
+  }
+
+  /* Table Specifics */
+  .sec-ip {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.81rem;
+    color: var(--admin-text);
+  }
+  .sec-dest {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 0.8rem;
+    color: var(--admin-muted);
+  }
+  .sec-action-txt {
+    font-size: 0.825rem;
+    color: var(--admin-muted);
+  }
+
+  /* Tabs */
+  .sec-tabs {
+    display: flex;
+    gap: 4px;
+    border-bottom: 1px solid var(--admin-border);
+    padding: 0 16px;
+    background: var(--admin-surface);
+  }
+  .sec-tab-btn {
+    padding: 12px 18px;
+    font-size: 0.86rem;
+    font-weight: 600;
+    color: var(--admin-muted);
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    border-bottom: 2px solid transparent;
+    transition: all 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: inherit;
+  }
+  .sec-tab-btn:hover {
+    color: var(--admin-text);
+  }
+  .sec-tab-btn.active {
+    color: var(--admin-blue);
+    border-bottom-color: var(--admin-blue);
+  }
+  .sec-tab-badge {
+    background: rgba(128,128,128,0.15);
+    color: var(--admin-text);
+    padding: 2px 7px;
+    border-radius: 12px;
+    font-size: 0.72rem;
+    font-weight: 700;
+  }
+
+  /* Cursor Pointer Enhancements across all interactive elements */
+  .push-alerts-wrap,
+  .switch-toggle,
+  .switch-slider,
+  .switch-toggle input,
+  input[type="checkbox"],
+  .row-select-checkbox,
+  .sec-tab-btn,
+  .adm-btn,
+  .adm-th-sort-link,
+  .sev-badge,
+  .sec-log-row,
+  .sec-ip-clickable,
+  .btn-details-trigger {
+    cursor: pointer !important;
+  }
+
+  /* Interactive row feedback */
+  .sec-log-row {
+    cursor: pointer;
+    transition: background 0.15s ease;
+  }
+  .sec-log-row:hover td {
+    background: rgba(56, 139, 253, 0.05) !important;
+  }
+  .sec-ip-clickable:hover {
+    color: var(--admin-blue) !important;
+    text-decoration: underline;
+  }
+  .sev-badge:hover {
+    filter: brightness(1.15);
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+</style>
+
+<!-- TOP ACTIONS TOOLBAR -->
+<div class="sec-top-header">
+  <div class="sec-top-actions">
+    <!-- Push Alerts Toggle (from screenshot) -->
+    <div class="push-alerts-wrap" title="Receive immediate desktop notifications on Critical threats">
+      <span>Push Alerts</span>
+      <label class="switch-toggle">
+        <input type="checkbox" id="pushAlertsToggle" checked onchange="togglePushAlerts(this)" />
+        <span class="switch-slider"></span>
+      </label>
+    </div>
+
+    <!-- Export CSV -->
+    <a href="/admin/security/export" class="adm-btn adm-btn-ghost" title="Export Security Log to CSV">
+      <i class="bi bi-download"></i> Export CSV
+    </a>
+
+    <!-- Block IP Button -->
+    <button type="button" class="adm-btn adm-btn-danger" onclick="openBlockModal()">
+      <i class="bi bi-shield-slash-fill"></i> Block IP
+    </button>
+
+    <!-- Clear History -->
+    <form method="POST" action="/admin/security/clear-logs" onsubmit="return confirm('Purge security audit history? This action cannot be undone.')" style="display:inline;">
+      <button type="submit" class="adm-btn adm-btn-ghost" title="Clear logs">
+        <i class="bi bi-trash3"></i>
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- KPI SUMMARY STATS -->
+<div class="sec-stats-grid">
+  <div class="sec-stat-card">
+    <div>
+      <div class="sec-stat-val"><%= stats.totalEvents %></div>
+      <div class="sec-stat-label">Total Security Events</div>
+    </div>
+    <div class="sec-stat-icon" style="background:rgba(56,139,253,0.15); color:var(--admin-blue);">
+      <i class="bi bi-shield-check"></i>
+    </div>
+  </div>
+
+  <div class="sec-stat-card">
+    <div>
+      <div class="sec-stat-val" style="color:#ff7b72;"><%= stats.criticalThreats %></div>
+      <div class="sec-stat-label">Threats & Violations</div>
+    </div>
+    <div class="sec-stat-icon" style="background:rgba(248,81,73,0.15); color:#f85149;">
+      <i class="bi bi-exclamation-triangle-fill"></i>
+    </div>
+  </div>
+
+  <div class="sec-stat-card">
+    <div>
+      <div class="sec-stat-val" style="color:#e3b341;"><%= stats.blockedCount %></div>
+      <div class="sec-stat-label">Firewall Blocked IPs</div>
+    </div>
+    <div class="sec-stat-icon" style="background:rgba(210,153,34,0.15); color:#e3b341;">
+      <i class="bi bi-bricks"></i>
+    </div>
+  </div>
+
+  <div class="sec-stat-card">
+    <div>
+      <div class="sec-stat-val" style="color:#3fb950;"><%= stats.failedLogins24h %></div>
+      <div class="sec-stat-label">Failed Logins (24h)</div>
+    </div>
+    <div class="sec-stat-icon" style="background:rgba(63,185,80,0.15); color:#3fb950;">
+      <i class="bi bi-key-fill"></i>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN SECURITY CARD -->
+<div class="adm-card">
+  <!-- TABS: Security Log vs Firewall Allowed/Blocked -->
+  <div class="sec-tabs">
+    <button type="button" class="sec-tab-btn active" id="tabBtnLogs" onclick="switchTab('logs')">
+      <i class="bi bi-list-columns-reverse"></i> Security Audit Log
+      <span class="sec-tab-badge"><%= logs.length %></span>
+    </button>
+    <button type="button" class="sec-tab-btn" id="tabBtnFirewall" onclick="switchTab('firewall')">
+      <i class="bi bi-bricks"></i> Firewall Rules & Blocked IPs
+      <span class="sec-tab-badge" style="background:rgba(248,81,73,0.18); color:#f85149;"><%= blockedIps.length %></span>
+    </button>
+  </div>
+
+  <!-- ── TAB 1: SECURITY AUDIT LOG ── -->
+  <div id="tabContentLogs">
+    <!-- Search & Filter Toolbar (Metronic style) -->
+    <form method="GET" action="/admin/security" class="tb-toolbar" id="secFilterForm">
+      <div class="tb-search-wrap">
+        <i class="bi bi-search"></i>
+        <input
+          type="text"
+          name="search"
+          id="secSearchInput"
+          class="tb-search"
+          placeholder="Search Logs by IP, target, or event…"
+          value="<%= search %>"
+          autocomplete="off"
+        />
+      </div>
+
+      <!-- Severity Filter -->
+      <select name="severity" class="tb-select" onchange="this.form.submit()" id="secSeveritySelect">
+        <option value="" <%= !severity ? 'selected' : '' %>>All Severities</option>
+        <option value="Critical" <%= severity === 'Critical' ? 'selected' : '' %>>🔴 Critical</option>
+        <option value="High"     <%= severity === 'High'     ? 'selected' : '' %>>🟠 High</option>
+        <option value="Medium"   <%= severity === 'Medium'   ? 'selected' : '' %>>🔵 Medium</option>
+        <option value="Low"      <%= severity === 'Low'      ? 'selected' : '' %>>🟢 Low</option>
+      </select>
+
+      <!-- Event Type Filter -->
+      <select name="eventType" class="tb-select" onchange="this.form.submit()" id="secEventTypeSelect">
+        <option value="" <%= !eventType ? 'selected' : '' %>>All Event Types</option>
+        <% availableEventTypes.forEach(t => { %>
+          <option value="<%= t %>" <%= eventType === t ? 'selected' : '' %>><%= t %></option>
+        <% }) %>
+      </select>
+
+      <!-- Sort Filter -->
+      <select name="sort" class="tb-select" onchange="this.form.submit()" id="secSortSelect">
+        <option value=""              <%= !sort                  ? 'selected' : '' %>>Normal Order</option>
+        <option value="newest"        <%= sort === 'newest'        ? 'selected' : '' %>>📅 Date: Newest First (▼)</option>
+        <option value="oldest"        <%= sort === 'oldest'        ? 'selected' : '' %>>📅 Date: Oldest First (▲)</option>
+        <option value="severity_desc" <%= sort === 'severity_desc' ? 'selected' : '' %>>⚠️ Severity: High → Low</option>
+        <option value="event_az"      <%= sort === 'event_az'      ? 'selected' : '' %>>🔤 Event: A → Z</option>
+        <option value="ip_az"         <%= sort === 'ip_az'         ? 'selected' : '' %>>🌐 IP: A → Z</option>
+      </select>
+
+      <button type="submit" class="tb-btn tb-btn-green">
+        <i class="bi bi-funnel-fill"></i> Filter
+      </button>
+
+      <% if(search || severity || eventType || (sort && sort !== '')) { %>
+        <a href="/admin/security" class="tb-clear"><i class="bi bi-x-circle"></i> Clear</a>
+      <% } %>
+    </form>
+
+    <!-- Table matching Metronic Layout -->
+    <div class="adm-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th style="width:36px; text-align:center;">
+              <input type="checkbox" id="selectAllCheckbox" onclick="toggleAllRows(this)" style="cursor:pointer;" />
+            </th>
+            <%- sortTh('Timestamp', 'oldest', 'newest', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'desc') %>
+            <%- sortTh('Event Type', 'event_az', 'event_za', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'asc') %>
+            <th>Action Taken</th>
+            <%- sortTh('Source IP', 'ip_az', 'ip_az', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'asc') %>
+            <th>Destination / Target</th>
+            <%- sortTh('Severity', 'severity_desc', 'severity_desc', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'desc') %>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if(logs.length === 0) { %>
+            <tr>
+              <td colspan="8" style="text-align:center; padding:48px 20px; color:var(--admin-muted);">
+                <i class="bi bi-shield-check" style="font-size:2.4rem; color:var(--admin-green); display:block; margin-bottom:10px; opacity:0.8;"></i>
+                No security events found matching the selected criteria.
+              </td>
+            </tr>
+          <% } %>
+
+          <% logs.forEach(log => { %>
+            <tr class="sec-log-row" data-log="<%- encodeURIComponent(JSON.stringify(log)) %>" onclick="onRowClick(event, this)" title="Click to view event details">
+              <td style="text-align:center;">
+                <input type="checkbox" class="row-select-checkbox" value="<%= log.id %>" onclick="event.stopPropagation();" />
+              </td>
+
+              <!-- Timestamp (Formatted UTC / local ISO like screenshot: 2024-01-04T23:59:59Z) -->
+              <td style="white-space:nowrap; font-family:ui-monospace, monospace; font-size:0.79rem; color:var(--admin-muted);">
+                <%= new Date(log.createdAt).toISOString().replace(/\.\d{3}Z$/, 'Z') %>
+              </td>
+
+              <!-- Event Type with Metronic Icon -->
+              <td>
+                <div class="event-cell">
+                  <% if(log.eventType === 'Unauthorized Access') { %>
+                    <i class="bi bi-shield-slash-fill event-icon" style="color:#f85149;"></i>
+                  <% } else if(log.eventType === 'Key Rotation') { %>
+                    <i class="bi bi-key-fill event-icon" style="color:#d29922;"></i>
+                  <% } else if(log.eventType === 'Suspicious Login') { %>
+                    <i class="bi bi-search event-icon" style="color:#388bfd;"></i>
+                  <% } else if(log.eventType === 'Firewall Update') { %>
+                    <i class="bi bi-shield-check event-icon" style="color:#e3b341;"></i>
+                  <% } else if(log.eventType === 'Traffic Anomaly') { %>
+                    <i class="bi bi-broadcast event-icon" style="color:#58a6ff;"></i>
+                  <% } else if(log.eventType === 'Transfer Completed') { %>
+                    <i class="bi bi-lock-fill event-icon" style="color:#3fb950;"></i>
+                  <% } else if(log.eventType === 'Data Backup Completed') { %>
+                    <i class="bi bi-database-check event-icon" style="color:#8b949e;"></i>
+                  <% } else if(log.eventType === 'Network Scanning') { %>
+                    <i class="bi bi-wifi event-icon" style="color:#bc8cff;"></i>
+                  <% } else if(log.eventType === 'Access Revoked' || log.eventType === 'Account Banned') { %>
+                    <i class="bi bi-slash-circle-fill event-icon" style="color:#f85149;"></i>
+                  <% } else if(log.eventType === 'System Maintenance') { %>
+                    <i class="bi bi-wrench-adjustable event-icon" style="color:#388bfd;"></i>
+                  <% } else if(log.eventType === 'Failed Login') { %>
+                    <i class="bi bi-exclamation-octagon-fill event-icon" style="color:#f85149;"></i>
+                  <% } else if(log.eventType === 'Malicious Payload') { %>
+                    <i class="bi bi-bug-fill event-icon" style="color:#bc8cff;"></i>
+                  <% } else { %>
+                    <i class="bi bi-shield-fill event-icon" style="color:var(--admin-blue);"></i>
+                  <% } %>
+                  <span><%= log.eventType %></span>
+                </div>
+              </td>
+
+              <!-- Action Taken -->
+              <td>
+                <span class="sec-action-txt"><%= log.actionTaken %></span>
+              </td>
+
+              <!-- Source IP -->
+              <td>
+                <span class="sec-ip sec-ip-clickable" onclick="event.stopPropagation(); filterBySearch('<%= log.sourceIp %>')" title="Click to filter by <%= log.sourceIp %>"><%= log.sourceIp %></span>
+              </td>
+
+              <!-- Destination IP / Target -->
+              <td>
+                <span class="sec-dest"><%= log.targetUser ? `${log.targetUser} (${log.path || '/'})` : (log.path || '10.1.1.50') %></span>
+              </td>
+
+              <!-- Severity Badge -->
+              <td>
+                <span class="sev-badge sev-<%= log.severity.toLowerCase() %>" onclick="event.stopPropagation(); filterBySeverity('<%= log.severity %>')" title="Click to filter <%= log.severity %> events">
+                  <%= log.severity %>
+                </span>
+              </td>
+
+              <!-- Actions: Details Modal & Block IP -->
+              <td style="text-align:right;">
+                <div style="display:inline-flex; gap:6px; align-items:center;">
+                  <!-- View Details Modal Button -->
+                  <button type="button" class="adm-btn adm-btn-ghost btn-details-trigger" style="padding:4px 8px; font-size:0.78rem;"
+                    onclick="event.stopPropagation(); onButtonDetails(this)" title="View Event Payload">
+                    <i class="bi bi-card-text"></i>
+                  </button>
+
+                  <!-- Block IP Button -->
+                  <% const isAlreadyBlocked = blockedIps.some(b => b.ip === log.sourceIp); %>
+                  <% if(!isAlreadyBlocked && log.sourceIp !== '127.0.0.1' && log.sourceIp !== '::1') { %>
+                    <form method="POST" action="/admin/security/block-ip" style="display:inline;"
+                      onsubmit="return confirm('Block IP <%= log.sourceIp %> in the firewall?')">
+                      <input type="hidden" name="ip" value="<%= log.sourceIp %>" />
+                      <input type="hidden" name="reason" value="Blocked from Security Log event: <%= log.eventType %>" />
+                      <button type="submit" class="adm-btn adm-btn-danger" style="padding:4px 8px; font-size:0.75rem;" title="Add IP to Blocklist">
+                        <i class="bi bi-shield-x"></i>
+                      </button>
+                    </form>
+                  <% } else if(isAlreadyBlocked) { %>
+                    <span class="badge" style="background:rgba(248,81,73,0.15); color:#f85149; font-size:0.68rem;" title="IP is in Firewall Blocklist">
+                      Blocked
+                    </span>
+                  <% } %>
+                </div>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ── TAB 2: FIREWALL & BLOCKED IPS ── -->
+  <div id="tabContentFirewall" style="display:none; padding:20px;">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <div>
+        <h3 style="margin:0 0 4px; font-size:1.05rem; font-weight:700; color:var(--admin-text); display:flex; align-items:center; gap:8px;">
+          <i class="bi bi-bricks" style="color:var(--admin-red);"></i> Active Firewall Blocklist
+        </h3>
+        <p style="margin:0; font-size:0.835rem; color:var(--admin-muted);">
+          Requests originating from these IP addresses are intercepted at the edge and denied with HTTP 403 Forbidden.
+        </p>
+      </div>
+      <button type="button" class="adm-btn adm-btn-danger" onclick="openBlockModal()">
+        <i class="bi bi-plus-lg"></i> Add Block Rule
+      </button>
+    </div>
+
+    <div class="adm-table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>IP Address</th>
+            <th>Reason</th>
+            <th>Enforced By</th>
+            <th>Blocked Date</th>
+            <th style="text-align:right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% if(blockedIps.length === 0) { %>
+            <tr>
+              <td colspan="5" style="text-align:center; padding:32px; color:var(--admin-muted);">
+                <i class="bi bi-check-circle" style="font-size:2rem; color:var(--admin-green); display:block; margin-bottom:8px;"></i>
+                No active IP blocks. All legitimate traffic is currently allowed.
+              </td>
+            </tr>
+          <% } %>
+          <% blockedIps.forEach(b => { %>
+            <tr>
+              <td>
+                <span class="sec-ip" style="font-weight:700; color:#f85149;"><%= b.ip %></span>
+              </td>
+              <td><%= b.reason || 'Security Policy Violation' %></td>
+              <td><span class="badge badge-gray"><%= b.blockedBy || 'Admin' %></span></td>
+              <td style="font-size:0.8rem; color:var(--admin-muted);">
+                <%= new Date(b.createdAt).toLocaleString() %>
+              </td>
+              <td style="text-align:right;">
+                <form method="POST" action="/admin/security/unblock-ip" style="display:inline;"
+                  onsubmit="return confirm('Remove block rule for IP <%= b.ip %>?')">
+                  <input type="hidden" name="ip" value="<%= b.ip %>" />
+                  <button type="submit" class="adm-btn adm-btn-green" style="padding:4px 10px; font-size:0.75rem;">
+                    <i class="bi bi-unlock-fill"></i> Unblock
+                  </button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- ── MODAL: BLOCK IP ── -->
+<div id="blockIpModal" style="display:none; position:fixed; inset:0; z-index:99999; align-items:center; justify-content:center;">
+  <div onclick="closeBlockModal()" style="position:absolute; inset:0; background:rgba(0,0,0,0.65); backdrop-filter:blur(4px);"></div>
+  <div style="position:relative; z-index:2; background:var(--admin-surface); border:1px solid var(--admin-border); border-radius:14px; padding:24px; width:90%; max-width:440px; box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:14px;">
+      <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--admin-text); display:flex; align-items:center; gap:8px;">
+        <i class="bi bi-shield-slash-fill" style="color:var(--admin-red);"></i> Block IP in Firewall
+      </h3>
+      <button type="button" onclick="closeBlockModal()" style="background:none; border:none; color:var(--admin-muted); font-size:1.4rem; cursor:pointer; line-height:1;">&times;</button>
+    </div>
+
+    <form method="POST" action="/admin/security/block-ip">
+      <div style="margin-bottom:14px;">
+        <label style="display:block; font-size:0.8rem; font-weight:600; color:var(--admin-muted); margin-bottom:6px;">Target IP Address</label>
+        <input type="text" name="ip" id="modalBlockIp" class="adm-input" placeholder="e.g. 192.168.1.100" required style="width:100%;" />
+      </div>
+
+      <div style="margin-bottom:18px;">
+        <label style="display:block; font-size:0.8rem; font-weight:600; color:var(--admin-muted); margin-bottom:6px;">Reason / Violation</label>
+        <input type="text" name="reason" class="adm-input" placeholder="e.g. Repeated malicious attack attempts" required style="width:100%;" />
+      </div>
+
+      <div style="display:flex; justify-content:flex-end; gap:8px;">
+        <button type="button" onclick="closeBlockModal()" class="adm-btn adm-btn-ghost">Cancel</button>
+        <button type="submit" class="adm-btn adm-btn-danger"><i class="bi bi-shield-x"></i> Confirm Block</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- ── MODAL: EVENT DETAILS ── -->
+<div id="detailsModal" style="display:none; position:fixed; inset:0; z-index:99999; align-items:center; justify-content:center;">
+  <div onclick="closeDetailsModal()" style="position:absolute; inset:0; background:rgba(0,0,0,0.65); backdrop-filter:blur(4px);"></div>
+  <div style="position:relative; z-index:2; background:var(--admin-surface); border:1px solid var(--admin-border); border-radius:14px; padding:24px; width:92%; max-width:540px; box-shadow:0 24px 60px rgba(0,0,0,0.45);">
+    <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+      <h3 style="margin:0; font-size:1.05rem; font-weight:700; color:var(--admin-text); display:flex; align-items:center; gap:8px;">
+        <i class="bi bi-receipt" style="color:var(--admin-blue);"></i> Security Event Details
+      </h3>
+      <button type="button" onclick="closeDetailsModal()" style="background:none; border:none; color:var(--admin-muted); font-size:1.4rem; cursor:pointer; line-height:1;">&times;</button>
+    </div>
+
+    <div style="display:grid; grid-template-columns: 1fr 1fr; gap:12px; margin-bottom:14px;">
+      <div style="background:var(--admin-surface2); padding:10px 12px; border-radius:8px; border:1px solid var(--admin-border);">
+        <div style="font-size:0.7rem; color:var(--admin-muted); text-transform:uppercase; font-weight:700;">Event Type</div>
+        <div id="modalEventType" style="font-weight:700; font-size:0.9rem; color:var(--admin-text); margin-top:2px;">-</div>
+      </div>
+      <div style="background:var(--admin-surface2); padding:10px 12px; border-radius:8px; border:1px solid var(--admin-border);">
+        <div style="font-size:0.7rem; color:var(--admin-muted); text-transform:uppercase; font-weight:700;">Severity</div>
+        <div id="modalSeverity" style="margin-top:2px;">-</div>
+      </div>
+      <div style="background:var(--admin-surface2); padding:10px 12px; border-radius:8px; border:1px solid var(--admin-border);">
+        <div style="font-size:0.7rem; color:var(--admin-muted); text-transform:uppercase; font-weight:700;">Source IP</div>
+        <div id="modalSourceIp" style="font-family:monospace; font-size:0.85rem; color:var(--admin-text); margin-top:2px;">-</div>
+      </div>
+      <div style="background:var(--admin-surface2); padding:10px 12px; border-radius:8px; border:1px solid var(--admin-border);">
+        <div style="font-size:0.7rem; color:var(--admin-muted); text-transform:uppercase; font-weight:700;">Action Taken</div>
+        <div id="modalActionTaken" style="font-size:0.85rem; color:var(--admin-text); margin-top:2px;">-</div>
+      </div>
+    </div>
+
+    <div style="background:var(--admin-surface2); padding:12px; border-radius:8px; border:1px solid var(--admin-border); margin-bottom:16px;">
+      <div style="font-size:0.7rem; color:var(--admin-muted); text-transform:uppercase; font-weight:700; margin-bottom:4px;">Diagnostic Context / Details</div>
+      <div id="modalDetails" style="font-size:0.85rem; color:var(--admin-text); line-height:1.5; word-break:break-word;">-</div>
+    </div>
+
+    <div style="display:flex; justify-content:flex-end;">
+      <button type="button" onclick="closeDetailsModal()" class="adm-btn adm-btn-ghost">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Tab switcher
+  function switchTab(tab) {
+    const isLogs = tab === 'logs';
+    document.getElementById('tabContentLogs').style.display = isLogs ? 'block' : 'none';
+    document.getElementById('tabContentFirewall').style.display = isLogs ? 'none' : 'block';
+    document.getElementById('tabBtnLogs').classList.toggle('active', isLogs);
+    document.getElementById('tabBtnFirewall').classList.toggle('active', !isLogs);
+  }
+
+  // Push Alerts Toggle
+  function togglePushAlerts(el) {
+    if (el.checked) {
+      if ('Notification' in window) {
+        Notification.requestPermission().then(permission => {
+          if (permission === 'granted') {
+            new Notification('Security Push Alerts Enabled', {
+              body: 'You will receive immediate alerts for Critical and High security threats.',
+              icon: '/favicon.ico'
+            });
+          }
+        });
+      }
+    }
+  }
+
+  // Toggle selection
+  function toggleAllRows(master) {
+    document.querySelectorAll('.row-select-checkbox').forEach(cb => {
+      cb.checked = master.checked;
+    });
+  }
+
+  // Block Modal
+  function openBlockModal(ip) {
+    if (ip) {
+      document.getElementById('modalBlockIp').value = ip;
+    }
+    document.getElementById('blockIpModal').style.display = 'flex';
+  }
+  function closeBlockModal() {
+    document.getElementById('blockIpModal').style.display = 'none';
+  }
+
+  // Row click opens details modal unless clicking an interactive control
+  function onRowClick(e, tr) {
+    if (e.target.closest('input[type="checkbox"]') || e.target.closest('button') || e.target.closest('form') || e.target.closest('.sev-badge') || e.target.closest('.sec-ip-clickable')) {
+      return;
+    }
+    try {
+      const log = JSON.parse(decodeURIComponent(tr.getAttribute('data-log')));
+      viewDetails(log);
+    } catch(err) {}
+  }
+
+  function onButtonDetails(btn) {
+    const tr = btn.closest('tr');
+    if (tr) {
+      try {
+        const log = JSON.parse(decodeURIComponent(tr.getAttribute('data-log')));
+        viewDetails(log);
+      } catch(err) {}
+    }
+  }
+
+  // Quick filter by clicking severity badge
+  function filterBySeverity(sev) {
+    const sel = document.getElementById('secSeveritySelect');
+    if (sel) {
+      sel.value = sev;
+      sel.form.submit();
+    }
+  }
+
+  // Quick filter by clicking IP
+  function filterBySearch(txt) {
+    const inp = document.getElementById('secSearchInput');
+    if (inp) {
+      inp.value = txt;
+      inp.form.submit();
+    }
+  }
+
+  // Details Modal
+  function viewDetails(log) {
+    document.getElementById('modalEventType').textContent = log.eventType || 'Unknown';
+    document.getElementById('modalActionTaken').textContent = log.actionTaken || '-';
+    document.getElementById('modalSourceIp').textContent = log.sourceIp || '-';
+    document.getElementById('modalDetails').textContent = log.details || 'No extended payload captured.';
+    
+    const sevEl = document.getElementById('modalSeverity');
+    const sev = log.severity || 'Low';
+    sevEl.innerHTML = `<span class="sev-badge sev-${sev.toLowerCase()}">${sev}</span>`;
+    
+    document.getElementById('detailsModal').style.display = 'flex';
+  }
+  function closeDetailsModal() {
+    document.getElementById('detailsModal').style.display = 'none';
+  }
+</script>
+
+<%- include('layout-bottom') %>
