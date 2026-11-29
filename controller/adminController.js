@@ -1,10 +1,24 @@
 import fs from 'fs';
 import path from 'path';
+import bcrypt from 'bcryptjs';
 import { fileURLToPath } from 'url';
 import prisma from '../lib/prisma.js';
 import { blockIp, unblockIp, logSecurityEvent } from '../services/securityService.js';
-import { getClientIp } from '../middleware/securityMiddleware.js';
+import {
+  getClientIp,
+  checkLoginRateLimit,
+  recordFailedLogin,
+  resetLoginAttempts,
+} from '../middleware/securityMiddleware.js';
 import { createNotification } from '../services/notificationService.js';
+import {
+  BACKUP_TABLE_GROUPS,
+  createDatabaseBackup,
+  deleteDatabaseBackup,
+  getOrCreateBackupSchedule,
+  resolveBackupFilePath,
+  updateBackupSchedule,
+} from '../services/backupService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -1581,7 +1595,219 @@ const getDonationReceipt = (req, res) => {
   return res.status(404).send('Receipt not found.');
 };
 
+// ── DATABASE BACKUPS (AUTO 2x/DAY & CUSTOM) ────────────────────────────
+const getBackups = async (req, res) => {
+  try {
+    const [schedule, backups] = await Promise.all([
+      getOrCreateBackupSchedule(),
+      prisma.databaseBackup.findMany({
+        orderBy: { createdAt: 'desc' },
+        take: 100,
+      }),
+    ]);
+
+    const successMap = {
+      created: 'Database backup created successfully.',
+      schedule_updated: 'Auto-backup schedule updated (2x/day).',
+      deleted: 'Backup deleted.',
+    };
+    const errorMap = {
+      failed: 'Backup operation failed. Check server logs.',
+      not_found: 'Backup file not found.',
+    };
+
+    res.render('admin/backups', {
+      title: 'Database Backups',
+      currentPage: 'backups',
+      schedule,
+      backups,
+      tableGroups: BACKUP_TABLE_GROUPS,
+      successMsg: successMap[req.query.success] || null,
+      errorMsg: errorMap[req.query.error] || null,
+    });
+  } catch (err) {
+    console.error('getBackups error:', err);
+    res.redirect('/admin?error=backups');
+  }
+};
+
+const createCustomBackupAction = async (req, res) => {
+  try {
+    const rawGroups = req.body.tableGroups;
+    const tableGroups = Array.isArray(rawGroups)
+      ? rawGroups
+      : (rawGroups ? [rawGroups] : Object.keys(BACKUP_TABLE_GROUPS));
+    const compress = req.body.compress !== 'false';
+    const label = req.body.label || null;
+
+    const record = await createDatabaseBackup({
+      type: 'CUSTOM',
+      label,
+      tableGroups,
+      compress,
+      createdById: req.session.userId || null,
+    });
+
+    if (record.status !== 'SUCCESS') {
+      return res.redirect('/admin/backups?error=failed');
+    }
+    return res.redirect('/admin/backups?success=created');
+  } catch (err) {
+    console.error('createCustomBackupAction error:', err);
+    return res.redirect('/admin/backups?error=failed');
+  }
+};
+
+const updateBackupScheduleAction = async (req, res) => {
+  try {
+    await updateBackupSchedule({
+      enabled: req.body.enabled === 'on' || req.body.enabled === 'true',
+      firstRunTime: req.body.firstRunTime,
+      secondRunTime: req.body.secondRunTime,
+      retentionCount: req.body.retentionCount,
+    });
+    return res.redirect('/admin/backups?success=schedule_updated');
+  } catch (err) {
+    console.error('updateBackupScheduleAction error:', err);
+    return res.redirect('/admin/backups?error=failed');
+  }
+};
+
+const downloadBackup = (req, res) => {
+  const filePath = resolveBackupFilePath(req.params.filename);
+  if (!filePath || !fs.existsSync(filePath)) {
+    return res.redirect('/admin/backups?error=not_found');
+  }
+  return res.download(filePath);
+};
+
+const deleteBackupAction = async (req, res) => {
+  try {
+    const ok = await deleteDatabaseBackup(req.params.id);
+    if (!ok) return res.redirect('/admin/backups?error=not_found');
+    return res.redirect('/admin/backups?success=deleted');
+  } catch (err) {
+    console.error('deleteBackupAction error:', err);
+    return res.redirect('/admin/backups?error=failed');
+  }
+};
+
+// ── DEDICATED ADMIN LOGIN ──────────────────────────────────────────────
+const showAdminLogin = (req, res) => {
+  if (req.session.userId && req.session.role === 'ADMIN') {
+    return res.redirect('/admin');
+  }
+  return res.render('admin/login', {
+    message: null,
+    email: '',
+  });
+};
+
+const adminLogin = async (req, res) => {
+  const clientIp = getClientIp(req);
+  const identifier = typeof req.body.email === 'string' ? req.body.email.trim() : '';
+  const password = typeof req.body.password === 'string' ? req.body.password : '';
+
+  const rateLimit = checkLoginRateLimit(clientIp);
+  if (rateLimit.isLocked) {
+    return res.status(429).render('admin/login', {
+      message: rateLimit.reason,
+      email: identifier,
+    });
+  }
+
+  if (!identifier || !password) {
+    return res.status(400).render('admin/login', {
+      message: 'Please enter both email/username and password.',
+      email: identifier,
+    });
+  }
+
+  try {
+    const user = await prisma.user.findFirst({
+      where: {
+        OR: [{ email: identifier.toLowerCase() }, { username: identifier }],
+      },
+    });
+
+    if (!user) {
+      await recordFailedLogin(req, identifier);
+      return res.status(401).render('admin/login', {
+        message: 'Invalid administrator credentials.',
+        email: identifier,
+      });
+    }
+
+    const isMatch = await bcrypt.compare(password, user.password);
+    if (!isMatch) {
+      await recordFailedLogin(req, user.username);
+      return res.status(401).render('admin/login', {
+        message: 'Invalid administrator credentials.',
+        email: identifier,
+      });
+    }
+
+    if (user.isBanned) {
+      await logSecurityEvent({
+        eventType: 'Unauthorized Access',
+        actionTaken: 'Banned Admin Login Blocked',
+        sourceIp: clientIp,
+        targetUser: user.username,
+        path: '/admin/login',
+        severity: 'High',
+        details: `Suspended account ${user.username} attempted admin login.`,
+      });
+      return res.status(403).render('admin/login', {
+        message: 'Your account is suspended.',
+        email: identifier,
+      });
+    }
+
+    if (user.role !== 'ADMIN') {
+      await logSecurityEvent({
+        eventType: 'Unauthorized Access',
+        actionTaken: 'Non-Admin Login Rejected (403)',
+        sourceIp: clientIp,
+        targetUser: user.username,
+        path: '/admin/login',
+        severity: 'High',
+        details: `Non-admin user ${user.username} (${user.role}) attempted /admin/login.`,
+      });
+      return res.status(403).render('admin/login', {
+        message: 'Access denied: Administrator privileges required.',
+        email: identifier,
+      });
+    }
+
+    resetLoginAttempts(clientIp);
+
+    req.session.regenerate((err) => {
+      if (err) {
+        console.error('Admin session regenerate error:', err);
+        return res.status(500).render('admin/login', {
+          message: 'Session initialization failed. Please try again.',
+          email: identifier,
+        });
+      }
+
+      req.session.userId = user.id;
+      req.session.username = user.username;
+      req.session.role = user.role;
+      req.session.status = true;
+
+      req.session.save(() => res.redirect('/admin'));
+    });
+  } catch (err) {
+    console.error('adminLogin error:', err);
+    return res.status(500).render('admin/login', {
+      message: 'An error occurred while signing in.',
+      email: identifier,
+    });
+  }
+};
+
 export default {
+  showAdminLogin, adminLogin,
   getDashboard,
   getVisitorLogsApi,
   getVisitorActivity,
@@ -1592,5 +1818,6 @@ export default {
   getCategories, createCategory, updateCategory, deleteCategory,
   getTags, createTag, updateTag, deleteTag,
   getSecurityLogs, blockIpAction, unblockIpAction, clearSecurityLogs, exportSecurityLogs,
+  getBackups, createCustomBackupAction, updateBackupScheduleAction, downloadBackup, deleteBackupAction,
 };
 

@@ -234,3 +234,31 @@ model Notification {
   @@index([userId, isRead])
   @@index([userId, createdAt])
 }
+
+model DatabaseBackup {
+  id           Int      @id @default(autoincrement())
+  filename     String   @unique
+  type         String   @default("CUSTOM") // AUTO | CUSTOM
+  label        String?
+  tables       String   // JSON array of backed-up table names
+  rowCount     Int      @default(0)
+  sizeBytes    Int      @default(0)
+  compressed   Boolean  @default(true)
+  status       String   @default("SUCCESS") // SUCCESS | FAILED
+  errorMessage String?
+  createdById  Int?
+  createdAt    DateTime @default(now())
+
+  @@index([type, createdAt])
+}
+
+model BackupScheduleConfig {
+  id             Int       @id @default(1)
+  enabled        Boolean   @default(true)
+  firstRunTime   String    @default("02:00")
+  secondRunTime  String    @default("14:00")
+  retentionCount Int       @default(14)
+  lastAutoRunAt  DateTime?
+  lastSlotKey    String?
+  updatedAt      DateTime  @updatedAt
+}
