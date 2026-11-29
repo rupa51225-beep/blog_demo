@@ -338,16 +338,12 @@ const forgetPassword = async (req, res) => {
             details: "Password reset token generated (valid for 15 minutes)",
         });
 
-        // Safely pass token to view
-        return res.render("auth/change-password", {
-            email: user.email,
-            token: resetToken,
-            isSelfService: false,
-            message: null
-        });
+        if (process.env.NODE_ENV !== "production") {
+            console.info(`[DEV] Password reset link for ${user.email}: /auth/change-password?token=${resetToken}`);
+        }
     }
 
-    // Generic response to mitigate user enumeration attacks
+    // Always return a generic response (never expose reset tokens in HTTP responses)
     res.render("auth/forget-password", {
         message: "If an account exists with that email, a password reset link has been issued."
     });

@@ -10,6 +10,7 @@ import { fileURLToPath } from "url";
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const app = express();
+app.set("trust proxy", 1);
 
 // middleware
 app.set("view engine", "ejs");
@@ -69,6 +70,31 @@ app.use(
 // ── Passport (OAuth) ────────────────────────────────────────────────────────
 app.use(passport.initialize());
 app.use(passport.session());
+
+// ── CSRF Defense-in-Depth (Same-Origin check on state-changing requests) ────
+app.use((req, res, next) => {
+  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
+  const origin = req.get("origin");
+  const referer = req.get("referer");
+  const host = req.get("host");
+  if (!host) return next();
+
+  const matchesHost = (urlStr) => {
+    try {
+      return new URL(urlStr).host === host;
+    } catch {
+      return false;
+    }
+  };
+
+  if (origin && !matchesHost(origin)) {
+    return res.status(403).send("Forbidden: Cross-origin request blocked.");
+  }
+  if (!origin && referer && !matchesHost(referer)) {
+    return res.status(403).send("Forbidden: Cross-origin referer blocked.");
+  }
+  return next();
+});
 
 // middleware to set userId, username, and globalCategories in res.locals for use in views
 app.use(async (req, res, next) => {

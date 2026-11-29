@@ -30,6 +30,7 @@ router.get('/posts', adminController.getPosts);
 
 // Donations & Coffee Tips
 router.get('/donations', adminController.getDonations);
+router.get('/donations/receipt/:filename', adminController.getDonationReceipt);
 router.post('/donations/:id/approve', adminController.approveDonation);
 router.post('/donations/:id/reject', adminController.rejectDonation);
 
