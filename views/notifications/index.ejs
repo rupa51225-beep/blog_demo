@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= typeof title !== 'undefined' ? title : 'Notifications' %> — Poulls Blog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+
+<body>
+  <%- include('../partials/header') %>
+
+  <%
+    const getNotifMeta = (type) => {
+      switch (type) {
+        case 'FOLLOW':
+          return { icon: 'bi-person-plus-fill', tone: 'tone-follow' };
+        case 'LIKE':
+        case 'COMMENT_LIKE':
+          return { icon: 'bi-hand-thumbs-up-fill', tone: 'tone-like' };
+        case 'COMMENT':
+        case 'REPLY':
+          return { icon: 'bi-chat-dots-fill', tone: 'tone-comment' };
+        case 'REPOST':
+          return { icon: 'bi-arrow-repeat', tone: 'tone-repost' };
+        case 'COFFEE_SUBMITTED':
+        case 'COFFEE_PENDING_ADMIN':
+        case 'COFFEE_APPROVED':
+          return { icon: 'bi-cup-hot-fill', tone: 'tone-coffee' };
+        case 'COFFEE_REJECTED':
+          return { icon: 'bi-exclamation-circle-fill', tone: 'tone-danger' };
+        case 'NEW_POST':
+          return { icon: 'bi-journal-richtext', tone: 'tone-post' };
+        case 'SCHEDULE_REMINDER':
+          return { icon: 'bi-clock-history', tone: 'tone-post' };
+        default:
+          return { icon: 'bi-bell-fill', tone: 'tone-system' };
+      }
+    };
+
+    const formatRelativeTime = (dateValue) => {
+      const diffSec = Math.max(1, Math.floor((Date.now() - new Date(dateValue).getTime()) / 1000));
+      if (diffSec < 60) return 'Just now';
+      const diffMin = Math.floor(diffSec / 60);
+      if (diffMin < 60) return diffMin + 'm ago';
+      const diffHr = Math.floor(diffMin / 60);
+      if (diffHr < 24) return diffHr + 'h ago';
+      const diffDay = Math.floor(diffHr / 24);
+      if (diffDay < 7) return diffDay + 'd ago';
+      return new Date(dateValue).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+    };
+  %>
+
+  <main class="notifications-page-shell">
+    <div class="notifications-page-header">
+      <div>
+        <h1 class="notifications-page-title">
+          <i class="bi bi-bell" aria-hidden="true"></i> Notifications
+          <% if (unreadCount > 0) { %>
+            <span class="notif-page-unread-pill" id="notifPageUnreadPill"><%= unreadCount %> unread</span>
+          <% } %>
+        </h1>
+        <p class="notifications-page-subtitle">Stay updated on followers, reactions, comments, coffee gifts, and account activity.</p>
+      </div>
+
+      <% if (notifications.length > 0 && unreadCount > 0) { %>
+        <form action="/notifications/read-all" method="POST" id="notifPageMarkAllForm">
+          <button type="submit" class="notif-page-mark-all-btn">
+            <i class="bi bi-check2-all" aria-hidden="true"></i> Mark all as read
+          </button>
+        </form>
+      <% } %>
+    </div>
+
+    <nav class="notifications-filter-tabs" aria-label="Notification filter">
+      <a href="/notifications" class="notif-filter-tab <%= filter === 'all' ? 'active' : '' %>" <%- filter === 'all' ? 'aria-current="page"' : '' %>>All</a>
+      <a href="/notifications?filter=unread" class="notif-filter-tab <%= filter === 'unread' ? 'active' : '' %>" <%- filter === 'unread' ? 'aria-current="page"' : '' %>>
+        Unread
+        <% if (unreadCount > 0) { %>
+          <span class="notif-tab-count"><%= unreadCount %></span>
+        <% } %>
+      </a>
+    </nav>
+
+    <% if (!notifications || notifications.length === 0) { %>
+      <div class="notifications-empty-card">
+        <div class="notifications-empty-icon">
+          <i class="bi bi-bell-slash"></i>
+        </div>
+        <h3><%= filter === 'unread' ? 'No unread notifications' : 'No notifications yet' %></h3>
+        <p>
+          <%= filter === 'unread'
+            ? "You're all caught up! Switch to All to see your past activity."
+            : "When someone follows you, claps, comments, or sends a coffee gift, you'll see it here." %>
+        </p>
+        <% if (filter === 'unread') { %>
+          <a href="/notifications" class="notif-empty-action-btn">View all notifications</a>
+        <% } else { %>
+          <a href="/" class="notif-empty-action-btn">Explore stories</a>
+        <% } %>
+      </div>
+    <% } else { %>
+      <div class="notifications-list-card" id="notificationsPageList">
+        <% notifications.forEach((n) => {
+             const meta = getNotifMeta(n.type);
+             const safeLink = (n.link && typeof n.link === 'string' && n.link.startsWith('/')) ? n.link : '/notifications';
+        %>
+          <article class="notif-page-row <%= n.isRead ? '' : 'unread' %>" data-notif-id="<%= n.id %>">
+            <div class="notif-type-avatar <%= meta.tone %>">
+              <i class="bi <%= meta.icon %>"></i>
+            </div>
+
+            <div class="notif-page-row-body">
+              <a
+                href="<%= safeLink %>"
+                class="notif-page-row-link"
+                data-notif-id="<%= n.id %>"
+                data-link="<%= safeLink %>"
+                data-is-read="<%= n.isRead ? '1' : '0' %>"
+                onclick="markNotificationReadAndGo(event, this)"
+              >
+                <div class="notif-page-row-top">
+                  <span class="notif-page-row-title"><%= n.title %></span>
+                  <span class="notif-page-row-time"><%= formatRelativeTime(n.createdAt) %></span>
+                </div>
+                <p class="notif-page-row-message"><%= n.message %></p>
+              </a>
+
+              <div class="notif-page-row-meta">
+                <% if (n.actor) { %>
+                  <a href="/profile/<%= n.actor.id %>" class="notif-actor-chip">
+                    <i class="bi bi-person-circle"></i> <%= formatName(n.actor.username) %>
+                  </a>
+                <% } %>
+                <% if (n.post) { %>
+                  <a href="/posts/<%= n.post.id %>" class="notif-post-chip">
+                    <i class="bi bi-file-text"></i> <%= n.post.title %>
+                  </a>
+                <% } %>
+              </div>
+            </div>
+
+            <div class="notif-page-row-actions">
+              <% if (!n.isRead) { %>
+                <form action="/notifications/<%= n.id %>/read" method="POST" data-notif-id="<%= n.id %>" onsubmit="return markSingleNotificationRead(event, this)">
+                  <button type="submit" class="notif-icon-action-btn" title="Mark as read" aria-label="Mark as read">
+                    <i class="bi bi-check2" aria-hidden="true"></i>
+                  </button>
+                </form>
+              <% } %>
+              <form action="/notifications/<%= n.id %>/delete" method="POST" data-notif-id="<%= n.id %>" onsubmit="return deleteNotificationRow(event, this)">
+                <button type="submit" class="notif-icon-action-btn danger" title="Delete notification" aria-label="Delete notification">
+                  <i class="bi bi-trash3" aria-hidden="true"></i>
+                </button>
+              </form>
+            </div>
+          </article>
+        <% }); %>
+      </div>
+    <% } %>
+  </main>
+
+  <script>
+    function syncNotificationPageBadges(unreadCount) {
+      if (typeof updateHeaderNotifBadge === 'function') {
+        updateHeaderNotifBadge(unreadCount);
+      }
+      const pill = document.getElementById('notifPageUnreadPill');
+      if (pill) {
+        if (unreadCount > 0) {
+          pill.textContent = unreadCount + ' unread';
+          pill.style.display = 'inline-flex';
+        } else {
+          pill.style.display = 'none';
+        }
+      }
+    }
+
+    async function markSingleNotificationRead(event, formEl) {
+      event.preventDefault();
+      const notifId = formEl?.dataset?.notifId;
+      if (!notifId) return false;
+      try {
+        const res = await fetch('/notifications/' + notifId + '/read', {
+          method: 'POST',
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json();
+        if (data.success) {
+          const row = formEl.closest('.notif-page-row');
+          if (row) row.classList.remove('unread');
+          formEl.remove();
+          syncNotificationPageBadges(data.unreadCount);
+        }
+      } catch (err) {
+        formEl.submit();
+      }
+      return false;
+    }
+
+    async function deleteNotificationRow(event, formEl) {
+      event.preventDefault();
+      const notifId = formEl?.dataset?.notifId;
+      if (!notifId) return false;
+      try {
+        const res = await fetch('/notifications/' + notifId + '/delete', {
+          method: 'POST',
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        const data = await res.json();
+        if (data.success) {
+          const row = formEl.closest('.notif-page-row');
+          if (row) row.remove();
+          syncNotificationPageBadges(data.unreadCount);
+          const list = document.getElementById('notificationsPageList');
+          if (list && list.children.length === 0) {
+            window.location.reload();
+          }
+        }
+      } catch (err) {
+        formEl.submit();
+      }
+      return false;
+    }
+
+    async function markNotificationReadAndGo(event, linkEl) {
+      const notifId = linkEl?.dataset?.notifId;
+      const link = linkEl?.dataset?.link || linkEl?.getAttribute('href') || '/notifications';
+      const isAlreadyRead = linkEl?.dataset?.isRead === '1';
+      if (isAlreadyRead || !notifId) return;
+      event.preventDefault();
+      try {
+        await fetch('/notifications/' + notifId + '/read', {
+          method: 'POST',
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+          keepalive: true
+        });
+      } catch (e) {}
+      window.location.href = link;
+    }
+  </script>
+
+  <%- include('../partials/footer') %>
+</body>
+
+</html>
+

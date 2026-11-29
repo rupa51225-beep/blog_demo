@@ -7,11 +7,12 @@
     </a>
 
     <!-- Integrated Search & Custom Dropdowns Filter Form -->
-    <form class="nav-search-form" action="/articles" method="GET">
+    <form class="nav-search-form" action="/articles" method="GET" role="search" aria-label="Search articles">
       <div class="nav-search-field">
-        <i class="bi bi-search"></i>
+        <i class="bi bi-search" aria-hidden="true"></i>
         <input type="text" name="search" id="navSearchInput"
           placeholder="Search..."
+          aria-label="Search articles"
           value="<%= typeof searchQuery !== 'undefined' ? searchQuery : '' %>" />
       </div>
 
@@ -31,23 +32,23 @@
       %>
       <div class="custom-nav-dropdown" id="categoryDropdownWrapper">
         <input type="hidden" name="category" id="hiddenCategoryInput" value="<%= selCat %>" />
-        <button type="button" class="custom-dropdown-trigger" onclick="toggleNavDropdown('categoryDropdownMenu', event)" aria-label="Select Category">
-          <i class="bi bi-tag-fill dropdown-icon-tag"></i>
+        <button type="button" id="categoryDropdownTrigger" class="custom-dropdown-trigger" onclick="toggleNavDropdown('categoryDropdownMenu', event)" aria-label="Select Category" aria-haspopup="true" aria-expanded="false" aria-controls="categoryDropdownMenu">
+          <i class="bi bi-tag-fill dropdown-icon-tag" aria-hidden="true"></i>
           <span id="selectedCategoryLabel"><%= currentCatLabel %></span>
-          <i class="bi bi-chevron-down dropdown-chevron"></i>
+          <i class="bi bi-chevron-down dropdown-chevron" aria-hidden="true"></i>
         </button>
 
-        <div class="custom-dropdown-popover" id="categoryDropdownMenu">
-          <div class="custom-dropdown-option <%= !selCat ? 'active' : '' %>" onclick="selectNavOption('category', '', 'Category', event)">
+        <div class="custom-dropdown-popover" id="categoryDropdownMenu" role="menu" aria-labelledby="categoryDropdownTrigger">
+          <button type="button" role="menuitem" class="custom-dropdown-option <%= !selCat ? 'active' : '' %>" onclick="selectNavOption('category', '', 'Category', event)">
             <span>All Categories</span>
-            <% if (!selCat) { %><i class="bi bi-check2"></i><% } %>
-          </div>
+            <% if (!selCat) { %><i class="bi bi-check2" aria-hidden="true"></i><% } %>
+          </button>
           <% if (catList && catList.length > 0) { %>
             <% catList.forEach(cat => { %>
-              <div class="custom-dropdown-option <%= String(selCat) === String(cat.id) ? 'active' : '' %>" onclick="selectNavOption('category', '<%= cat.id %>', '<%= cat.name %>', event)">
+              <button type="button" role="menuitem" class="custom-dropdown-option <%= String(selCat) === String(cat.id) ? 'active' : '' %>" onclick="selectNavOption('category', '<%= cat.id %>', '<%= cat.name %>', event)">
                 <span><%= cat.name %></span>
-                <% if (String(selCat) === String(cat.id)) { %><i class="bi bi-check2"></i><% } %>
-              </div>
+                <% if (String(selCat) === String(cat.id)) { %><i class="bi bi-check2" aria-hidden="true"></i><% } %>
+              </button>
             <% }) %>
           <% } %>
         </div>
@@ -64,30 +65,30 @@
       %>
       <div class="custom-nav-dropdown" id="sortDropdownWrapper">
         <input type="hidden" name="sort" id="hiddenSortInput" value="<%= curSort %>" />
-        <button type="button" class="custom-dropdown-trigger" onclick="toggleNavDropdown('sortDropdownMenu', event)" aria-label="Select Sorting">
-          <i class="bi bi-sort-down dropdown-icon-sort"></i>
+        <button type="button" id="sortDropdownTrigger" class="custom-dropdown-trigger" onclick="toggleNavDropdown('sortDropdownMenu', event)" aria-label="Select Sorting" aria-haspopup="true" aria-expanded="false" aria-controls="sortDropdownMenu">
+          <i class="bi bi-sort-down dropdown-icon-sort" aria-hidden="true"></i>
           <span id="selectedSortLabel"><%= currentSortLabel %></span>
-          <i class="bi bi-chevron-down dropdown-chevron"></i>
+          <i class="bi bi-chevron-down dropdown-chevron" aria-hidden="true"></i>
         </button>
 
-        <div class="custom-dropdown-popover" id="sortDropdownMenu">
-          <div class="custom-dropdown-option <%= curSort === 'latest' ? 'active' : '' %>" onclick="selectNavOption('sort', 'latest', 'Latest', event)">
-            <span><i class="bi bi-clock-history" style="margin-right: 6px; color: var(--primary-green);"></i> Latest</span>
-            <% if (curSort === 'latest') { %><i class="bi bi-check2"></i><% } %>
-          </div>
-          <div class="custom-dropdown-option <%= curSort === 'popular' ? 'active' : '' %>" onclick="selectNavOption('sort', 'popular', 'Popular', event)">
-            <span><i class="bi bi-fire" style="margin-right: 6px; color: #f97316;"></i> Popular</span>
-            <% if (curSort === 'popular') { %><i class="bi bi-check2"></i><% } %>
-          </div>
-          <div class="custom-dropdown-option <%= curSort === 'discussed' ? 'active' : '' %>" onclick="selectNavOption('sort', 'discussed', 'Discussed', event)">
-            <span><i class="bi bi-chat-left-dots" style="margin-right: 6px; color: #3b82f6;"></i> Discussed</span>
-            <% if (curSort === 'discussed') { %><i class="bi bi-check2"></i><% } %>
-          </div>
+        <div class="custom-dropdown-popover" id="sortDropdownMenu" role="menu" aria-labelledby="sortDropdownTrigger">
+          <button type="button" role="menuitem" class="custom-dropdown-option <%= curSort === 'latest' ? 'active' : '' %>" onclick="selectNavOption('sort', 'latest', 'Latest', event)">
+            <span><i class="bi bi-clock-history" aria-hidden="true" style="margin-right: 6px; color: var(--primary-green);"></i> Latest</span>
+            <% if (curSort === 'latest') { %><i class="bi bi-check2" aria-hidden="true"></i><% } %>
+          </button>
+          <button type="button" role="menuitem" class="custom-dropdown-option <%= curSort === 'popular' ? 'active' : '' %>" onclick="selectNavOption('sort', 'popular', 'Popular', event)">
+            <span><i class="bi bi-fire" aria-hidden="true" style="margin-right: 6px; color: #f97316;"></i> Popular</span>
+            <% if (curSort === 'popular') { %><i class="bi bi-check2" aria-hidden="true"></i><% } %>
+          </button>
+          <button type="button" role="menuitem" class="custom-dropdown-option <%= curSort === 'discussed' ? 'active' : '' %>" onclick="selectNavOption('sort', 'discussed', 'Discussed', event)">
+            <span><i class="bi bi-chat-left-dots" aria-hidden="true" style="margin-right: 6px; color: #3b82f6;"></i> Discussed</span>
+            <% if (curSort === 'discussed') { %><i class="bi bi-check2" aria-hidden="true"></i><% } %>
+          </button>
         </div>
       </div>
 
-      <button type="submit" class="nav-search-btn" title="Search">
-        <i class="bi bi-search"></i>
+      <button type="submit" class="nav-search-btn" title="Search" aria-label="Submit search">
+        <i class="bi bi-search" aria-hidden="true"></i>
       </button>
     </form>
 
@@ -111,15 +112,15 @@
           </a>
         <% } %>
         <div class="user-dropdown-wrapper">
-          <button class="user-dropdown-btn" type="button" onclick="toggleUserDropdown(event)">
-            <i class="bi bi-person-circle"></i>
-            <span><%= typeof username !== 'undefined' ? username : 'Account' %></span>
-            <i class="bi bi-chevron-down dropdown-arrow"></i>
+          <button class="user-dropdown-btn" id="userDropdownTrigger" type="button" onclick="toggleUserDropdown(event)" aria-haspopup="true" aria-expanded="false" aria-controls="userDropdownMenu">
+            <i class="bi bi-person-circle" aria-hidden="true"></i>
+            <span><%= typeof username !== 'undefined' && username ? formatName(username) : 'Account' %></span>
+            <i class="bi bi-chevron-down dropdown-arrow" aria-hidden="true"></i>
           </button>
-          <div class="user-dropdown-menu" id="userDropdownMenu">
+          <div class="user-dropdown-menu" id="userDropdownMenu" role="menu" aria-labelledby="userDropdownTrigger">
             <div class="user-dropdown-header" style="display:flex; flex-direction:column; gap:4px;">
               <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
-                <strong><%= typeof username !== 'undefined' ? username : 'User' %></strong>
+                <strong><%= typeof username !== 'undefined' && username ? formatName(username) : 'User' %></strong>
                 <% if (typeof role !== 'undefined' && role === 'ADMIN') { %>
                   <span style="font-size:0.68rem; font-weight:700; color:#15803d; background:#dcfce7; padding:2px 7px; border-radius:4px; text-transform:uppercase; letter-spacing:0.04em;">Admin</span>
                 <% } else if (typeof role !== 'undefined' && role === 'AUTHOR') { %>
@@ -131,21 +132,56 @@
               <span>Account Settings</span>
             </div>
             <div class="user-dropdown-divider"></div>
-            <a href="/profile/<%= userId %>" class="user-dropdown-item"><i class="bi bi-person-badge"></i> View Profile</a>
-            <a href="/profile/<%= userId %>#bookmarks" class="user-dropdown-item"><i class="bi bi-bookmark-fill"></i> Saved Bookmarks</a>
-            <a href="/profile/edit" class="user-dropdown-item"><i class="bi bi-sliders"></i> Edit Profile</a>
-            <a href="/auth/change-password" class="user-dropdown-item"><i class="bi bi-shield-lock"></i> Change Password</a>
+            <a href="/profile/<%= userId %>" class="user-dropdown-item" role="menuitem"><i class="bi bi-person-badge" aria-hidden="true"></i> View Profile</a>
+            <a href="/profile/<%= userId %>#bookmarks" class="user-dropdown-item" role="menuitem"><i class="bi bi-bookmark-fill" aria-hidden="true"></i> Saved Bookmarks</a>
+            <a href="/profile/edit" class="user-dropdown-item" role="menuitem"><i class="bi bi-sliders" aria-hidden="true"></i> Edit Profile</a>
+            <a href="/auth/change-password" class="user-dropdown-item" role="menuitem"><i class="bi bi-shield-lock" aria-hidden="true"></i> Change Password</a>
 
             <!-- Admin Dashboard: ONLY visible to users with ADMIN role -->
             <% if (typeof role !== 'undefined' && role === 'ADMIN') { %>
               <div class="user-dropdown-divider"></div>
-              <a href="/admin" target="_blank" rel="noopener noreferrer" class="user-dropdown-item" style="color:#16a34a;font-weight:700;">
-                <i class="bi bi-shield-lock-fill"></i> Admin Dashboard <i class="bi bi-box-arrow-up-right" style="font-size:0.75rem;margin-left:auto;"></i>
+              <a href="/admin" target="_blank" rel="noopener noreferrer" class="user-dropdown-item" role="menuitem" style="color:#16a34a;font-weight:700;">
+                <i class="bi bi-shield-lock-fill" aria-hidden="true"></i> Admin Dashboard <span class="visually-hidden">(opens in a new tab)</span><i class="bi bi-box-arrow-up-right" aria-hidden="true" style="font-size:0.75rem;margin-left:auto;"></i>
               </a>
             <% } %>
 
             <div class="user-dropdown-divider"></div>
-            <a href="/auth/logout" class="user-dropdown-item text-danger"><i class="bi bi-box-arrow-right"></i> Logout</a>
+            <a href="/auth/logout" class="user-dropdown-item text-danger" role="menuitem"><i class="bi bi-box-arrow-right" aria-hidden="true"></i> Logout</a>
+          </div>
+        </div>
+
+        <div class="notif-dropdown-wrapper" id="notifDropdownWrapper">
+          <button
+            class="notif-bell-btn"
+            id="notifBellBtn"
+            type="button"
+            onclick="toggleNotificationDropdown(event)"
+            aria-label="Notifications"
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="notifDropdownMenu"
+            title="Notifications"
+          >
+            <svg xmlns="http://www.w3.org/2000/svg" width="18" height="18" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+            </svg>
+            <% const initialUnread = typeof unreadNotificationsCount !== 'undefined' ? unreadNotificationsCount : 0; %>
+            <span class="notif-badge <%= initialUnread > 0 ? '' : 'is-hidden' %>" id="headerNotifBadge" aria-live="polite" aria-atomic="true">
+              <%= initialUnread > 99 ? '99+' : initialUnread %>
+            </span>
+          </button>
+
+          <div class="notif-dropdown-menu" id="notifDropdownMenu">
+            <div class="notif-dropdown-header">
+              <span class="notif-dropdown-title">Notifications</span>
+              <button type="button" class="notif-mark-all-inline" onclick="markAllHeaderNotifications(event)">
+                Mark all read
+              </button>
+            </div>
+            <div class="notif-dropdown-list" id="notifDropdownList">
+              <div class="notif-dropdown-loading">Loading notifications...</div>
+            </div>
+            <a href="/notifications" class="notif-dropdown-footer">View all notifications</a>
           </div>
         </div>
       <% } else { %>
@@ -162,14 +198,40 @@
     return el ? el.getAttribute('data-logged-in') === 'true' : false;
   })();
 
+  function syncHeaderAriaExpanded() {
+    const pairs = [
+      ['categoryDropdownTrigger', 'categoryDropdownMenu'],
+      ['sortDropdownTrigger', 'sortDropdownMenu'],
+      ['userDropdownTrigger', 'userDropdownMenu'],
+      ['notifBellBtn', 'notifDropdownMenu']
+    ];
+    pairs.forEach(([triggerId, menuId]) => {
+      const trigger = document.getElementById(triggerId);
+      const menu = document.getElementById(menuId);
+      if (trigger && menu) {
+        trigger.setAttribute('aria-expanded', menu.classList.contains('show') ? 'true' : 'false');
+      }
+    });
+  }
+
+  function closeAllHeaderMenus(returnFocusTriggerId) {
+    document.querySelectorAll('.custom-dropdown-popover, .user-dropdown-menu, .notif-dropdown-menu').forEach(pop => pop.classList.remove('show'));
+    syncHeaderAriaExpanded();
+    if (returnFocusTriggerId) {
+      const trigger = document.getElementById(returnFocusTriggerId);
+      if (trigger) trigger.focus();
+    }
+  }
+
   function toggleNavDropdown(menuId, event) {
     event.stopPropagation();
-    const allPopovers = document.querySelectorAll('.custom-dropdown-popover, .user-dropdown-menu');
+    const allPopovers = document.querySelectorAll('.custom-dropdown-popover, .user-dropdown-menu, .notif-dropdown-menu');
     allPopovers.forEach(pop => {
       if (pop.id !== menuId) pop.classList.remove('show');
     });
     const menu = document.getElementById(menuId);
     if (menu) menu.classList.toggle('show');
+    syncHeaderAriaExpanded();
   }
 
   function selectNavOption(type, value, label, event) {
@@ -181,6 +243,7 @@
       if (labelSpan) labelSpan.textContent = label;
       const menu = document.getElementById('categoryDropdownMenu');
       if (menu) menu.classList.remove('show');
+      syncHeaderAriaExpanded();
       const form = document.querySelector('.nav-search-form');
       if (form) form.submit();
     } else if (type === 'sort') {
@@ -190,6 +253,7 @@
       if (labelSpan) labelSpan.textContent = label;
       const menu = document.getElementById('sortDropdownMenu');
       if (menu) menu.classList.remove('show');
+      syncHeaderAriaExpanded();
       const form = document.querySelector('.nav-search-form');
       if (form) form.submit();
     }
@@ -197,15 +261,163 @@
 
   function toggleUserDropdown(event) {
     event.stopPropagation();
-    const allPopovers = document.querySelectorAll('.custom-dropdown-popover');
+    const allPopovers = document.querySelectorAll('.custom-dropdown-popover, .notif-dropdown-menu');
     allPopovers.forEach(pop => pop.classList.remove('show'));
     const menu = document.getElementById('userDropdownMenu');
     if (menu) menu.classList.toggle('show');
+    syncHeaderAriaExpanded();
   }
 
   document.addEventListener('click', function (event) {
-    if (!event.target.closest('.custom-nav-dropdown') && !event.target.closest('.user-dropdown-wrapper')) {
-      document.querySelectorAll('.custom-dropdown-popover, .user-dropdown-menu').forEach(pop => pop.classList.remove('show'));
+    if (!event.target.closest('.custom-nav-dropdown') && !event.target.closest('.user-dropdown-wrapper') && !event.target.closest('.notif-dropdown-wrapper')) {
+      closeAllHeaderMenus();
     }
   });
+
+  document.addEventListener('keydown', function (event) {
+    if (event.key !== 'Escape') return;
+    const openMenu = document.querySelector('.custom-dropdown-popover.show, .user-dropdown-menu.show, .notif-dropdown-menu.show');
+    if (!openMenu) return;
+    const triggerMap = {
+      categoryDropdownMenu: 'categoryDropdownTrigger',
+      sortDropdownMenu: 'sortDropdownTrigger',
+      userDropdownMenu: 'userDropdownTrigger',
+      notifDropdownMenu: 'notifBellBtn'
+    };
+    closeAllHeaderMenus(triggerMap[openMenu.id]);
+  });
+
+  function escapeNotifHtml(value) {
+    return String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatNotifTime(dateStr) {
+    const diffSec = Math.max(1, Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return diffMin + 'm ago';
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return diffHr + 'h ago';
+    const diffDay = Math.floor(diffHr / 24);
+    if (diffDay < 7) return diffDay + 'd ago';
+    return new Date(dateStr).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+  }
+
+  function updateHeaderNotifBadge(count) {
+    const badge = document.getElementById('headerNotifBadge');
+    if (!badge) return;
+    const safeCount = Math.max(0, Number(count) || 0);
+    if (safeCount > 0) {
+      badge.textContent = safeCount > 99 ? '99+' : String(safeCount);
+      badge.classList.remove('is-hidden');
+    } else {
+      badge.textContent = '0';
+      badge.classList.add('is-hidden');
+    }
+  }
+
+  async function loadHeaderNotifications() {
+    const listEl = document.getElementById('notifDropdownList');
+    if (!listEl) return;
+    try {
+      const res = await fetch('/notifications/api?limit=12', {
+        headers: { 'Accept': 'application/json' }
+      });
+      if (!res.ok) return;
+      const data = await res.json();
+      updateHeaderNotifBadge(data.unreadCount);
+
+      if (!data.notifications || data.notifications.length === 0) {
+        listEl.innerHTML = '<div class="notif-dropdown-empty">You have no notifications yet.</div>';
+        return;
+      }
+
+      listEl.innerHTML = data.notifications.map((n) => {
+        const safeLink = (n.link && typeof n.link === 'string' && n.link.startsWith('/')) ? n.link : '/notifications';
+        const unreadClass = n.isRead ? '' : 'unread';
+        return '<a href="' + escapeNotifHtml(safeLink) + '" class="notif-dropdown-item ' + unreadClass + '" data-notif-id="' + Number(n.id) + '" data-is-read="' + (n.isRead ? '1' : '0') + '">' +
+          '<span class="notif-dropdown-dot"></span>' +
+          '<div class="notif-dropdown-content">' +
+            '<div class="notif-dropdown-item-title">' + escapeNotifHtml(n.title) + '</div>' +
+            '<div class="notif-dropdown-item-msg">' + escapeNotifHtml(n.message) + '</div>' +
+            '<div class="notif-dropdown-item-time">' + escapeNotifHtml(formatNotifTime(n.createdAt)) + '</div>' +
+          '</div>' +
+        '</a>';
+      }).join('');
+
+      listEl.querySelectorAll('.notif-dropdown-item').forEach((itemEl) => {
+        // All items are now marked read (bell-open triggered read-all)
+        itemEl.classList.remove('unread');
+        itemEl.dataset.isRead = '1';
+        itemEl.addEventListener('click', function (e) {
+          // Navigate directly — already marked read server-side when bell opened
+          const targetHref = itemEl.getAttribute('href') || '/notifications';
+          window.location.href = targetHref;
+        });
+      });
+    } catch (err) {
+      listEl.innerHTML = '<div class="notif-dropdown-empty">Unable to load notifications.</div>';
+    }
+  }
+
+  function toggleNotificationDropdown(event) {
+    event.stopPropagation();
+    const menu = document.getElementById('notifDropdownMenu');
+    if (!menu) return;
+    const isOpening = !menu.classList.contains('show');
+    document.querySelectorAll('.custom-dropdown-popover, .user-dropdown-menu').forEach(pop => pop.classList.remove('show'));
+    menu.classList.toggle('show');
+    syncHeaderAriaExpanded();
+    if (isOpening) {
+      loadHeaderNotifications();
+      // ── Real-world behaviour: opening the bell clears the badge immediately ──
+      // Optimistically zero out the badge so it feels instant
+      updateHeaderNotifBadge(0);
+      // Then silently tell the server to mark everything read in the background
+      fetch('/notifications/read-all', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
+        keepalive: true
+      }).catch(function() {});
+    }
+  }
+
+  async function markAllHeaderNotifications(event) {
+    if (event) event.stopPropagation();
+    try {
+      const res = await fetch('/notifications/read-all', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      const data = await res.json();
+      if (data.success) {
+        updateHeaderNotifBadge(0);
+        document.querySelectorAll('#notifDropdownList .notif-dropdown-item.unread').forEach(el => {
+          el.classList.remove('unread');
+          el.dataset.isRead = '1';
+        });
+      }
+    } catch (err) {}
+  }
+
+  if (document.getElementById('headerNotifBadge')) {
+    setInterval(async function () {
+      if (document.visibilityState !== 'visible') return;
+      try {
+        const res = await fetch('/notifications/api?countOnly=1', {
+          headers: { 'Accept': 'application/json' }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (typeof data.unreadCount === 'number') {
+          updateHeaderNotifBadge(data.unreadCount);
+        }
+      } catch (e) {}
+    }, 30000);
+  }
 </script>

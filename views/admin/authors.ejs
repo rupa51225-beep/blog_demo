@@ -116,6 +116,7 @@
           <th>Avatar</th>
           <%- sortTh('Author', 'name_az', 'name_za', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'asc') %>
           <%- sortTh('Email', 'email_az', 'email_za', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'asc') %>
+          <th>Phone &amp; Carrier</th>
           <%- sortTh('Status', 'status_active', 'status_banned', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'asc') %>
           <%- sortTh('Posts', 'posts_asc', 'posts_desc', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'desc') %>
           <%- sortTh('Coffees', 'coffees_asc', 'coffees_desc', typeof sort !== 'undefined' ? sort : '', typeof search !== 'undefined' ? search : '', 'desc') %>
@@ -125,7 +126,7 @@
       <tbody>
         <% if (authors.length === 0) { %>
           <tr>
-            <td colspan="8" style="text-align:center; padding:32px; color:var(--admin-muted);">
+            <td colspan="9" style="text-align:center; padding:32px; color:var(--admin-muted);">
               No authors found<% if(typeof search !== 'undefined' && search) { %> matching "<strong><%= search %></strong>"<% } %>. You can promote a user to author from the Users section.
             </td>
           </tr>
@@ -146,6 +147,24 @@
               <span style="font-weight:600;"><%= a.username %></span>
             </td>
             <td style="color:var(--admin-muted);"><%= a.email %></td>
+            <td>
+              <% if (a.phone) { 
+                   const pInfo = typeof getPhoneInfo === 'function' ? getPhoneInfo(a.phone) : { isValid: true, operator: null, country: null };
+              %>
+                <div style="display:flex; flex-direction:column; gap:3px;">
+                  <span style="font-family: ui-monospace, monospace; font-size:0.8rem; font-weight:600; color:var(--admin-text);"><%= a.phone %></span>
+                  <% if (pInfo.operator && pInfo.operator !== 'International') { %>
+                    <span class="badge" style="background:rgba(59,130,246,0.14); color:#60a5fa; border:1px solid rgba(59,130,246,0.3); font-size:0.68rem; width:fit-content;"><%= pInfo.operator %></span>
+                  <% } else if (pInfo.country) { %>
+                    <span class="badge" style="background:rgba(16,185,129,0.14); color:#34d399; border:1px solid rgba(16,185,129,0.3); font-size:0.68rem; width:fit-content;"><%= pInfo.country %></span>
+                  <% } else if (!pInfo.isValid) { %>
+                    <span class="badge" style="background:rgba(248,81,73,0.14); color:#f85149; border:1px solid rgba(248,81,73,0.3); font-size:0.68rem; width:fit-content;">Invalid</span>
+                  <% } %>
+                </div>
+              <% } else { %>
+                <span style="color:var(--admin-muted); font-size:0.78rem;">—</span>
+              <% } %>
+            </td>
             <td>
               <% if(a.isBanned) { %>
                 <div style="display:flex; flex-direction:column; gap:3px;">

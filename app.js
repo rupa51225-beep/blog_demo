@@ -1,7 +1,9 @@
 import "dotenv/config";
+import crypto from "crypto";
 import express from "express";
 import session from "express-session";
 import passport from "./lib/passport.js";
+import { getPhoneInfo } from "./lib/phoneHelper.js";
 import prisma from "./lib/prisma.js";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -13,16 +15,27 @@ const app = express();
 app.set("view engine", "ejs");
 app.disable("view cache");
 app.set("views", path.join(__dirname, "views"));
-app.use(express.json({ limit: "50mb" }));
-app.use(express.urlencoded({ limit: "50mb", extended: true }));
+app.use(express.json({ limit: "10mb" }));
+app.use(express.urlencoded({ limit: "10mb", extended: true }));
 app.use(express.static(path.join(__dirname, "public")));
 
 import helmet from "helmet";
 
-// Security HTTP headers
+// Security HTTP headers with configured Content Security Policy (CSP)
 app.use(
   helmet({
-    contentSecurityPolicy: false, // Allows CDN icons, fonts, and EJS inline styles
+    contentSecurityPolicy: {
+      directives: {
+        defaultSrc: ["'self'"],
+        scriptSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdn.quilljs.com"],
+        scriptSrcAttr: ["'unsafe-inline'"],
+        workerSrc: ["'self'", "blob:", "https://cdn.jsdelivr.net"],
+        styleSrc: ["'self'", "'unsafe-inline'", "https://cdn.jsdelivr.net", "https://cdn.quilljs.com", "https://fonts.googleapis.com"],
+        fontSrc: ["'self'", "https://fonts.gstatic.com", "https://cdn.jsdelivr.net"],
+        imgSrc: ["'self'", "data:", "blob:", "https:"],
+        connectSrc: ["'self'", "blob:", "https://cdn.jsdelivr.net", "https://tessdata.projectnaptha.com"],
+      },
+    },
     crossOriginEmbedderPolicy: false,
   })
 );
@@ -32,9 +45,16 @@ import { firewallMiddleware } from "./middleware/securityMiddleware.js";
 import { seedInitialSecurityLogsIfEmpty } from "./services/securityService.js";
 app.use(firewallMiddleware);
 
+const sessionSecret = process.env.SESSION_SECRET || (() => {
+  if (process.env.NODE_ENV === "production") {
+    throw new Error("FATAL: SESSION_SECRET environment variable must be set in production.");
+  }
+  return crypto.randomBytes(32).toString("hex");
+})();
+
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || "default_session_secret",
+    secret: sessionSecret,
     resave: false, //not save every request (save when data is modified)
     saveUninitialized: false, //not save session if not modified
     cookie: {
@@ -56,6 +76,12 @@ app.use(async (req, res, next) => {
   res.locals.username = req.session.username;
   res.locals.role = req.session.role || 'USER';
   res.locals.query = req.query; // expose query string to all views
+  res.locals.formatName = (name, fallback = '') => {
+    const str = String(name || '').trim();
+    if (!str) return fallback;
+    return str.replace(/\b\w/g, (c) => c.toUpperCase());
+  };
+  res.locals.getPhoneInfo = getPhoneInfo;
 
   // Helper for admin sortable table header with up/down arrows (3-state cycle: Sort -> Reverse -> Normal)
   res.locals.sortTh = (label, ascKey, descKey, currentSort, currentSearch, defaultDir = 'asc') => {
@@ -123,6 +149,8 @@ app.use(async (req, res, next) => {
     </th>`;
   };
 
+  res.locals.unreadNotificationsCount = 0;
+
   if (req.session.userId) {
     try {
       const liveUser = await prisma.user.findUnique({
@@ -144,6 +172,7 @@ app.use(async (req, res, next) => {
         res.locals.bannedUntil = liveUser.bannedUntil;
         res.locals.banReason = liveUser.banReason;
       }
+      res.locals.unreadNotificationsCount = await getUnreadNotificationCount(req.session.userId);
     } catch (e) {}
   }
 
@@ -155,39 +184,41 @@ app.use(async (req, res, next) => {
   next();
 });
 
+import publicRoutes from "./routes/publicRoute.js";
 import authRoutes from "./routes/authRoute.js";
 import postRoutes from "./routes/postRoute.js";
 import profileRoutes from "./routes/profileRoute.js";
 import adminRoutes from "./routes/adminRoute.js";
-import postController from "./controller/postController.js";
+import notificationRoutes from "./routes/notificationRoute.js";
+import isAdmin from "./middleware/adminMiddleware.js";
+import { getUnreadNotificationCount } from "./services/notificationService.js";
 import visitorLogger from "./middleware/visitorLogger.js";
 
-// Visitor logging (before all routes)
-app.use(visitorLogger);
+// ── Public / User / Author Routes ───────────────────────────────────────────
+// Visitor logging applies only to non-admin routes
+app.use((req, res, next) => {
+  if (req.path.startsWith("/admin")) return next();
+  return visitorLogger(req, res, next);
+});
 
-// Routes
-app.get("/", postController.getHomePage);
-app.get("/articles", postController.listArticles);
-
+app.use("/", publicRoutes);
 app.use("/auth", authRoutes);
 app.use("/posts", postRoutes);
 app.use("/profile", profileRoutes);
-app.use("/admin", adminRoutes);
+app.use("/notifications", notificationRoutes);
 
-// Contact Us GET route
-app.get("/contact", (req, res) => {
-  res.render("contact", {
-    title: "Contact Us",
-    submitted: req.query.submitted === "true",
-  });
-});
-
-// Contact Us POST route
-app.post("/contact", (req, res) => {
-  const { fullName, email, subject, message } = req.body;
-  console.log("Contact form submission:", { fullName, email, subject, message });
-  res.redirect("/contact?submitted=true");
-});
+// ── Isolated Admin Routes (Strictly protected + no-store cache headers) ───────
+app.use(
+  "/admin",
+  (req, res, next) => {
+    res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, private");
+    res.setHeader("Pragma", "no-cache");
+    res.setHeader("Expires", "0");
+    next();
+  },
+  isAdmin,
+  adminRoutes
+);
 
 
 

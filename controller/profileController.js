@@ -12,7 +12,10 @@ const saveImageIfBase64 = (imageData, prefix = "avatar") => {
   if (!imageData || typeof imageData !== "string") return null;
   const trimmed = imageData.trim();
   if (!trimmed.startsWith("data:image/")) {
-    return trimmed; // Already a URL or existing file path
+    if (trimmed.startsWith("/uploads/") || /^https?:\/\//i.test(trimmed)) {
+      return trimmed;
+    }
+    return null;
   }
 
   try {
@@ -21,7 +24,10 @@ const saveImageIfBase64 = (imageData, prefix = "avatar") => {
 
     let ext = matches[1].toLowerCase();
     if (ext === "jpeg") ext = "jpg";
-    if (ext === "svg+xml") ext = "svg";
+    // Disallow SVG or executable formats to prevent Stored XSS
+    if (!["jpg", "png", "webp", "gif"].includes(ext)) {
+      return null;
+    }
     const base64Data = matches[2];
     const buffer = Buffer.from(base64Data, "base64");
 
@@ -72,6 +78,7 @@ const showProfile = async (req, res) => {
         wavePhone: true,
         ayaAccountName: true,
         ayaPhone: true,
+        otherPayments: true,
         _count: {
           select: {
             posts: true,
@@ -91,27 +98,39 @@ const showProfile = async (req, res) => {
     const currentUserId = req.session.userId;
     const isOwnProfile = currentUserId === user.id;
 
-    // Aggregate total coffees and MMK for author (readers can see how much coffee author has)
+    // Aggregate total coffees and MMK for author (approved only)
     const allTips = await prisma.coffeeTip.findMany({
-      where: { receiverId: user.id },
+      where: { receiverId: user.id, status: 'APPROVED' },
       select: { amount: true, amountMmk: true },
     });
     const totalReceivedCoffees = allTips.length;
     // The money amount only the author owner can see
     const totalReceivedMmk = isOwnProfile ? allTips.reduce((sum, t) => sum + (t.amountMmk || 0), 0) : null;
 
-    // Only the author can see WHO sent him and WHAT sent him
+    // Only the author can see WHO sent him and WHAT sent him (all payment records: Approved, Pending, Rejected)
     let receivedTips = [];
+    let sentTips = [];
     if (isOwnProfile) {
-      receivedTips = await prisma.coffeeTip.findMany({
-        where: { receiverId: user.id },
-        include: {
-          sender: { select: { id: true, username: true, avatarUrl: true } },
-          post: { select: { id: true, title: true } },
-        },
-        orderBy: { createdAt: "desc" },
-        take: 50,
-      });
+      [receivedTips, sentTips] = await Promise.all([
+        prisma.coffeeTip.findMany({
+          where: { receiverId: user.id },
+          include: {
+            sender: { select: { id: true, username: true, avatarUrl: true } },
+            post: { select: { id: true, title: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        }),
+        prisma.coffeeTip.findMany({
+          where: { senderId: user.id },
+          include: {
+            receiver: { select: { id: true, username: true, avatarUrl: true } },
+            post: { select: { id: true, title: true } },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 50,
+        }),
+      ]);
     }
 
     // Bookmarks of current viewer
@@ -218,6 +237,15 @@ const showProfile = async (req, res) => {
         .filter(Boolean);
     }
 
+    let viewerDonations = [];
+    if (currentUserId && currentUserId !== user.id) {
+      viewerDonations = await prisma.coffeeTip.findMany({
+        where: { senderId: currentUserId, receiverId: user.id },
+        orderBy: { createdAt: "desc" },
+        take: 5,
+      });
+    }
+
     res.render("posts/profile", {
       title: `${user.username}'s Profile`,
       user,
@@ -230,6 +258,8 @@ const showProfile = async (req, res) => {
       totalReceivedCoffees,
       totalReceivedMmk,
       receivedTips,
+      sentTips,
+      viewerDonations,
     });
   } catch (error) {
     console.error("Error in showProfile:", error);
@@ -262,6 +292,7 @@ const showEditProfile = async (req, res) => {
         wavePhone: true,
         ayaAccountName: true,
         ayaPhone: true,
+        otherPayments: true,
       },
     });
 
@@ -368,6 +399,9 @@ const updateProfile = async (req, res) => {
 
     const isCoffeeAccepted = acceptCoffee === 'true' || acceptCoffee === 'on' || acceptCoffee === 'yes' || acceptCoffee === true;
 
+    const trimmedCoffeeUrl = buyMeACoffeeUrl ? buyMeACoffeeUrl.trim() : null;
+    const safeCoffeeUrl = trimmedCoffeeUrl && /^https?:\/\//i.test(trimmedCoffeeUrl) ? trimmedCoffeeUrl : null;
+
     // Update user in database
     const updatedUser = await prisma.user.update({
       where: { id: userId },
@@ -378,7 +412,7 @@ const updateProfile = async (req, res) => {
         phone: trimmedPhone,
         bio: bio ? bio.trim() : null,
         acceptCoffee: isCoffeeAccepted,
-        buyMeACoffeeUrl: buyMeACoffeeUrl ? buyMeACoffeeUrl.trim() : null,
+        buyMeACoffeeUrl: safeCoffeeUrl,
         kbzQrUrl: savedKbzQr,
         kbzAccountName: kbzAccountName ? kbzAccountName.trim() : null,
         kbzPhone: kbzPhone ? kbzPhone.trim() : null,
@@ -405,6 +439,28 @@ const updateProfile = async (req, res) => {
   }
 };
 
+const sanitizeOtherPayments = (raw) => {
+  if (!raw) return null;
+  let arr = raw;
+  if (typeof raw === "string") {
+    try {
+      arr = JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+  if (!Array.isArray(arr)) return null;
+  const cleaned = arr
+    .map((item) => ({
+      provider: typeof item?.provider === "string" ? item.provider.trim().slice(0, 40) : "",
+      accountName: typeof item?.accountName === "string" ? item.accountName.trim().slice(0, 80) : "",
+      phone: typeof item?.phone === "string" ? item.phone.trim().slice(0, 40) : "",
+    }))
+    .filter((item) => item.provider && (item.accountName || item.phone))
+    .slice(0, 12);
+  return cleaned.length > 0 ? JSON.stringify(cleaned) : null;
+};
+
 // POST /profile/coffee-preference - Quick update for author coffee choice and payment methods
 const updateCoffeePreference = async (req, res) => {
   try {
@@ -421,6 +477,7 @@ const updateCoffeePreference = async (req, res) => {
       wavePhone,
       ayaAccountName,
       ayaPhone,
+      otherPayments,
     } = req.body;
 
     const isCoffeeAccepted = acceptCoffee === 'true' || acceptCoffee === true || acceptCoffee === 'on' || acceptCoffee === 'yes';
@@ -436,6 +493,7 @@ const updateCoffeePreference = async (req, res) => {
       if (wavePhone !== undefined) dataToUpdate.wavePhone = wavePhone ? wavePhone.trim() : null;
       if (ayaAccountName !== undefined) dataToUpdate.ayaAccountName = ayaAccountName ? ayaAccountName.trim() : null;
       if (ayaPhone !== undefined) dataToUpdate.ayaPhone = ayaPhone ? ayaPhone.trim() : null;
+      if (otherPayments !== undefined) dataToUpdate.otherPayments = sanitizeOtherPayments(otherPayments);
     }
 
     const updatedUser = await prisma.user.update({

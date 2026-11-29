@@ -24,6 +24,8 @@ model User {
   email     String     @unique
   password  String
   role      Role       @default(USER)
+  authorRequestStatus String @default("NONE") // NONE | PENDING | APPROVED | REJECTED
+  authorRequestedAt   DateTime?
   isBanned  Boolean    @default(false)
   bannedUntil DateTime?
   banReason   String?
@@ -38,6 +40,7 @@ model User {
   wavePhone        String?
   ayaAccountName   String?
   ayaPhone         String?
+  otherPayments    String?    // JSON array of { provider, accountName, phone } for CB Pay, UAB Pay, etc.
   posts     Post[]
   comments  Comment[]
   reactions Reaction[]
@@ -47,6 +50,8 @@ model User {
   followers  Follow[]   @relation("Following")
   sentTips   CoffeeTip[] @relation("SentTips")
   receivedTips CoffeeTip[] @relation("ReceivedTips")
+  notifications      Notification[] @relation("NotificationRecipient")
+  actorNotifications Notification[] @relation("NotificationActor")
 }
 
 enum PostStatus {
@@ -76,22 +81,32 @@ model Post {
   reactions    Reaction[]
   bookmarks    Bookmark[]
   coffeeTips   CoffeeTip[]
+  notifications Notification[]
 }
 
 model CoffeeTip {
-  id         Int      @id @default(autoincrement())
-  amount     Int      @default(1)
-  amountMmk  Int?
-  awardType  String   @default("COFFEE")
-  message    String?
-  postId     Int
-  post       Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
-  senderId   Int?
-  senderName String?
-  sender     User?    @relation("SentTips", fields: [senderId], references: [id], onDelete: SetNull)
-  receiverId Int
-  receiver   User     @relation("ReceivedTips", fields: [receiverId], references: [id], onDelete: Cascade)
-  createdAt  DateTime @default(now())
+  id               Int      @id @default(autoincrement())
+  amount           Int      @default(1)
+  amountMmk        Int?
+  awardType        String   @default("COFFEE")
+  message          String?
+  postId           Int
+  post             Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  senderId         Int?
+  senderName       String?
+  sender           User?    @relation("SentTips", fields: [senderId], references: [id], onDelete: SetNull)
+  receiverId       Int
+  receiver         User     @relation("ReceivedTips", fields: [receiverId], references: [id], onDelete: Cascade)
+  paymentMethod    String?
+  transactionLast6 String?
+  screenshotUrl    String?
+  screenshotHash   String?
+  status           String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  createdAt        DateTime @default(now())
+
+  @@index([transactionLast6])
+  @@index([screenshotHash])
+  @@index([status])
 }
 
 model Category {
@@ -199,4 +214,23 @@ model BlockedIp {
   reason    String?
   blockedBy String?  @default("Admin") // "Admin" | "Firewall Auto-Rule"
   createdAt DateTime @default(now())
+}
+
+model Notification {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  user      User     @relation("NotificationRecipient", fields: [userId], references: [id], onDelete: Cascade)
+  actorId   Int?
+  actor     User?    @relation("NotificationActor", fields: [actorId], references: [id], onDelete: SetNull)
+  type      String   // FOLLOW | LIKE | REPOST | COMMENT | REPLY | COMMENT_LIKE | NEW_POST | COFFEE_SUBMITTED | COFFEE_APPROVED | COFFEE_REJECTED | COFFEE_PENDING_ADMIN | SYSTEM
+  title     String
+  message   String
+  link      String?
+  postId    Int?
+  post      Post?    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, isRead])
+  @@index([userId, createdAt])
 }

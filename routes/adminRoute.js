@@ -15,14 +15,23 @@ router.get('/visitor-activity/:id', adminController.getVisitorActivity);
 
 // Users
 router.get('/users', adminController.getUsers);
+router.post('/users/:id/approve-author', adminController.approveAuthorRequest);
+router.post('/users/:id/reject-author', adminController.rejectAuthorRequest);
+router.post('/users/:id/promote', adminController.promoteToAuthor);
 router.post('/users/:id/ban', adminController.banUser);
 
 // Authors
 router.get('/authors', adminController.getAuthors);
+router.post('/authors/:id/demote', adminController.demoteToUser);
 router.post('/authors/:id/ban', adminController.banUser);
 
 // Posts
 router.get('/posts', adminController.getPosts);
+
+// Donations & Coffee Tips
+router.get('/donations', adminController.getDonations);
+router.post('/donations/:id/approve', adminController.approveDonation);
+router.post('/donations/:id/reject', adminController.rejectDonation);
 
 // Comments
 router.get('/comments', adminController.getComments);

@@ -64,9 +64,9 @@
       text-decoration: none;
       outline: none;
     }
-    .btn-social:focus,
     .btn-social:focus-visible {
-      outline: none;
+      outline: 2px solid var(--green-600);
+      outline-offset: 2px;
     }
     .btn-social:active {
       transform: translateY(0);
@@ -117,54 +117,57 @@
 <body>
   <%- include('../partials/header') %>
 
-  <div class="auth-page">
+  <main id="main-content" class="auth-page">
     <div class="auth-card">
       <div class="auth-card-accent"></div>
 
-      <div class="auth-icon"><i class="bi bi-box-arrow-in-right"></i></div>
+      <div class="auth-icon" aria-hidden="true"><i class="bi bi-box-arrow-in-right"></i></div>
       <h1>Welcome back</h1>
       <p class="auth-subtitle">Sign in to your account to continue</p>
 
       <% if (typeof message !== 'undefined' && message) { %>
-        <div class="flash-msg flash-error"><i class="bi bi-exclamation-circle"></i> <%= message %></div>
+        <div class="flash-msg flash-error" role="alert"><i class="bi bi-exclamation-circle" aria-hidden="true"></i> <%= message %></div>
       <% } %>
 
       <% if (typeof query !== 'undefined' && query && query.error) { %>
-        <div class="flash-msg flash-error">
+        <div class="flash-msg flash-error" role="alert">
           <% if (query.error === 'google_failed') { %>
-            <i class="bi bi-exclamation-circle"></i> Google sign-in failed. Please try again or use email.
+            <i class="bi bi-exclamation-circle" aria-hidden="true"></i> Google sign-in failed. Please try again or use email.
           <% } else if (query.error === 'facebook_failed') { %>
-            <i class="bi bi-exclamation-circle"></i> Facebook sign-in failed. Please try again or use email.
+            <i class="bi bi-exclamation-circle" aria-hidden="true"></i> Facebook sign-in failed. Please try again or use email.
           <% } else if (query.error === 'google_not_configured') { %>
-            <i class="bi bi-gear"></i> Google login is not configured yet. Please add credentials to .env
+            <i class="bi bi-gear" aria-hidden="true"></i> Google login is not configured yet. Please add credentials to .env
           <% } else if (query.error === 'facebook_not_configured') { %>
-            <i class="bi bi-gear"></i> Facebook login is not configured yet. Please add credentials to .env
+            <i class="bi bi-gear" aria-hidden="true"></i> Facebook login is not configured yet. Please add credentials to .env
           <% } else { %>
-            <i class="bi bi-exclamation-circle"></i> Social sign-in failed. Please try again.
+            <i class="bi bi-exclamation-circle" aria-hidden="true"></i> Social sign-in failed. Please try again.
           <% } %>
         </div>
       <% } %>
 
       <form action="/auth/login" method="POST" id="login-form">
+        <% if (typeof returnTo !== 'undefined' && returnTo) { %>
+          <input type="hidden" name="returnTo" value="<%= returnTo %>" />
+        <% } %>
         <div class="form-group">
           <label class="form-label" for="email">Email or Username</label>
-          <input type="text" id="email" name="email" class="form-input" placeholder="user1 or user1@example.com" required />
+          <input type="text" id="email" name="email" class="form-input" placeholder="Enter email" value="<%= (typeof formData !== 'undefined' && formData && formData.email) ? formData.email : '' %>" autocomplete="username" required aria-required="true" />
         </div>
         <div class="form-group">
           <label class="form-label" for="password">Password</label>
-          <input type="password" id="password" name="password" class="form-input" placeholder="••••••••" required />
+          <input type="password" id="password" name="password" class="form-input" placeholder="••••••••" autocomplete="current-password" required aria-required="true" />
         </div>
 
         <!-- Terms and Content Policy Agreement -->
         <div class="terms-group" id="loginTermsGroup">
           <label class="terms-checkbox-label" for="loginTermsCheckbox">
-            <input type="checkbox" id="loginTermsCheckbox" name="terms" value="accepted" class="terms-checkbox" required />
+            <input type="checkbox" id="loginTermsCheckbox" name="terms" value="accepted" class="terms-checkbox" <%= (typeof formData !== 'undefined' && formData && formData.terms) ? 'checked' : '' %> required aria-required="true" />
             <span class="terms-text">
-              I agree to the <a href="javascript:void(0)" onclick="openTermsModal('terms')">Terms & Content Policy</a> and <a href="javascript:void(0)" onclick="openTermsModal('policy')">Privacy Policy</a> (including prohibited words rules & suspension terms) <span class="required-asterisk">*</span>
+              I agree to the <button type="button" class="terms-link-btn" onclick="openTermsModal('terms')">Terms &amp; Content Policy</button> and <button type="button" class="terms-link-btn" onclick="openTermsModal('policy')">Privacy Policy</button> (including prohibited words rules &amp; suspension terms) <span class="required-asterisk" aria-hidden="true">*</span>
             </span>
           </label>
-          <div class="terms-error-msg" id="loginTermsError" style="display: none;">
-            <i class="bi bi-exclamation-circle-fill"></i> Please accept the Terms and Content Policy to proceed with sign in.
+          <div class="terms-error-msg" id="loginTermsError" role="alert" style="display: none;">
+            <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> Please accept the Terms and Content Policy to proceed with sign in.
           </div>
         </div>
 
@@ -203,8 +206,34 @@
         </span>
       </div>
     </div>
-  </div>
+  </main>
 
   <%- include('../partials/terms-policy-modal') %>
+  <script>
+    (function () {
+      const KEY = 'auth_login_draft';
+      const emailEl = document.getElementById('email');
+      const termsEl = document.getElementById('loginTermsCheckbox');
+      if (new URLSearchParams(window.location.search).get('registered') === '1') {
+        try { localStorage.removeItem('auth_register_draft'); } catch (e) {}
+      }
+      try {
+        const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
+        if (emailEl && !emailEl.value && saved.email) emailEl.value = saved.email;
+        if (termsEl && !termsEl.checked && saved.terms) termsEl.checked = true;
+      } catch (e) {}
+
+      const saveDraft = () => {
+        try {
+          localStorage.setItem(KEY, JSON.stringify({
+            email: emailEl ? emailEl.value : '',
+            terms: termsEl ? termsEl.checked : false
+          }));
+        } catch (e) {}
+      };
+      if (emailEl) emailEl.addEventListener('input', saveDraft);
+      if (termsEl) termsEl.addEventListener('change', saveDraft);
+    })();
+  </script>
 </body>
 </html>

@@ -6,14 +6,20 @@ const loginAttempts = new Map();
 const MAX_FAILED_ATTEMPTS = 5;
 const LOCKOUT_DURATION_MS = 15 * 60 * 1000; // 15 minutes
 
+const escapeHtml = (str) =>
+  String(str || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
 /**
- * Get accurate client IP address
+ * Get accurate client IP address.
+ * Relies on Express req.ip (which respects `trust proxy` when configured)
+ * rather than blindly trusting spoofable X-Forwarded-For headers.
  */
 export const getClientIp = (req) => {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (forwarded) {
-    return String(forwarded).split(',')[0].trim();
-  }
   return req.ip || req.socket?.remoteAddress || '127.0.0.1';
 };
 
@@ -122,7 +128,7 @@ export const firewallMiddleware = async (req, res, next) => {
             <div class="icon">🛡️</div>
             <h1>Access Denied by Firewall</h1>
             <p>Your IP address has been flagged for security violations and access to this application is currently blocked by the security firewall rule.</p>
-            <div class="ip-badge">Source IP: ${clientIp}</div>
+            <div class="ip-badge">Source IP: ${escapeHtml(clientIp)}</div>
             <div>
               <a href="mailto:admin@poullsblog.com" class="btn">Contact Administrator</a>
             </div>
@@ -137,7 +143,12 @@ export const firewallMiddleware = async (req, res, next) => {
 
   // 2. WAF Threat Inspection on query params
   const queryString = req.url.includes('?') ? req.url.split('?')[1] : '';
-  const decodedQuery = decodeURIComponent(queryString || '');
+  let decodedQuery = '';
+  try {
+    decodedQuery = decodeURIComponent(queryString || '');
+  } catch (_) {
+    decodedQuery = queryString || '';
+  }
 
   let threatDetected = null;
   if (SQLI_PATTERN.test(decodedQuery)) {

@@ -12,7 +12,7 @@
     </div>
     <div class="smashing-author-info">
       <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="smashing-author-name">
-        <%= post.author ? post.author.username : 'Author' %>
+        <%= post.author ? formatName(post.author.username, 'Author') : 'Author' %>
       </a>
       <span class="smashing-wrote">wrote</span>
     </div>

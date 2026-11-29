@@ -615,21 +615,39 @@ async function openGlobalCoffeeModal(postId, event) {
     event.preventDefault();
   }
 
-  // Without login you cannot buy a coffee -> redirect to login
-  if (typeof window.__isUserLoggedIn !== 'undefined' && !window.__isUserLoggedIn) {
-    window.location.href = '/auth/login';
+  const pageModal = document.getElementById('coffeeModal');
+
+  // Must be logged in to buy a coffee -> redirect to login page and return to #coffee after login
+  if (!window.__isUserLoggedIn) {
+    const targetUrl = (!pageModal && postId)
+      ? `/posts/${postId}#coffee`
+      : (window.location.pathname + window.location.search + '#coffee');
+    window.location.href = '/auth/login?returnTo=' + encodeURIComponent(targetUrl);
     return;
   }
 
-  // If a post-specific coffee modal exists on this page (e.g. show.ejs for this post), use it
-  const pageModal = document.getElementById('coffeeModal');
-  if (pageModal && window.__currentPostDetailId == postId) {
+  // If a coffee modal exists on this page (e.g. show.ejs or profile.ejs), open it directly!
+  if (pageModal) {
+    if (postId) {
+      window.__currentCoffeeTargetPostId = postId;
+    }
+    const formView = document.getElementById('coffeeModalFormView');
+    const thankYouView = document.getElementById('coffeeModalThankYouView');
+    if (formView) formView.style.display = '';
+    if (thankYouView) thankYouView.style.display = 'none';
+
+    if (typeof goToCoffeeStep === 'function') goToCoffeeStep(1);
+
     pageModal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
     return;
   }
 
-  // Otherwise, create or show the dynamic global modal that works on Home feed, Articles, etc.
+  // Navigate to the article's payment verification section if on another page
+  if (postId) {
+    window.location.href = `/posts/${postId}#coffee`;
+    return;
+  }
   let modal = document.getElementById('globalUniversalCoffeeModal');
   if (!modal) {
     modal = document.createElement('div');
@@ -745,7 +763,15 @@ async function openGlobalCoffeeModal(postId, event) {
             </div>
           ` : ''}
 
-          ${(author.kbzPhone || author.wavePhone || author.ayaPhone) ? `
+          ${(() => {
+            let otherPayList = [];
+            try {
+              if (author.otherPayments) {
+                const p = typeof author.otherPayments === 'string' ? JSON.parse(author.otherPayments) : author.otherPayments;
+                if (Array.isArray(p)) otherPayList = p;
+              }
+            } catch (e) {}
+            return (author.kbzPhone || author.wavePhone || author.ayaPhone || otherPayList.length > 0) ? `
             <div style="margin-bottom: 6px;">
               <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; display: flex; align-items: center; gap: 5px;">
                 <i class="bi bi-wallet2"></i> Choose a payment method:
@@ -849,6 +875,35 @@ async function openGlobalCoffeeModal(postId, event) {
                     </div>
                   </div>
                 ` : ''}
+                ${otherPayList.map(op => `
+                  <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 1px 3px rgba(15,23,42,0.03);">
+                    <div style="display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1;">
+                      <div style="width: 34px; height: 34px; border-radius: 9px; background: #0f172a; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.9rem; flex-shrink: 0;">
+                        ${String(op.provider || 'P').charAt(0).toUpperCase()}
+                      </div>
+                      <div style="min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px;">
+                        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow: hidden;">
+                          <span style="font-size: 0.84rem; font-weight: 800; color: #0f172a; white-space: nowrap;">${op.provider || 'Other Pay'}</span>
+                          ${op.accountName ? `
+                            <span style="font-size: 0.72rem; font-weight: 600; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 7px; border-radius: 50px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;" title="${op.accountName}">
+                              ${op.accountName}
+                            </span>
+                          ` : ''}
+                        </div>
+                        <div style="font-size: 0.86rem; font-weight: 700; color: #334155; font-family: ui-monospace, monospace; letter-spacing: 0.02em;">
+                          ${op.phone || ''}
+                        </div>
+                      </div>
+                    </div>
+                    ${op.phone ? `
+                      <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                        <button type="button" onclick="copyKbzPhoneGlobal('${op.phone}', this)" style="font-size: 0.74rem; font-weight: 700; background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; height: 32px; min-width: 66px; padding: 0 12px; border-radius: 50px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; transition: all 0.15s;">
+                          Copy
+                        </button>
+                      </div>
+                    ` : ''}
+                  </div>
+                `).join('')}
               </div>
             </div>
           ` : (!hasKbz ? `
@@ -861,7 +916,8 @@ async function openGlobalCoffeeModal(postId, event) {
                 Send a gift award and leave your appreciation note on their post below.
               </p>
             </div>
-          ` : '')}
+          ` : '');
+          })()}
         `}
       </div>
 

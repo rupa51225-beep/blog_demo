@@ -1,0 +1,398 @@
+<%- include('layout-top') %>
+
+<% if (typeof successMsg !== 'undefined' && successMsg) { %>
+  <div class="adm-alert adm-alert-success">
+    <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> <%= successMsg %></span>
+    <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+  </div>
+<% } %>
+
+<!-- ── STATS ROW ── -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 14px; margin-bottom: 20px;">
+  
+  <div class="adm-card" style="padding: 18px 20px; display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #f59e0b; margin-bottom: 4px;">Pending Verification</div>
+      <div style="font-size: 1.6rem; font-weight: 800; color: var(--admin-text);"><%= pendingCount %></div>
+    </div>
+    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(245,158,11,0.12); color: #f59e0b; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+      <i class="bi bi-clock-history"></i>
+    </div>
+  </div>
+
+  <div class="adm-card" style="padding: 18px 20px; display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--admin-green); margin-bottom: 4px;">Approved Donations</div>
+      <div style="font-size: 1.6rem; font-weight: 800; color: var(--admin-text);"><%= approvedCount %></div>
+    </div>
+    <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--admin-green-dim); color: var(--admin-green); display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+      <i class="bi bi-check2-circle"></i>
+    </div>
+  </div>
+
+  <div class="adm-card" style="padding: 18px 20px; display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #38bdf8; margin-bottom: 4px;">Approved Total MMK</div>
+      <div style="font-size: 1.45rem; font-weight: 800; color: #10b981; font-family: monospace;"><%= Number(totalApprovedMmk).toLocaleString() %> Ks</div>
+    </div>
+    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(56,189,248,0.12); color: #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+      <i class="bi bi-cash-stack"></i>
+    </div>
+  </div>
+
+  <div class="adm-card" style="padding: 18px 20px; display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--admin-red); margin-bottom: 4px;">Rejected Slips</div>
+      <div style="font-size: 1.6rem; font-weight: 800; color: var(--admin-text);"><%= rejectedCount %></div>
+    </div>
+    <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--admin-red-dim); color: var(--admin-red); display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+      <i class="bi bi-x-circle"></i>
+    </div>
+  </div>
+
+</div>
+
+<!-- ── MAIN CONTENT CARD ── -->
+<div class="adm-card">
+  <div class="adm-card-header" style="flex-wrap: wrap; gap: 12px;">
+    <div style="display: flex; align-items: center; gap: 8px;">
+      <span class="adm-card-title"><i class="bi bi-cup-hot-fill" style="color:#f59e0b;"></i> Coffee & Reader Donations</span>
+      <span class="badge badge-gray"><%= filteredCount %> Results</span>
+    </div>
+
+    <!-- Status Tabs -->
+    <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+      <a href="/admin/donations?status=all<%= searchQuery ? '&search=' + encodeURIComponent(searchQuery) : '' %>" 
+         class="adm-btn <%= currentStatus === 'all' ? 'adm-btn-green' : 'adm-btn-ghost' %>" style="padding: 5px 12px; font-size: 0.78rem;">
+        All (<%= totalCount %>)
+      </a>
+      <a href="/admin/donations?status=pending<%= searchQuery ? '&search=' + encodeURIComponent(searchQuery) : '' %>" 
+         class="adm-btn <%= currentStatus === 'pending' ? 'adm-btn-danger' : 'adm-btn-ghost' %>" style="padding: 5px 12px; font-size: 0.78rem; position: relative;">
+        Pending (<%= pendingCount %>)
+        <% if (pendingCount > 0) { %>
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: #f59e0b; display: inline-block; margin-left: 4px;"></span>
+        <% } %>
+      </a>
+      <a href="/admin/donations?status=approved<%= searchQuery ? '&search=' + encodeURIComponent(searchQuery) : '' %>" 
+         class="adm-btn <%= currentStatus === 'approved' ? 'adm-btn-green' : 'adm-btn-ghost' %>" style="padding: 5px 12px; font-size: 0.78rem;">
+        Approved (<%= approvedCount %>)
+      </a>
+      <a href="/admin/donations?status=rejected<%= searchQuery ? '&search=' + encodeURIComponent(searchQuery) : '' %>" 
+         class="adm-btn <%= currentStatus === 'rejected' ? 'adm-btn-danger' : 'adm-btn-ghost' %>" style="padding: 5px 12px; font-size: 0.78rem;">
+        Rejected (<%= rejectedCount %>)
+      </a>
+    </div>
+  </div>
+
+  <!-- Search Toolbar -->
+  <form method="GET" action="/admin/donations" class="tb-toolbar">
+    <input type="hidden" name="status" value="<%= currentStatus %>" />
+    <div class="tb-search-wrap">
+      <i class="bi bi-search"></i>
+      <input
+        type="text"
+        name="search"
+        class="tb-search"
+        placeholder="Search by 6-digit Tx ID, donor, or author…"
+        value="<%= typeof searchQuery !== 'undefined' ? searchQuery : '' %>"
+        autocomplete="off"
+      />
+    </div>
+
+    <button type="submit" class="tb-btn tb-btn-green">
+      <i class="bi bi-search"></i> Search
+    </button>
+    <% if (searchQuery) { %>
+      <a href="/admin/donations?status=<%= currentStatus %>" class="tb-clear">
+        <i class="bi bi-x-circle"></i> Clear
+      </a>
+    <% } %>
+  </form>
+
+  <!-- Table -->
+  <div class="adm-table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Date & Time</th>
+          <th>Donor</th>
+          <th>Author (Receiver)</th>
+          <th>Post</th>
+          <th>Payment & 6-Digit ID</th>
+          <th>Image</th>
+          <th>Amount</th>
+          <th>Status</th>
+          <th style="text-align: right;">Admin Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% if (!donations || donations.length === 0) { %>
+          <tr>
+            <td colspan="9" style="text-align: center; padding: 36px 16px; color: var(--admin-muted);">
+              <div style="font-size: 2.2rem; margin-bottom: 8px;">☕</div>
+              <div style="font-weight: 700; font-size: 1rem; color: var(--admin-text);">No donations found</div>
+              <div style="font-size: 0.82rem; margin-top: 4px;">There are no donations matching the current filter.</div>
+            </td>
+          </tr>
+        <% } else { %>
+          <% donations.forEach(function(d) { %>
+            <tr>
+              <!-- Date -->
+              <td style="white-space: nowrap; font-size: 0.78rem; color: var(--admin-muted);">
+                <div style="font-weight: 600; color: var(--admin-text);"><%= new Date(d.createdAt).toLocaleDateString() %></div>
+                <div><%= new Date(d.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) %></div>
+              </td>
+
+              <!-- Donor -->
+              <td>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <div style="width: 32px; height: 32px; border-radius: 8px; background: #334155; color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 0.85rem; flex-shrink: 0; overflow: hidden;">
+                    <% if (d.sender && d.sender.avatarUrl) { %>
+                      <img src="<%= d.sender.avatarUrl %>" alt="" style="width: 100%; height: 100%; object-fit: cover;" />
+                    <% } else { %>
+                      <%= (d.senderName || 'S').charAt(0).toUpperCase() %>
+                    <% } %>
+                  </div>
+                  <div>
+                    <div style="font-weight: 700; font-size: 0.85rem;"><%= d.senderName || (d.sender ? d.sender.username : 'Anonymous') %></div>
+                    <% if (d.sender && d.sender.email) { %>
+                      <div style="font-size: 0.72rem; color: var(--admin-muted);"><%= d.sender.email %></div>
+                    <% } %>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Receiver (Author) -->
+              <td>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                  <div style="width: 30px; height: 30px; border-radius: 8px; background: var(--admin-green-dim); color: var(--admin-green); display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 0.82rem; flex-shrink: 0;">
+                    <%= d.receiver ? d.receiver.username.charAt(0).toUpperCase() : 'A' %>
+                  </div>
+                  <div>
+                    <div style="font-weight: 700; font-size: 0.85rem;"><%= d.receiver ? d.receiver.username : 'Author' %></div>
+                    <div style="font-size: 0.72rem; color: var(--admin-muted); font-family: monospace;">
+                      <%= d.receiver ? (d.receiver.kbzPhone || d.receiver.wavePhone || d.receiver.ayaPhone || '') : '' %>
+                    </div>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Post -->
+              <td style="max-width: 180px;">
+                <% if (d.post) { %>
+                  <a href="/posts/<%= d.postId %>" target="_blank" rel="noopener" style="color: var(--admin-text); text-decoration: none; font-weight: 600; font-size: 0.82rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;" title="<%= d.post.title %>">
+                    <%= d.post.title %> <i class="bi bi-box-arrow-up-right" style="font-size: 0.7rem; color: var(--admin-muted);"></i>
+                  </a>
+                <% } else { %>
+                  <span style="color: var(--admin-muted); font-size: 0.8rem;">(Deleted Post)</span>
+                <% } %>
+              </td>
+
+              <!-- Payment & 6-Digit ID -->
+              <td>
+                <div style="display: flex; flex-direction: column; gap: 3px;">
+                  <div>
+                    <% if (d.paymentMethod === 'KPAY') { %>
+                      <span class="badge" style="background: rgba(0,75,155,0.18); color: #38bdf8; border: 1px solid rgba(0,75,155,0.35);">
+                        KBZPay
+                      </span>
+                    <% } else if (d.paymentMethod === 'WAVE') { %>
+                      <span class="badge" style="background: rgba(253,200,47,0.18); color: #facc15; border: 1px solid rgba(253,200,47,0.35);">
+                        WavePay
+                      </span>
+                    <% } else if (d.paymentMethod === 'AYAPAY') { %>
+                      <span class="badge" style="background: rgba(237,28,36,0.18); color: #f87171; border: 1px solid rgba(237,28,36,0.35);">
+                        AYAPay
+                      </span>
+                    <% } else { %>
+                      <span class="badge badge-gray"><%= d.paymentMethod || 'DIRECT' %></span>
+                    <% } %>
+                  </div>
+                  <div style="font-family: monospace; font-size: 0.95rem; font-weight: 900; color: #ef4444; letter-spacing: 0.5px;">
+                    <%= d.transactionLast6 || '------' %>
+                  </div>
+                </div>
+              </td>
+
+              <!-- Image (Receipt Screenshot) -->
+              <td>
+                <% if (d.screenshotUrl) { %>
+                  <button
+                    type="button"
+                    data-url="<%= d.screenshotUrl %>"
+                    data-tx="<%= d.transactionLast6 || '------' %>"
+                    data-donor="<%= d.senderName || (d.sender ? d.sender.username : 'Donor') %>"
+                    data-method="<%= d.paymentMethod || 'Payment' %>"
+                    onclick="openAdminProofFromEl(this)"
+                    style="display: inline-flex; align-items: center; gap: 8px; cursor: pointer; background: rgba(22,163,74,0.06); padding: 4px 8px 4px 4px; border-radius: 10px; border: 1px solid rgba(22,163,74,0.28); color: inherit; transition: border-color 0.15s;"
+                    title="Click to inspect full receipt screenshot"
+                  >
+                    <img
+                      src="<%= d.screenshotUrl %>"
+                      alt="Receipt Screenshot"
+                      style="width: 52px; height: 52px; border-radius: 8px; object-fit: cover; border: 1px solid var(--admin-border); background: #f8fafc; display: block;"
+                    />
+                    <span style="display: inline-flex; flex-direction: column; align-items: flex-start; gap: 2px;">
+                      <span style="font-size: 0.74rem; font-weight: 700; color: var(--admin-green); display: inline-flex; align-items: center; gap: 4px;">
+                        <i class="bi bi-zoom-in"></i> View
+                      </span>
+                      <span style="font-size: 0.66rem; color: var(--admin-muted);">Slip</span>
+                    </span>
+                  </button>
+                <% } else { %>
+                  <div style="display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 9px; border: 1px dashed var(--admin-border); color: var(--admin-muted); font-size: 0.74rem;">
+                    <i class="bi bi-image" style="font-size: 0.9rem; opacity: 0.7;"></i>
+                    <span>No image</span>
+                  </div>
+                <% } %>
+              </td>
+
+              <!-- Amount & Category -->
+              <td>
+                <div style="font-weight: 800; font-size: 0.9rem; color: #10b981; font-family: monospace;">
+                  <%= Number(d.amountMmk || 2000).toLocaleString() %> Ks
+                </div>
+                <div style="font-size: 0.72rem; color: var(--admin-muted); font-weight: 600;">
+                  <%= d.awardType || 'COFFEE' %>
+                </div>
+              </td>
+
+              <!-- Status -->
+              <td>
+                <% if (d.status === 'PENDING') { %>
+                  <span class="badge" style="background: rgba(245,158,11,0.15); color: #f59e0b; border: 1px solid rgba(245,158,11,0.3);">
+                    <i class="bi bi-clock-history"></i> Pending
+                  </span>
+                <% } else if (d.status === 'APPROVED') { %>
+                  <span class="badge badge-green">
+                    <i class="bi bi-check-circle-fill"></i> Approved
+                  </span>
+                <% } else if (d.status === 'REJECTED') { %>
+                  <span class="badge badge-red">
+                    <i class="bi bi-x-circle-fill"></i> Rejected
+                  </span>
+                <% } else { %>
+                  <span class="badge badge-gray"><%= d.status %></span>
+                <% } %>
+              </td>
+
+              <!-- Action Buttons -->
+              <td style="text-align: right; white-space: nowrap;">
+                <div style="display: inline-flex; gap: 6px; align-items: center;">
+                  <% if (d.status === 'PENDING') { %>
+                    <form method="POST" action="/admin/donations/<%= d.id %>/approve" style="display: inline;">
+                      <button type="submit" class="adm-btn adm-btn-green" style="padding: 5px 12px; font-size: 0.76rem;" title="Approve Donation">
+                        <i class="bi bi-check-lg"></i> Approve
+                      </button>
+                    </form>
+                    <form method="POST" action="/admin/donations/<%= d.id %>/reject" style="display: inline;">
+                      <button type="submit" class="adm-btn adm-btn-danger" style="padding: 5px 12px; font-size: 0.76rem;" title="Reject Slip">
+                        <i class="bi bi-x-lg"></i> Reject
+                      </button>
+                    </form>
+                  <% } else if (d.status === 'APPROVED') { %>
+                    <form method="POST" action="/admin/donations/<%= d.id %>/reject" style="display: inline;">
+                      <button type="submit" class="adm-btn adm-btn-ghost" style="padding: 5px 10px; font-size: 0.74rem;" title="Revoke Approval">
+                        <i class="bi bi-arrow-counterclockwise"></i> Revoke
+                      </button>
+                    </form>
+                  <% } else if (d.status === 'REJECTED') { %>
+                    <form method="POST" action="/admin/donations/<%= d.id %>/approve" style="display: inline;">
+                      <button type="submit" class="adm-btn adm-btn-ghost" style="padding: 5px 10px; font-size: 0.74rem; color: var(--admin-green);" title="Approve">
+                        <i class="bi bi-check2"></i> Re-approve
+                      </button>
+                    </form>
+                  <% } %>
+                </div>
+              </td>
+            </tr>
+          <% }); %>
+        <% } %>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- Screenshot Proof Lightbox Modal -->
+<div id="adminProofLightboxModal" style="display: none; position: fixed; inset: 0; z-index: 999999; align-items: center; justify-content: center; padding: 16px;">
+  <div onclick="closeAdminProofModal()" style="position: absolute; inset: 0; background: rgba(0, 0, 0, 0.72); backdrop-filter: blur(6px);"></div>
+  <div role="dialog" aria-modal="true" aria-labelledby="adminProofModalTitle" style="position: relative; background: var(--admin-surface); border: 1px solid var(--admin-border); border-radius: 16px; width: 100%; max-width: 480px; max-height: 90vh; display: flex; flex-direction: column; overflow: hidden; color: var(--admin-text); z-index: 2; box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);">
+
+    <!-- Header -->
+    <div style="display: flex; justify-content: space-between; align-items: center; padding: 16px 20px; border-bottom: 1px solid var(--admin-border); background: var(--admin-surface);">
+      <div style="display: flex; align-items: center; gap: 12px; text-align: left;">
+        <div style="width: 38px; height: 38px; border-radius: 10px; background: rgba(22, 163, 74, 0.14); color: var(--admin-green); display: flex; align-items: center; justify-content: center; font-size: 1.1rem; flex-shrink: 0;">
+          <i class="bi bi-receipt-cutoff"></i>
+        </div>
+        <div>
+          <h3 id="adminProofModalTitle" style="margin: 0; font-size: 1rem; font-weight: 700; color: var(--admin-text); line-height: 1.25;">Receipt Verification</h3>
+          <p id="adminProofModalSub" style="margin: 2px 0 0; font-size: 0.78rem; color: var(--admin-muted);">Transaction slip check</p>
+        </div>
+      </div>
+      <button type="button" onclick="closeAdminProofModal()" aria-label="Close modal" style="width: 32px; height: 32px; border-radius: 8px; background: var(--admin-surface2); border: 1px solid var(--admin-border); color: var(--admin-muted); font-size: 1.15rem; cursor: pointer; display: flex; align-items: center; justify-content: center; line-height: 1; transition: all 0.15s;">&times;</button>
+    </div>
+
+    <!-- Body -->
+    <div style="padding: 18px 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 14px;">
+      <!-- 6-digit match highlight banner -->
+      <div style="background: var(--admin-surface2); border: 1px solid var(--admin-border); border-radius: 10px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+        <span style="font-size: 0.8rem; font-weight: 600; color: var(--admin-muted);">Transaction Last 6 Digits</span>
+        <span id="adminProofModalTxDigits" style="font-size: 1.15rem; font-weight: 800; color: #ef4444; background: rgba(239, 68, 68, 0.12); border: 1px solid rgba(239, 68, 68, 0.28); padding: 3px 10px; border-radius: 7px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 1.5px;">549771</span>
+      </div>
+
+      <!-- Receipt Image -->
+      <div style="background: var(--admin-surface2); border: 1px solid var(--admin-border); border-radius: 12px; padding: 12px; display: flex; align-items: center; justify-content: center; max-height: 56vh; overflow: hidden;">
+        <img id="adminProofModalImg" src="" alt="Transaction Receipt" style="max-width: 100%; max-height: 50vh; object-fit: contain; border-radius: 8px; box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);" />
+      </div>
+    </div>
+
+    <!-- Footer -->
+    <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 14px 20px; border-top: 1px solid var(--admin-border); background: var(--admin-surface2);">
+      <a id="adminProofModalDownload" href="" download class="adm-btn adm-btn-ghost" style="text-decoration: none; display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; border-radius: 8px; font-size: 0.82rem; font-weight: 600;">
+        <i class="bi bi-download"></i> Download Image
+      </a>
+      <button type="button" onclick="closeAdminProofModal()" class="adm-btn adm-btn-green" style="padding: 8px 18px; border-radius: 8px; font-size: 0.82rem; font-weight: 700;">
+        Done Inspecting
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  function openAdminProofFromEl(el) {
+    if (!el) return;
+    openAdminProofModal(
+      el.getAttribute('data-url'),
+      el.getAttribute('data-tx'),
+      el.getAttribute('data-donor'),
+      el.getAttribute('data-method')
+    );
+  }
+
+  function openAdminProofModal(url, txDigits, donor, method) {
+    const modal = document.getElementById('adminProofLightboxModal');
+    const img = document.getElementById('adminProofModalImg');
+    const title = document.getElementById('adminProofModalTitle');
+    const sub = document.getElementById('adminProofModalSub');
+    const txEl = document.getElementById('adminProofModalTxDigits');
+    const dl = document.getElementById('adminProofModalDownload');
+
+    if (img) img.src = url || '';
+    if (dl) dl.href = url || '';
+    if (txEl) txEl.textContent = txDigits || '------';
+    if (title) title.textContent = (method || 'Payment') + ' Receipt Proof';
+    if (sub) sub.textContent = 'Submitted by ' + (donor || 'Donor');
+    if (modal) modal.style.display = 'flex';
+  }
+
+  function closeAdminProofModal() {
+    const modal = document.getElementById('adminProofLightboxModal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape') closeAdminProofModal();
+  });
+</script>
+
+<%- include('layout-bottom') %>

@@ -3,16 +3,131 @@ import { publishScheduledPosts } from "../lib/scheduler.js";
 import { scanPost, calculateBanDurationMonths, getBanExpiryDate, formatBanDuration } from "../lib/contentFilter.js";
 import fs from "fs";
 import path from "path";
+import crypto from "crypto";
 import { fileURLToPath } from "url";
+import sanitizeHtml from "sanitize-html";
+import Tesseract from "tesseract.js";
+import { createNotification, notifyFollowersOfPost, notifyAdmins } from "../services/notificationService.js";
+
+const cleanPostHtml = (dirtyHtml) => {
+    if (!dirtyHtml || typeof dirtyHtml !== "string") return "";
+    return sanitizeHtml(dirtyHtml, {
+        allowedTags: sanitizeHtml.defaults.allowedTags.concat([
+            "img", "h1", "h2", "h3", "h4", "h5", "h6", "span", "code", "pre", "blockquote", "figure", "figcaption", "u", "s", "mark", "hr"
+        ]),
+        allowedAttributes: {
+            ...sanitizeHtml.defaults.allowedAttributes,
+            "*": ["class", "id", "style"],
+            img: ["src", "alt", "title", "width", "height", "loading"],
+            a: ["href", "name", "target", "rel"]
+        },
+        allowedSchemes: ["http", "https", "mailto"],
+        allowedSchemesByTag: {
+            img: ["http", "https", "data"]
+        },
+        transformTags: {
+            a: sanitizeHtml.simpleTransform("a", { rel: "noopener noreferrer" }),
+            img: (tagName, attribs) => {
+                // Block SVG / non-raster data URIs inside <img> to prevent Stored XSS
+                if (attribs.src && /^data:/i.test(attribs.src) && !/^data:image\/(png|jpe?g|gif|webp);base64,/i.test(attribs.src)) {
+                    delete attribs.src;
+                }
+                return { tagName, attribs };
+            }
+        }
+    });
+};
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
+
+// Helper to save receipt screenshot and calculate SHA-256 hash for duplicate prevention
+const processReceiptScreenshot = async (imageData) => {
+    if (!imageData || typeof imageData !== "string") return null;
+    const trimmed = imageData.trim();
+    if (!trimmed.startsWith("data:image/")) return null;
+
+    try {
+        const matches = trimmed.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+        if (!matches || matches.length !== 3) return null;
+
+        let ext = matches[1].toLowerCase();
+        if (ext === "jpeg") ext = "jpg";
+        if (!["jpg", "png", "webp", "gif"].includes(ext)) {
+            return null;
+        }
+
+        const buffer = Buffer.from(matches[2], "base64");
+        const hash = crypto.createHash("sha256").update(buffer).digest("hex");
+
+        const uploadsDir = path.join(__dirname, "../public/uploads/receipts");
+        if (!fs.existsSync(uploadsDir)) {
+            fs.mkdirSync(uploadsDir, { recursive: true });
+        }
+
+        const fileName = `receipt-${Date.now()}-${Math.floor(Math.random() * 100000)}.${ext}`;
+        const filePath = path.join(uploadsDir, fileName);
+        fs.writeFileSync(filePath, buffer);
+
+        return {
+            url: `/uploads/receipts/${fileName}`,
+            buffer,
+            hash
+        };
+    } catch (err) {
+        console.error("Error processing receipt screenshot:", err);
+        return null;
+    }
+};
+
+// Helper to verify that the entered 6 digits match the text extracted from the screenshot
+const verifyDigitsWithOCR = async (imageBuffer, digits) => {
+    if (!imageBuffer || !digits) return { matched: false };
+    const cleanDigits = String(digits).trim();
+    try {
+        const result = await Tesseract.recognize(imageBuffer, "eng");
+        const rawText = (result && result.data && result.data.text) ? result.data.text : "";
+
+        // Direct match
+        if (rawText.includes(cleanDigits)) {
+            return { matched: true, detectedText: rawText };
+        }
+
+        // Match within continuous digits
+        const digitsOnlyStream = rawText.replace(/\D/g, "");
+        if (digitsOnlyStream.includes(cleanDigits)) {
+            return { matched: true, detectedText: rawText };
+        }
+
+        // Match with OCR normalization
+        const normalizedDigits = rawText
+            .replace(/[Oo]/g, "0")
+            .replace(/[Il|]/g, "1")
+            .replace(/[Zz]/g, "2")
+            .replace(/[Ss]/g, "5")
+            .replace(/[Bb]/g, "8")
+            .replace(/\D/g, "");
+
+        if (normalizedDigits.includes(cleanDigits)) {
+            return { matched: true, detectedText: rawText };
+        }
+
+        return { matched: false, detectedText: rawText };
+    } catch (err) {
+        console.error("OCR recognition error:", err.message);
+        // Fallback gracefully if OCR engine encounters a system error
+        return { matched: true, warning: err.message };
+    }
+};
 
 const saveImageIfBase64 = (imageData) => {
     if (!imageData || typeof imageData !== "string") return null;
     const trimmed = imageData.trim();
     if (!trimmed.startsWith("data:image/")) {
-        return trimmed; // Already a URL or existing file path
+        if (trimmed.startsWith("/uploads/") || /^https?:\/\//i.test(trimmed)) {
+            return trimmed;
+        }
+        return null;
     }
 
     try {
@@ -21,7 +136,10 @@ const saveImageIfBase64 = (imageData) => {
 
         let ext = matches[1].toLowerCase();
         if (ext === "jpeg") ext = "jpg";
-        if (ext === "svg+xml") ext = "svg";
+        // Disallow SVG or executable formats to prevent Stored XSS
+        if (!["jpg", "png", "webp", "gif"].includes(ext)) {
+            return null;
+        }
         const base64Data = matches[2];
         const buffer = Buffer.from(base64Data, "base64");
 
@@ -368,7 +486,7 @@ const resolveTags = async (tagsInput) => {
 
 
 const createPost = async (req, res) => {
-    const { title, content, categoryId, featureImage, tags, scheduledAt, publishMode } = req.body;
+    const { title, content, categoryId, featureImage, tags, scheduledAt, scheduledAtIso, publishMode } = req.body;
     const authorId = req.session.userId;
     if (!authorId) {
         return res.redirect("/auth/login");
@@ -409,8 +527,9 @@ const createPost = async (req, res) => {
     let scheduledAtDate = null;
     let initialCreatedAt = new Date();
 
-    if (publishMode === 'schedule' && scheduledAt && scheduledAt.trim() !== '') {
-        const parsed = new Date(scheduledAt);
+    const rawScheduledAt = (scheduledAtIso && scheduledAtIso.trim() !== '') ? scheduledAtIso : scheduledAt;
+    if (publishMode === 'schedule' && rawScheduledAt && rawScheduledAt.trim() !== '') {
+        const parsed = new Date(rawScheduledAt.trim().includes(' ') ? rawScheduledAt.trim().replace(' ', 'T') : rawScheduledAt);
         if (!isNaN(parsed.getTime())) {
             scheduledAtDate = parsed;
             status = 'SCHEDULED';
@@ -453,7 +572,7 @@ const createPost = async (req, res) => {
     const post = await prisma.post.create({
         data: {
             title,
-            content,
+            content: cleanPostHtml(content),
             authorId,
             categoryId: categoryId ? parseInt(categoryId) : null,
             featureImage: savedImagePath || null,
@@ -463,8 +582,20 @@ const createPost = async (req, res) => {
             isFlagged,
             flagReason,
             ...(tagConnect.length > 0 ? { tags: { connect: tagConnect } } : {})
+        },
+        include: {
+            author: { select: { username: true } }
         }
     });
+
+    if (post.status === "PUBLISHED" && !post.isFlagged) {
+        await notifyFollowersOfPost({
+            authorId,
+            authorName: post.author?.username || req.session.username || "An author",
+            postId: post.id,
+            postTitle: post.title
+        });
+    }
 
     res.redirect("/profile/" + authorId + redirectNotice);
 }
@@ -516,7 +647,7 @@ const showPost = async (req, res) => {
     // If not published, only the author or an admin can preview it
     if (post.status !== 'PUBLISHED') {
         const isAuthor = req.session.userId && req.session.userId === post.authorId;
-        const isAdmin = req.session.userRole === 'ADMIN';
+        const isAdmin = req.session.role === 'ADMIN';
         if (!isAuthor && !isAdmin) {
             return res.status(404).send("Post not found");
         }
@@ -632,7 +763,12 @@ const showPost = async (req, res) => {
         where: { postId: post.id }
     });
 
-    const totalCoffees = (post.coffeeTips || []).length;
+    const totalCoffees = (post.coffeeTips || []).filter(t => !t.status || t.status === 'APPROVED').length;
+
+    const userDonations = currentUserId ? await prisma.coffeeTip.findMany({
+        where: { postId: post.id, senderId: currentUserId },
+        orderBy: { createdAt: "desc" }
+    }) : [];
 
     const enrichedPost = enrichPost(post, currentUserId, new Set(isBookmarked ? [post.id] : []));
     enrichedPost.isBookmarked = isBookmarked;
@@ -651,6 +787,7 @@ const showPost = async (req, res) => {
         latestRelatedPosts,
         totalCommentsCount,
         totalCoffees,
+        userDonations,
     });
 }
 const showEditForm = async (req, res) => {
@@ -744,7 +881,7 @@ const updatePost = async (req, res) => {
         where: { id: postId },
         data: {
             title,
-            content,
+            content: cleanPostHtml(content),
             categoryId: categoryId ? parseInt(categoryId) : null,
             featureImage: savedImagePath || null,
             status,
@@ -784,6 +921,20 @@ const toggleFollow = async (req, res) => {
             data: { followerId: currentUserId, followingId: targetUserId },
         });
         isFollowing = true;
+
+        const actor = await prisma.user.findUnique({
+            where: { id: currentUserId },
+            select: { username: true },
+        });
+        const actorName = actor?.username || req.session.username || "Someone";
+        await createNotification({
+            userId: targetUserId,
+            actorId: currentUserId,
+            type: "FOLLOW",
+            title: "New follower",
+            message: `${actorName} started following you`,
+            link: `/profile/${currentUserId}`,
+        });
     }
 
     const followersCount = await prisma.follow.count({
@@ -826,6 +977,23 @@ const toggleReaction = async (req, res) => {
                 data: { postId, authorId: currentUserId, type: "LIKE", count: 1 },
             });
             userClapCount = created.count;
+
+            const [targetPost, actor] = await Promise.all([
+                prisma.post.findUnique({ where: { id: postId }, select: { authorId: true, title: true } }),
+                prisma.user.findUnique({ where: { id: currentUserId }, select: { username: true } }),
+            ]);
+            if (targetPost) {
+                const actorName = actor?.username || req.session.username || "Someone";
+                await createNotification({
+                    userId: targetPost.authorId,
+                    actorId: currentUserId,
+                    type: "LIKE",
+                    title: "New clap on your story",
+                    message: `${actorName} clapped for "${targetPost.title}"`,
+                    link: `/posts/${postId}`,
+                    postId,
+                });
+            }
         }
     } else if (type === "REPOST") {
         if (existing) {
@@ -838,6 +1006,23 @@ const toggleReaction = async (req, res) => {
                 data: { postId, authorId: currentUserId, type: "REPOST", count: 1, note: note || null },
             });
             repostNote = created.note;
+
+            const [targetPost, actor] = await Promise.all([
+                prisma.post.findUnique({ where: { id: postId }, select: { authorId: true, title: true } }),
+                prisma.user.findUnique({ where: { id: currentUserId }, select: { username: true } }),
+            ]);
+            if (targetPost) {
+                const actorName = actor?.username || req.session.username || "Someone";
+                await createNotification({
+                    userId: targetPost.authorId,
+                    actorId: currentUserId,
+                    type: "REPOST",
+                    title: "Your story was reposted",
+                    message: `${actorName} reposted "${targetPost.title}"`,
+                    link: `/posts/${postId}`,
+                    postId,
+                });
+            }
         }
     } else {
         if (existing) {
@@ -948,9 +1133,46 @@ const createComment = async (req, res) => {
         return res.redirect("/posts/" + postId + "#comments");
     }
 
-    await prisma.comment.create({
+    const createdComment = await prisma.comment.create({
         data: { content, postId, authorId: currentUserId, parentId },
+        include: {
+            author: { select: { username: true } },
+            post: { select: { id: true, title: true, authorId: true } },
+        },
     });
+
+    const actorName = createdComment.author?.username || req.session.username || "Someone";
+    let parentAuthorId = null;
+    if (parentId) {
+        const parentComment = await prisma.comment.findUnique({
+            where: { id: parentId },
+            select: { authorId: true },
+        });
+        if (parentComment) {
+            parentAuthorId = parentComment.authorId;
+            await createNotification({
+                userId: parentComment.authorId,
+                actorId: currentUserId,
+                type: "REPLY",
+                title: "New reply to your comment",
+                message: `${actorName} replied to your comment on "${createdComment.post.title}"`,
+                link: `/posts/${postId}#comments`,
+                postId,
+            });
+        }
+    }
+
+    if (createdComment.post && createdComment.post.authorId !== parentAuthorId) {
+        await createNotification({
+            userId: createdComment.post.authorId,
+            actorId: currentUserId,
+            type: "COMMENT",
+            title: "New comment on your story",
+            message: `${actorName} commented on "${createdComment.post.title}"`,
+            link: `/posts/${postId}#comments`,
+            postId,
+        });
+    }
 
     res.redirect("/posts/" + postId + "#comments");
 };
@@ -1022,6 +1244,29 @@ const toggleCommentLike = async (req, res) => {
             data: { commentId, userId: currentUserId }
         });
         isLiked = true;
+
+        const [likedComment, actor] = await Promise.all([
+            prisma.comment.findUnique({
+                where: { id: commentId },
+                select: { authorId: true, postId: true },
+            }),
+            prisma.user.findUnique({
+                where: { id: currentUserId },
+                select: { username: true },
+            }),
+        ]);
+        if (likedComment) {
+            const actorName = actor?.username || req.session.username || "Someone";
+            await createNotification({
+                userId: likedComment.authorId,
+                actorId: currentUserId,
+                type: "COMMENT_LIKE",
+                title: "Comment liked",
+                message: `${actorName} liked your comment`,
+                link: `/posts/${likedComment.postId}#comments`,
+                postId: likedComment.postId,
+            });
+        }
     }
 
     const likesCount = await prisma.commentLike.count({
@@ -1077,7 +1322,7 @@ const recordView = async (req, res) => {
     }
 };
 
-// Record a Coffee Tip / Award for a post
+// Record a Coffee Tip / Award for a post with 2-step transfer verification
 const giveCoffeeTip = async (req, res) => {
     try {
         const postId = parseInt(req.params.id);
@@ -1093,11 +1338,22 @@ const giveCoffeeTip = async (req, res) => {
             return res.status(404).json({ success: false, message: "Post not found" });
         }
 
-        const { amount, amountMmk, awardType, message, senderName } = req.body;
+        const {
+            amount,
+            amountMmk,
+            awardType,
+            message,
+            senderName,
+            paymentMethod,
+            transactionLast6,
+            screenshot
+        } = req.body;
+
         const currentUserId = req.session.userId;
         if (!currentUserId) {
             return res.status(401).json({ success: false, message: "Please log in to buy a coffee." });
         }
+
         let finalSenderName = senderName ? senderName.trim().slice(0, 50) : null;
         if (!finalSenderName) {
             finalSenderName = req.session.username || "Warm Supporter";
@@ -1108,16 +1364,70 @@ const giveCoffeeTip = async (req, res) => {
             "CAKE", "CHOCOLATE", "PIZZA", "ICECREAM", "GIFTBOX", "CROWN", "ROCKET", "IDEA",
             "HEART", "TROPHY", "DIAMOND", "STAR", "SUPERSTAR", "PARTY"
         ];
-        if (!awardType || !validTypes.includes(awardType.toUpperCase())) {
-            return res.status(400).json({ success: false, message: "Please choose a gift category first." });
-        }
-        const validAwardType = awardType.toUpperCase();
+        const validAwardType = (awardType && validTypes.includes(awardType.toUpperCase()))
+            ? awardType.toUpperCase()
+            : "COFFEE";
 
-        const parsedMmk = amountMmk ? parseInt(amountMmk) : 0;
-        if (!parsedMmk || isNaN(parsedMmk) || parsedMmk <= 0) {
-            return res.status(400).json({ success: false, message: "Please enter the money amount sent." });
+        const parsedMmk = amountMmk ? parseInt(amountMmk) : (amount ? parseInt(amount) * 2000 : 2000);
+        const validPaymentMethod = (paymentMethod || "KPAY").toUpperCase();
+
+        // ── 1. Validate 6-digit transaction format ─────────────────────────
+        const cleanLast6 = transactionLast6 ? String(transactionLast6).trim() : "";
+        if (!/^\d{6}$/.test(cleanLast6)) {
+            return res.status(400).json({
+                success: false,
+                message: "ကျေးဇူးပြု၍ ငွေလွှဲအမှတ်၏ နောက်ဆုံး ၆ လုံး (6 digits) ကို မှန်ကန်စွာ ဖြည့်သွင်းပါ။ (ဥပမာ - 549771)"
+            });
         }
 
+        // ── 2. Enforce 6-digit Uniqueness (Cannot be repeated / reused) ─────
+        const existingTx = await prisma.coffeeTip.findFirst({
+            where: { transactionLast6: cleanLast6 }
+        });
+        if (existingTx) {
+            return res.status(400).json({
+                success: false,
+                message: `ဤငွေလွှဲအမှတ် (${cleanLast6}) သည် အသုံးပြုပြီးဖြစ်ပါသည်။ တစ်ကြိမ်သာ အသုံးပြုခွင့်ရှိပါသည်။ (This transaction number has already been used and cannot be repeated.)`
+            });
+        }
+
+        // ── 3. Validate Screenshot Upload ──────────────────────────────────
+        if (!screenshot || typeof screenshot !== "string" || !screenshot.startsWith("data:image/")) {
+            return res.status(400).json({
+                success: false,
+                message: "ကျေးဇူးပြု၍ ငွေလွှဲပြေစာ Screenshot ကို ထည့်သွင်းပေးပါ။ (Please upload your payment screenshot.)"
+            });
+        }
+
+        const receiptResult = await processReceiptScreenshot(screenshot);
+        if (!receiptResult) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid screenshot format. Please upload a PNG, JPG, or WEBP image."
+            });
+        }
+
+        // ── 4. Enforce Screenshot Uniqueness (Cannot be repeated / reused) ──
+        const existingScreenshot = await prisma.coffeeTip.findFirst({
+            where: { screenshotHash: receiptResult.hash }
+        });
+        if (existingScreenshot) {
+            return res.status(400).json({
+                success: false,
+                message: "ဤငွေလွှဲ Screenshot ပြေစာသည် တင်ပြီးဖြစ်ပါသည်။ ထပ်မံအသုံးပြု၍ မရပါ။ (This transfer screenshot has already been used and cannot be repeated.)"
+            });
+        }
+
+        // ── 5. Optional OCR Check (Non-blocking: Admin reviews & approves regardless of OCR match) ──
+        let ocrMatched = false;
+        try {
+            const ocrVerification = await verifyDigitsWithOCR(receiptResult.buffer, cleanLast6);
+            ocrMatched = Boolean(ocrVerification && ocrVerification.matched);
+        } catch (ocrErr) {
+            console.warn("OCR check skipped:", ocrErr.message);
+        }
+
+        // ── 6. Create CoffeeTip Record with PENDING status ────────────────
         const newTip = await prisma.coffeeTip.create({
             data: {
                 postId,
@@ -1128,6 +1438,11 @@ const giveCoffeeTip = async (req, res) => {
                 amountMmk: parsedMmk,
                 awardType: validAwardType,
                 message: message ? message.trim().slice(0, 500) : null,
+                paymentMethod: validPaymentMethod,
+                transactionLast6: cleanLast6,
+                screenshotUrl: receiptResult.url,
+                screenshotHash: receiptResult.hash,
+                status: "PENDING"
             },
             include: {
                 sender: {
@@ -1136,28 +1451,50 @@ const giveCoffeeTip = async (req, res) => {
             }
         });
 
-        // Compute updated total coffees for this post
+        // Compute updated total approved coffees for this post
         const totalCoffees = await prisma.coffeeTip.count({
-            where: { postId }
+            where: { postId, status: 'APPROVED' }
         });
 
-        // Compute updated author total coffees and author total mmk across ALL posts
+        // Compute updated author total approved coffees and author total mmk across ALL posts
         const authorTips = await prisma.coffeeTip.findMany({
-            where: { receiverId: post.authorId },
+            where: { receiverId: post.authorId, status: 'APPROVED' },
             select: { amount: true, amountMmk: true }
         });
         const authorTotalCoffees = authorTips.length;
         const authorTotalMmk = authorTips.reduce((sum, t) => sum + (t.amountMmk || 0), 0);
 
         const isAuthor = currentUserId === post.authorId;
+
+        await createNotification({
+            userId: post.authorId,
+            actorId: currentUserId,
+            type: "COFFEE_SUBMITTED",
+            title: "New coffee gift submitted",
+            message: `${finalSenderName} sent a ${validAwardType.toLowerCase()} gift (${parsedMmk.toLocaleString()} MMK) awaiting admin approval`,
+            link: `/posts/${postId}`,
+            postId,
+        });
+
+        await notifyAdmins({
+            actorId: currentUserId,
+            type: "COFFEE_PENDING_ADMIN",
+            title: "Pending coffee donation",
+            message: `${finalSenderName} submitted a ${parsedMmk.toLocaleString()} MMK donation for verification`,
+            link: "/admin/donations",
+            postId,
+        });
+
         return res.json({
             success: true,
+            status: "PENDING",
+            ocrMatched,
             tip: newTip,
             totalCoffees,
             authorTotalCoffees,
             authorTotalMmk: isAuthor ? authorTotalMmk : null,
             authorId: post.authorId,
-            message: "Thank you so much for supporting the writer!"
+            message: "Thank you! Your transfer slip has been sent for Admin approval. Once approved, your gift and message will appear on the author's page."
         });
     } catch (err) {
         console.error("giveCoffeeTip error:", err);
@@ -1189,6 +1526,7 @@ const getPostTipInfo = async (req, res) => {
                         wavePhone: true,
                         ayaAccountName: true,
                         ayaPhone: true,
+                        otherPayments: true,
                         buyMeACoffeeUrl: true
                     }
                 },

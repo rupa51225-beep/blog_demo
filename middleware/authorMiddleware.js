@@ -11,7 +11,14 @@ export const isAuthorOrAdmin = async (req, res, next) => {
   try {
     const user = await prisma.user.findUnique({
       where: { id: req.session.userId },
-      select: { id: true, role: true, isBanned: true }
+      select: {
+        id: true,
+        username: true,
+        role: true,
+        isBanned: true,
+        authorRequestStatus: true,
+        authorRequestedAt: true,
+      }
     });
 
     if (!user) {
@@ -28,7 +35,8 @@ export const isAuthorOrAdmin = async (req, res, next) => {
     if (user.role !== 'AUTHOR' && user.role !== 'ADMIN') {
       return res.status(403).render('posts/not-author', {
         title: 'Author Access Required',
-        user
+        user,
+        requestSent: req.query && req.query.requested === '1',
       });
     }
 
