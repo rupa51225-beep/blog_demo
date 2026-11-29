@@ -1,7 +1,19 @@
+import fs from 'fs';
+import path from 'path';
+import { fileURLToPath } from 'url';
 import prisma from '../lib/prisma.js';
 import { blockIp, unblockIp, logSecurityEvent } from '../services/securityService.js';
 import { getClientIp } from '../middleware/securityMiddleware.js';
 import { createNotification } from '../services/notificationService.js';
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+const sanitizeCsvCell = (value) => {
+  const str = String(value ?? '');
+  const safe = /^[=+\-@\t\r]/.test(str) ? `'${str}` : str;
+  return `"${safe.replace(/"/g, '""')}"`;
+};
 
 // GET /admin — Dashboard overview
 const getDashboard = async (req, res) => {
@@ -1370,14 +1382,14 @@ const exportSecurityLogs = async (req, res) => {
     const headers = ['ID', 'Timestamp', 'EventType', 'ActionTaken', 'SourceIP', 'TargetUser', 'Path', 'Severity', 'Details'];
     const rows = logs.map(l => [
       l.id,
-      `"${l.createdAt.toISOString()}"`,
-      `"${(l.eventType || '').replace(/"/g, '""')}"`,
-      `"${(l.actionTaken || '').replace(/"/g, '""')}"`,
-      `"${l.sourceIp || ''}"`,
-      `"${(l.targetUser || '').replace(/"/g, '""')}"`,
-      `"${(l.path || '').replace(/"/g, '""')}"`,
-      `"${l.severity}"`,
-      `"${(l.details || '').replace(/"/g, '""')}"`,
+      sanitizeCsvCell(l.createdAt.toISOString()),
+      sanitizeCsvCell(l.eventType),
+      sanitizeCsvCell(l.actionTaken),
+      sanitizeCsvCell(l.sourceIp),
+      sanitizeCsvCell(l.targetUser),
+      sanitizeCsvCell(l.path),
+      sanitizeCsvCell(l.severity),
+      sanitizeCsvCell(l.details),
     ]);
 
     const csvContent = [headers.join(','), ...rows.map(r => r.join(','))].join('\n');
@@ -1549,13 +1561,33 @@ const rejectDonation = async (req, res) => {
   }
 };
 
+// GET /admin/donations/receipt/:filename — Serve private donation receipt to admins only
+const getDonationReceipt = (req, res) => {
+  const filename = path.basename(req.params.filename || '');
+  if (!/^receipt-\d+-\d+\.(jpg|png|webp|gif)$/i.test(filename)) {
+    return res.status(400).send('Invalid receipt filename.');
+  }
+
+  const privatePath = path.join(__dirname, '../storage/receipts', filename);
+  if (fs.existsSync(privatePath)) {
+    return res.sendFile(privatePath);
+  }
+
+  const legacyPath = path.join(__dirname, '../public/uploads/receipts', filename);
+  if (fs.existsSync(legacyPath)) {
+    return res.sendFile(legacyPath);
+  }
+
+  return res.status(404).send('Receipt not found.');
+};
+
 export default {
   getDashboard,
   getVisitorLogsApi,
   getVisitorActivity,
   getUsers, getAuthors, promoteToAuthor, approveAuthorRequest, rejectAuthorRequest, demoteToUser, banUser, updateUserRole,
   getPosts,
-  getDonations, approveDonation, rejectDonation,
+  getDonations, approveDonation, rejectDonation, getDonationReceipt,
   getComments, deleteComment,
   getCategories, createCategory, updateCategory, deleteCategory,
   getTags, createTag, updateTag, deleteTag,

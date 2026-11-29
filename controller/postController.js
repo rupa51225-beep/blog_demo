@@ -41,6 +41,18 @@ const cleanPostHtml = (dirtyHtml) => {
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
+// Helper to verify image magic bytes match allowed raster formats
+const hasValidImageMagicBytes = (buffer, ext) => {
+    if (!buffer || buffer.length < 12) return false;
+    if (ext === "jpg") return buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+    if (ext === "png") return buffer[0] === 0x89 && buffer[1] === 0x50 && buffer[2] === 0x4e && buffer[3] === 0x47;
+    if (ext === "gif") return buffer.subarray(0, 4).toString("ascii") === "GIF8";
+    if (ext === "webp") {
+        return buffer.subarray(0, 4).toString("ascii") === "RIFF" && buffer.subarray(8, 12).toString("ascii") === "WEBP";
+    }
+    return false;
+};
+
 // Helper to save receipt screenshot and calculate SHA-256 hash for duplicate prevention
 const processReceiptScreenshot = async (imageData) => {
     if (!imageData || typeof imageData !== "string") return null;
@@ -58,9 +70,13 @@ const processReceiptScreenshot = async (imageData) => {
         }
 
         const buffer = Buffer.from(matches[2], "base64");
+        const MAX_RECEIPT_BYTES = 5 * 1024 * 1024;
+        if (buffer.length === 0 || buffer.length > MAX_RECEIPT_BYTES || !hasValidImageMagicBytes(buffer, ext)) {
+            return null;
+        }
         const hash = crypto.createHash("sha256").update(buffer).digest("hex");
 
-        const uploadsDir = path.join(__dirname, "../public/uploads/receipts");
+        const uploadsDir = path.join(__dirname, "../storage/receipts");
         if (!fs.existsSync(uploadsDir)) {
             fs.mkdirSync(uploadsDir, { recursive: true });
         }
@@ -70,7 +86,7 @@ const processReceiptScreenshot = async (imageData) => {
         fs.writeFileSync(filePath, buffer);
 
         return {
-            url: `/uploads/receipts/${fileName}`,
+            url: `/admin/donations/receipt/${fileName}`,
             buffer,
             hash
         };
