@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -217,7 +217,7 @@
                                     </div>
                                     <div>
                                       <div style="font-size: 0.82rem; font-weight: 600; color: var(--text-dark)">
-                                        <%= post.author ? post.author.username : 'Author' %>
+                                        <%= post.author ? formatName(post.author.username, 'Author') : 'Author' %>
                                       </div>
                                       <div style="font-size: 0.72rem; color: var(--text-muted);">
                                         <%= post.createdAt.toLocaleDateString('en-US', { month:'short', day:'numeric' })

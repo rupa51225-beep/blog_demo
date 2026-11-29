@@ -137,12 +137,12 @@
     }
 
     .sm-hero-main-title {
-      font-size: 2.8rem;
+      font-size: 2.15rem;
       font-weight: 800;
-      line-height: 1.16;
-      letter-spacing: -0.028em;
+      line-height: 1.22;
+      letter-spacing: -0.025em;
       color: #ffffff;
-      margin: 0 0 24px;
+      margin: 0 0 22px;
       max-width: 960px;
     }
 
@@ -229,12 +229,12 @@
       width: 100%;
       border-radius: var(--radius-md, 16px);
       overflow: hidden;
-      margin-bottom: 36px;
+      margin-bottom: 28px;
       box-shadow: var(--shadow-sm);
     }
     .sm-post-feature-img img {
       width: 100%;
-      max-height: 480px;
+      max-height: 420px;
       object-fit: cover;
       display: block;
     }
@@ -242,31 +242,31 @@
     /* Main Content Body Typography */
     .sm-article-main-body {
       font-family: 'DM Sans', system-ui, sans-serif;
-      font-size: 1.18rem;
-      line-height: 1.85;
+      font-size: 1rem;
+      line-height: 1.72;
       color: #1e293b;
       word-break: break-word;
     }
 
     .sm-article-main-body p {
-      margin-bottom: 24px;
+      margin-bottom: 18px;
     }
 
     .sm-article-main-body h2 {
       font-family: 'DM Sans', system-ui, sans-serif;
-      font-size: 1.8rem;
+      font-size: 1.45rem;
       font-weight: 800;
       letter-spacing: -0.02em;
       color: #0f172a;
-      margin: 40px 0 16px;
+      margin: 32px 0 12px;
     }
 
     .sm-article-main-body h3 {
       font-family: 'DM Sans', system-ui, sans-serif;
-      font-size: 1.4rem;
+      font-size: 1.2rem;
       font-weight: 700;
       color: #0f172a;
-      margin: 32px 0 14px;
+      margin: 24px 0 10px;
     }
 
     .sm-article-main-body blockquote {
@@ -280,10 +280,13 @@
     }
 
     .sm-article-main-body img {
-      max-width: 100%;
+      max-width: min(100%, 720px);
+      max-height: 440px;
       height: auto;
+      object-fit: contain;
+      display: block;
       border-radius: 12px;
-      margin: 24px 0;
+      margin: 20px 0;
     }
 
     .sm-article-main-body a {
@@ -694,7 +697,7 @@
         gap: 40px;
       }
       .sm-hero-main-title {
-        font-size: 2.2rem;
+        font-size: 1.85rem;
       }
       .sm-sidebar-author-sticky {
         position: static;
@@ -704,7 +707,7 @@
 
     @media (max-width: 640px) {
       .sm-hero-main-title {
-        font-size: 1.75rem;
+        font-size: 1.5rem;
       }
       .sm-hero-badges-row {
         border-radius: 12px;
@@ -734,6 +737,12 @@
     const commentsNum = typeof totalCommentsCount !== 'undefined' ? totalCommentsCount : (post.comments ? post.comments.length : 0);
     const summaryExcerpt = rawContent.substring(0, 240) + (rawContent.length > 240 ? '…' : '');
     const catsList = (typeof globalCategories !== 'undefined' && globalCategories) ? globalCategories : [];
+    const formatDisplayName = (name, fallback = 'Author') => {
+      const str = String(name || '').trim();
+      if (!str) return fallback;
+      return str.replace(/\b\w/g, (c) => c.toUpperCase());
+    };
+    const authorDisplayName = formatDisplayName(post.author && post.author.username, 'Author');
   %>
 
   <main id="postWrapper" data-post-id="<%= post.id %>" data-is-logged="<%= typeof userId !== 'undefined' && userId ? 'true' : 'false' %>">
@@ -766,7 +775,7 @@
         <!-- Author / Date / Comments Line -->
         <div class="sm-hero-meta-line">
           <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="sm-hero-author-link">
-            <%= post.author ? post.author.username : 'Author' %>
+            <%= authorDisplayName %>
           </a>
           <span>/</span>
           <span class="sm-hero-date">
@@ -850,17 +859,6 @@
           <%- post.content %>
         </div>
 
-        <!-- Tags Pills (Category is kept at the top hero section) -->
-        <% if (post.tags && post.tags.length > 0) { %>
-          <div class="sm-post-tags-container" style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 36px; margin-bottom: 20px;">
-            <% post.tags.forEach(tag => { %>
-              <a href="/articles?tag=<%= tag.id %>" class="sm-tag-pill" style="font-size: 0.82rem; padding: 4px 14px;">
-                #<%= tag.name %>
-              </a>
-            <% }) %>
-          </div>
-        <% } %>
-
         <!-- Repost With Note Modal Dialog -->
 
         <div id="repostNoteModal" class="sm-repost-modal" style="display: none;">
@@ -872,7 +870,7 @@
             </div>
             <div style="margin-bottom: 14px; padding: 12px 14px; background: #f8fafc; border-radius: 8px; border-left: 3.5px solid var(--primary-green);">
               <p style="margin: 0; font-size: 0.88rem; font-weight: 700; color: var(--text-dark);"><%= post.title %></p>
-              <p style="margin: 4px 0 0; font-size: 0.78rem; color: var(--text-muted);">by <%= post.author ? post.author.username : 'Author' %></p>
+              <p style="margin: 4px 0 0; font-size: 0.78rem; color: var(--text-muted);">by <%= authorDisplayName %></p>
             </div>
             <textarea id="repostNoteInput" placeholder="What are your thoughts on this story?" rows="3" style="width: 100%; border: 1px solid var(--border-light); border-radius: 8px; padding: 10px 12px; font-family: inherit; font-size: 0.9rem; resize: vertical; margin-bottom: 16px; outline: none;"></textarea>
             <div style="display: flex; justify-content: flex-end; gap: 10px;">
@@ -882,356 +880,81 @@
           </div>
         </div>
 
-        <!-- Interactive Engagement Action Bar (bottom) -->
-        <div class="show-post-action-wrapper" style="margin: 36px 0 20px;">
-          <%- include('../partials/post-action-bar', { post }) %>
-        </div>
-
-        <!-- ── COFFEE & KBZPAY QR MODAL ── -->
-        <div id="coffeeModal" class="sm-coffee-modal" style="display: none; position: fixed; inset: 0; z-index: 99999; align-items: center; justify-content: center;">
-          <div class="sm-coffee-modal-backdrop" onclick="closeGlobalCoffeeModal()" style="position: absolute; inset: 0; background: rgba(15, 23, 42, 0.65); backdrop-filter: blur(5px);"></div>
+        <!-- Donor Status / Admin Approval Banner (Project Colors) -->
+        <% if (typeof userDonations !== 'undefined' && userDonations.length > 0) { %>
+          <% const approvedUserDonation = userDonations.find(d => d.status === 'APPROVED'); %>
+          <% const pendingUserDonation = userDonations.find(d => d.status === 'PENDING'); %>
           
-          <div class="sm-coffee-modal-content" style="position: relative; background: #ffffff; border-radius: 24px; width: 92%; max-width: 520px; max-height: 90vh; overflow-y: auto; padding: 28px 26px; box-shadow: 0 25px 60px rgba(0, 0, 0, 0.35); z-index: 2; border: 1px solid rgba(255, 255, 255, 0.2);">
-            <div id="coffeeModalFormView">
-            <!-- Modal Header -->
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;">
-              <div style="display: flex; align-items: center; gap: 10px;">
-                <div style="width: 38px; height: 38px; border-radius: 12px; background: linear-gradient(135deg, #f59e0b, #d97706); color: #fff; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
-                  ☕
+          <% if (approvedUserDonation) { %>
+            <div class="user-donation-thank-you-card" style="background: #ffffff; border: 1.5px solid #bbf7d0; border-left: 4px solid #16a34a; border-radius: 16px; padding: 20px 22px; margin: 28px 0 20px; color: #111827; box-shadow: 0 4px 18px rgba(22, 163, 74, 0.08);">
+              <div style="display: flex; align-items: flex-start; gap: 14px;">
+                <div style="width: 46px; height: 46px; border-radius: 12px; background: #f0fdf4; border: 1px solid #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center; font-size: 1.4rem; flex-shrink: 0;">
+                  <i class="bi bi-check2-circle"></i>
                 </div>
-                <div>
-                  <h3 style="margin: 0; font-size: 1.2rem; font-weight: 800; color: #0f172a;">Buy <%= post.author ? post.author.username : 'Author' %> a Coffee</h3>
-                  <p style="margin: 0; font-size: 0.78rem; color: #64748b;">Reward great content and show your gratitude</p>
-                </div>
-              </div>
-              <button type="button" onclick="closeGlobalCoffeeModal()" style="background: #f1f5f9; border: none; width: 32px; height: 32px; border-radius: 50%; font-size: 1.2rem; cursor: pointer; color: #64748b; display: flex; align-items: center; justify-content: center; line-height: 1;">&times;</button>
-            </div>
-
-            <!-- Author Card & Payment Section (KPay, WavePay, AYA Pay) -->
-            <div style="background: linear-gradient(145deg, #f8fafc, #f1f5f9); border: 1px solid #e2e8f0; border-radius: 18px; padding: 18px; margin-bottom: 20px;">
-              <% if (post.author && post.author.acceptCoffee === false) { %>
-                <div style="text-align: center; padding: 14px 6px;">
-                  <p style="margin: 0; font-size: 0.92rem; font-weight: 700; color: #64748b;">
-                    <%= post.author.username %> is not currently accepting coffee or gifts.
+                <div style="flex: 1; min-width: 0;">
+                  <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 6px; flex-wrap: wrap;">
+                    <span style="background: #dcfce7; color: #15803d; font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px;">
+                      <i class="bi bi-patch-check-fill"></i> Approved by Admin
+                    </span>
+                    <span style="font-size: 0.76rem; color: #6b7280; background: #f8fafc; border: 1px solid #e5e7eb; padding: 2px 8px; border-radius: 999px; font-family: monospace;">Tx: <%= approvedUserDonation.transactionLast6 %></span>
+                  </div>
+                  <h3 style="margin: 0 0 4px; font-size: 1.08rem; font-weight: 800; color: #111827; font-family: 'Plus Jakarta Sans', sans-serif;">
+                    Thank you for your gift, <%= approvedUserDonation.senderName || (typeof username !== 'undefined' ? username : 'Supporter') %>!
+                  </h3>
+                  <p style="margin: 0; font-size: 0.88rem; color: #4b5563; line-height: 1.55;">
+                    Your payment of <strong style="color: #16a34a;"><%= Number(approvedUserDonation.amountMmk || 2000).toLocaleString() %> MMK</strong> via <strong><%= approvedUserDonation.paymentMethod || 'Kpay' %></strong> has been approved by the Admin and credited to <strong><%= post.author ? post.author.username : 'the author' %></strong>.
                   </p>
                 </div>
-              <% } else { %>
-                <% const hasKbz = post.author && (post.author.kbzQrUrl || post.author.kbzPhone || post.author.kbzAccountName); %>
-                <% const hasWave = post.author && (post.author.wavePhone || post.author.waveAccountName); %>
-                <% const hasAya = post.author && (post.author.ayaPhone || post.author.ayaAccountName); %>
-
-                <% if (post.author && post.author.kbzQrUrl) { %>
-                  <!-- KBZ QR Code Highlight -->
-                  <div style="text-align: center; margin-bottom: 14px;">
-                    <span style="font-size: 0.72rem; font-weight: 800; background: #dcfce7; color: #15803d; padding: 3px 10px; border-radius: 50px; text-transform: uppercase; letter-spacing: 0.05em;">
-                      <i class="bi bi-qr-code-scan"></i> Scan with KBZPay
+              </div>
+            </div>
+          <% } else if (pendingUserDonation) { %>
+            <div class="user-donation-pending-card" style="background: #ffffff; border: 1.5px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 16px; padding: 18px 22px; margin: 28px 0 20px; color: #111827; box-shadow: 0 4px 16px rgba(245, 158, 11, 0.08);">
+              <div style="display: flex; align-items: flex-start; gap: 14px;">
+                <div style="width: 44px; height: 44px; border-radius: 12px; background: #fffbeb; border: 1px solid #fde68a; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0;">
+                  <i class="bi bi-clock-history"></i>
+                </div>
+                <div style="flex: 1; min-width: 0;">
+                  <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap;">
+                    <span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 0.72rem; font-weight: 700; padding: 2px 10px; border-radius: 999px;">
+                      Pending Admin Approval
                     </span>
-                    
-                    <div style="margin: 10px auto; width: 160px; height: 160px; background: #ffffff; border: 2.5px solid #16a34a; border-radius: 14px; padding: 6px; box-shadow: 0 6px 20px rgba(22, 163, 74, 0.16); display: flex; align-items: center; justify-content: center;">
-                      <img id="modalKbzQrImage" src="<%= post.author.kbzQrUrl %>" alt="KBZPay QR" style="width: 100%; height: 100%; object-fit: contain; border-radius: 10px;" />
-                    </div>
-
-                    <div style="display: flex; justify-content: center; gap: 8px; margin-bottom: 8px;">
-                      <a href="<%= post.author.kbzQrUrl %>" download="KBZPay-QR-<%= post.author.username %>.png" class="btn-pill-sm" style="font-size: 0.76rem; font-weight: 700; background: #fff; border: 1px solid #cbd5e1; color: #334155; padding: 4px 12px; border-radius: 50px; text-decoration: none; display: inline-flex; align-items: center; gap: 4px;">
-                        <i class="bi bi-download"></i> Save QR
-                      </a>
-                      <% if (post.author.kbzPhone) { %>
-                        <button type="button" onclick="copyKbzPhone('<%= post.author.kbzPhone %>')" id="copyPhoneBtn" style="font-size: 0.76rem; font-weight: 700; background: #fff; border: 1px solid #cbd5e1; color: #334155; padding: 4px 12px; border-radius: 50px; cursor: pointer; display: inline-flex; align-items: center; gap: 4px;">
-                          <i class="bi bi-clipboard"></i> Copy Phone
-                        </button>
-                      <% } %>
-                    </div>
+                    <span style="font-size: 0.76rem; color: #6b7280; background: #f8fafc; border: 1px solid #e5e7eb; padding: 2px 8px; border-radius: 999px; font-family: monospace;">Tx: <%= pendingUserDonation.transactionLast6 %></span>
                   </div>
-                <% } %>
-
-                <!-- Payment Accounts Row / Badges -->
-                <% if (hasKbz || hasWave || hasAya) { %>
-                  <div style="margin-bottom: 6px;">
-                    <div style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; display: flex; align-items: center; gap: 5px;">
-                      <i class="bi bi-wallet2"></i> Choose a payment method:
-                    </div>
-                    <div style="display: flex; flex-direction: column; gap: 9px;">
-                      
-                      <!-- KBZPay Card -->
-                      <% if (hasKbz && post.author.kbzPhone) { %>
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 1px 3px rgba(15,23,42,0.03); transition: border-color 0.15s, box-shadow 0.15s;" onmouseover="this.style.borderColor='#cbd5e1'; this.style.boxShadow='0 3px 10px rgba(0,0,0,0.05)';" onmouseout="this.style.borderColor='#e2e8f0'; this.style.boxShadow='0 1px 3px rgba(15,23,42,0.03)';">
-                          <div style="display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1;">
-                            <svg width="34" height="34" viewBox="0 0 36 36" fill="none" style="border-radius: 9px; flex-shrink: 0; box-shadow: 0 2px 5px rgba(0,75,155,0.18);">
-                              <rect width="36" height="36" rx="8" fill="#004B9B"/>
-                              <path d="M10 9h4.5v7.2l5-7.2h5.5l-6.2 8.2L25 27h-5.5l-5-8v8H10V9z" fill="#FFFFFF"/>
-                              <circle cx="26" cy="10.5" r="2.8" fill="#00A859"/>
-                            </svg>
-                            <div style="min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px;">
-                              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow: hidden;">
-                                <span style="font-size: 0.84rem; font-weight: 800; color: #0f172a; white-space: nowrap;">KBZPay</span>
-                                <% if (post.author.kbzAccountName) { %>
-                                  <span style="font-size: 0.72rem; font-weight: 600; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 7px; border-radius: 50px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;" title="<%= post.author.kbzAccountName %>">
-                                    <%= post.author.kbzAccountName %>
-                                  </span>
-                                <% } %>
-                              </div>
-                              <div style="font-size: 0.86rem; font-weight: 700; color: #334155; font-family: ui-monospace, monospace; letter-spacing: 0.02em;">
-                                <%= post.author.kbzPhone %>
-                              </div>
-                            </div>
-                          </div>
-                          <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                            <button type="button" onclick="copyPaymentNumberGlobal('<%= post.author.kbzPhone %>', this)" style="font-size: 0.74rem; font-weight: 700; background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; height: 32px; min-width: 66px; padding: 0 12px; border-radius: 50px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; transition: all 0.15s;">
-                              Copy
-                            </button>
-                            <a href="kbzpay://" onclick="openBankDirectApp('kbz', event)" target="_blank" rel="noopener" style="font-size: 0.74rem; font-weight: 700; background: #004B9B; color: #fff; height: 32px; padding: 0 13px; border-radius: 50px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,75,155,0.25);">
-                              Open ↗
-                            </a>
-                          </div>
-                        </div>
-                      <% } %>
-
-                      <!-- WavePay Card -->
-                      <% if (hasWave && post.author.wavePhone) { %>
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 1px 3px rgba(15,23,42,0.03); transition: border-color 0.15s, box-shadow 0.15s;" onmouseover="this.style.borderColor='#cbd5e1'; this.style.boxShadow='0 3px 10px rgba(0,0,0,0.05)';" onmouseout="this.style.borderColor='#e2e8f0'; this.style.boxShadow='0 1px 3px rgba(15,23,42,0.03)';">
-                          <div style="display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1;">
-                            <svg width="34" height="34" viewBox="0 0 36 36" fill="none" style="border-radius: 9px; flex-shrink: 0; box-shadow: 0 2px 5px rgba(217,119,6,0.18);">
-                              <rect width="36" height="36" rx="8" fill="#FDC82F"/>
-                              <path d="M9 22c2.8-5.5 6.4-5.5 9.2 0s6.4 5.5 9.2 0" stroke="#1E2B37" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-                              <circle cx="18.2" cy="12.5" r="3.2" fill="#1E2B37"/>
-                            </svg>
-                            <div style="min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px;">
-                              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow: hidden;">
-                                <span style="font-size: 0.84rem; font-weight: 800; color: #0f172a; white-space: nowrap;">WavePay</span>
-                                <% if (post.author.waveAccountName) { %>
-                                  <span style="font-size: 0.72rem; font-weight: 600; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 7px; border-radius: 50px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;" title="<%= post.author.waveAccountName %>">
-                                    <%= post.author.waveAccountName %>
-                                  </span>
-                                <% } %>
-                              </div>
-                              <div style="font-size: 0.86rem; font-weight: 700; color: #334155; font-family: ui-monospace, monospace; letter-spacing: 0.02em;">
-                                <%= post.author.wavePhone %>
-                              </div>
-                            </div>
-                          </div>
-                          <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                            <button type="button" onclick="copyPaymentNumberGlobal('<%= post.author.wavePhone %>', this)" style="font-size: 0.74rem; font-weight: 700; background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; height: 32px; min-width: 66px; padding: 0 12px; border-radius: 50px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; transition: all 0.15s;">
-                              Copy
-                            </button>
-                            <a href="wavepay://" onclick="openBankDirectApp('wave', event)" target="_blank" rel="noopener" style="font-size: 0.74rem; font-weight: 700; background: #d97706; color: #fff; height: 32px; padding: 0 13px; border-radius: 50px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; box-shadow: 0 2px 6px rgba(217,119,6,0.25);">
-                              Open ↗
-                            </a>
-                          </div>
-                        </div>
-                      <% } %>
-
-                      <!-- AYA Pay Card -->
-                      <% if (hasAya && post.author.ayaPhone) { %>
-                        <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 1px 3px rgba(15,23,42,0.03); transition: border-color 0.15s, box-shadow 0.15s;" onmouseover="this.style.borderColor='#cbd5e1'; this.style.boxShadow='0 3px 10px rgba(0,0,0,0.05)';" onmouseout="this.style.borderColor='#e2e8f0'; this.style.boxShadow='0 1px 3px rgba(15,23,42,0.03)';">
-                          <div style="display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1;">
-                            <svg width="34" height="34" viewBox="0 0 36 36" fill="none" style="border-radius: 9px; flex-shrink: 0; box-shadow: 0 2px 5px rgba(237,28,36,0.18);">
-                              <rect width="36" height="36" rx="8" fill="#ED1C24"/>
-                              <path d="M12 25L18 10l6 15h-3.8l-1.8-5h-4.8l-1.8 5H12z" fill="#FFFFFF"/>
-                              <path d="M16.2 17.5h3.6l-1.8-5-1.8 5z" fill="#ED1C24"/>
-                            </svg>
-                            <div style="min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px;">
-                              <div style="display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow: hidden;">
-                                <span style="font-size: 0.84rem; font-weight: 800; color: #0f172a; white-space: nowrap;">AYA Pay</span>
-                                <% if (post.author.ayaAccountName) { %>
-                                  <span style="font-size: 0.72rem; font-weight: 600; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 7px; border-radius: 50px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;" title="<%= post.author.ayaAccountName %>">
-                                    <%= post.author.ayaAccountName %>
-                                  </span>
-                                <% } %>
-                              </div>
-                              <div style="font-size: 0.86rem; font-weight: 700; color: #334155; font-family: ui-monospace, monospace; letter-spacing: 0.02em;">
-                                <%= post.author.ayaPhone %>
-                              </div>
-                            </div>
-                          </div>
-                          <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
-                            <button type="button" onclick="copyPaymentNumberGlobal('<%= post.author.ayaPhone %>', this)" style="font-size: 0.74rem; font-weight: 700; background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; height: 32px; min-width: 66px; padding: 0 12px; border-radius: 50px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; transition: all 0.15s;">
-                              Copy
-                            </button>
-                            <a href="ayapay://" onclick="openBankDirectApp('aya', event)" target="_blank" rel="noopener" style="font-size: 0.74rem; font-weight: 700; background: #ED1C24; color: #fff; height: 32px; padding: 0 13px; border-radius: 50px; text-decoration: none; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; box-shadow: 0 2px 6px rgba(237,28,36,0.25);">
-                              Open ↗
-                            </a>
-                          </div>
-                        </div>
-                      <% } %>
-
-                    </div>
-                  </div>
-                <% } else if (!post.author || !post.author.kbzQrUrl) { %>
-                  <div style="text-align: center; padding: 12px 6px;">
-                    <div style="width: 52px; height: 52px; border-radius: 50%; background: #fef3c7; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 1.6rem; margin: 0 auto 8px;">
-                      ☕
-                    </div>
-                    <p style="margin: 0; font-size: 0.92rem; font-weight: 700; color: #0f172a;"><%= post.author ? post.author.username : 'The author' %> appreciates your support!</p>
-                    <p style="margin: 4px 0 0; font-size: 0.8rem; color: #64748b;">
-                      Send a gift award and leave your appreciation note on their post below.
-                    </p>
-                  </div>
-                <% } %>
-              <% } %>
-            </div>
-
-            <!-- Choose a Gift / Category -->
-            <div style="margin-bottom: 18px;">
-              <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-                <label style="font-size: 0.84rem; font-weight: 700; color: #334155; margin: 0;">
-                  Choose a Gift Category
-                </label>
-                <span style="font-size: 0.72rem; color: #dc2626; font-weight: 700;">* Required</span>
-              </div>
-              <div id="postGiftCategoryGrid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; transition: outline 0.2s;">
-                <button type="button" class="award-type-btn" data-type="COFFEE" onclick="selectAwardType(this, 'COFFEE', 2000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  ☕ Coffee
-                </button>
-                <button type="button" class="award-type-btn" data-type="TEA" onclick="selectAwardType(this, 'TEA', 2000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  🍵 Tea
-                </button>
-                <button type="button" class="award-type-btn" data-type="BOUQUET" onclick="selectAwardType(this, 'BOUQUET', 10000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  💐 Bouquet
-                </button>
-                <button type="button" class="award-type-btn" data-type="FLOWERS" onclick="selectAwardType(this, 'FLOWERS', 5000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  🌸 Flowers
-                </button>
-                <button type="button" class="award-type-btn" data-type="BOOK" onclick="selectAwardType(this, 'BOOK', 5000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  📚 Book
-                </button>
-                <button type="button" class="award-type-btn" data-type="PENCIL" onclick="selectAwardType(this, 'PENCIL', 1000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  ✏️ Pencil
-                </button>
-                <button type="button" class="award-type-btn" data-type="CAKE" onclick="selectAwardType(this, 'CAKE', 4000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  🍰 Cake
-                </button>
-                <button type="button" class="award-type-btn" data-type="CHOCOLATE" onclick="selectAwardType(this, 'CHOCOLATE', 3000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  🍫 Chocolate
-                </button>
-                <button type="button" class="award-type-btn" data-type="PIZZA" onclick="selectAwardType(this, 'PIZZA', 6000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  🍕 Pizza
-                </button>
-                <button type="button" class="award-type-btn" data-type="ICECREAM" onclick="selectAwardType(this, 'ICECREAM', 2500)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  🍦 Ice Cream
-                </button>
-                <button type="button" class="award-type-btn" data-type="GIFTBOX" onclick="selectAwardType(this, 'GIFTBOX', 15000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  🎁 Gift Box
-                </button>
-                <button type="button" class="award-type-btn" data-type="CROWN" onclick="selectAwardType(this, 'CROWN', 20000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  👑 Crown
-                </button>
-                <button type="button" class="award-type-btn" data-type="ROCKET" onclick="selectAwardType(this, 'ROCKET', 10000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  🚀 Rocket
-                </button>
-                <button type="button" class="award-type-btn" data-type="IDEA" onclick="selectAwardType(this, 'IDEA', 3000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  💡 Idea
-                </button>
-                <button type="button" class="award-type-btn" data-type="HEART" onclick="selectAwardType(this, 'HEART', 2000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  ❤️ Love
-                </button>
-                <button type="button" class="award-type-btn" data-type="TROPHY" onclick="selectAwardType(this, 'TROPHY', 10000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  🏆 Top Story
-                </button>
-                <button type="button" class="award-type-btn" data-type="DIAMOND" onclick="selectAwardType(this, 'DIAMOND', 20000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  💎 Diamond
-                </button>
-                <button type="button" class="award-type-btn" data-type="STAR" onclick="selectAwardType(this, 'STAR', 5000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  ⭐ Star
-                </button>
-                <button type="button" class="award-type-btn" data-type="SUPERSTAR" onclick="selectAwardType(this, 'SUPERSTAR', 10000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  🌟 Super Star
-                </button>
-                <button type="button" class="award-type-btn" data-type="PARTY" onclick="selectAwardType(this, 'PARTY', 5000)" style="padding: 8px 4px; border-radius: 10px; border: 1.5px solid #e2e8f0; background: #fff; font-size: 0.8rem; font-weight: 700; color: #64748b; cursor: pointer; text-align: center;">
-                  🎉 Celebrate
-                </button>
+                  <h4 style="margin: 0 0 4px; font-size: 1rem; font-weight: 800; color: #111827; font-family: 'Plus Jakarta Sans', sans-serif;">
+                    Transfer Receipt Submitted for Review
+                  </h4>
+                  <p style="margin: 0; font-size: 0.86rem; color: #4b5563; line-height: 1.5;">
+                    Your gift of <strong><%= Number(pendingUserDonation.amountMmk || 2000).toLocaleString() %> MMK</strong> for <strong><%= post.author ? post.author.username : 'the author' %></strong> is awaiting Admin verification. You will be notified once it is approved.
+                  </p>
+                </div>
               </div>
             </div>
+          <% } %>
+        <% } %>
 
-            <!-- Amount in Kyats -->
-            <div style="margin-bottom: 16px;">
-              <label style="display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 5px;">
-                <span>Amount Sent (MMK / Kyats)</span>
-                <span style="font-size: 0.72rem; color: #dc2626; font-weight: 700;">* Required</span>
-              </label>
-              <div style="position: relative;">
-                <input
-                  type="number"
-                  id="coffeeAmountInput"
-                  placeholder="Select a category above (e.g. 2000, 5000)"
-                  value=""
-                  style="width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 40px 9px 12px; font-size: 0.88rem; outline: none; font-family: inherit; box-sizing: border-box;"
-                />
-                <span style="position: absolute; right: 12px; top: 50%; transform: translateY(-50%); font-size: 0.78rem; font-weight: 700; color: #64748b;">Ks</span>
-              </div>
-            </div>
-
-            <!-- Supporter Name & Note Form -->
-            <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 20px;">
-              <div>
-                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">
-                  Your Name (or Nickname)
-                </label>
-                <input
-                  type="text"
-                  id="coffeeSenderNameInput"
-                  placeholder="e.g. A Reader, Aung Aung, or Anonymous"
-                  value="<%= (typeof session !== 'undefined' && session && session.username) ? session.username : '' %>"
-                  style="width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 12px; font-size: 0.88rem; outline: none; font-family: inherit;"
-                />
-              </div>
-
-              <div>
-                <label style="display: block; font-size: 0.82rem; font-weight: 700; color: #334155; margin-bottom: 4px;">
-                  Appreciation Message (Optional)
-                </label>
-                <textarea
-                  id="coffeeMessageInput"
-                  rows="2"
-                  placeholder="Say something encouraging or what you liked about this post..."
-                  style="width: 100%; border: 1px solid #cbd5e1; border-radius: 10px; padding: 9px 12px; font-size: 0.88rem; outline: none; resize: vertical; font-family: inherit;"
-                ></textarea>
-              </div>
-            </div>
-
-            <!-- Optional External BuyMeACoffee link -->
-            <% if (post.author && post.author.buyMeACoffeeUrl) { %>
-              <div style="margin-bottom: 18px; text-align: center;">
-                <a href="<%= post.author.buyMeACoffeeUrl %>" target="_blank" rel="noopener" style="font-size: 0.82rem; font-weight: 700; color: #d97706; text-decoration: underline; display: inline-flex; align-items: center; gap: 4px;">
-                  <i class="bi bi-box-arrow-up-right"></i> Or visit <%= post.author.username %>'s BuyMeACoffee page
-                </a>
-              </div>
-            <% } %>
-
-            <!-- Submit Buttons -->
-            <div style="display: flex; justify-content: flex-end; gap: 10px;">
-              <button type="button" onclick="closeGlobalCoffeeModal()" style="background: transparent; border: 1px solid #cbd5e1; border-radius: 50px; padding: 9px 18px; font-size: 0.88rem; font-weight: 600; cursor: pointer; color: #64748b;">
-                Cancel
-              </button>
-              <button type="button" id="coffeeSubmitBtn" onclick="submitCoffeeTip('<%= post.id %>')" class="btn-author-coffee-action" style="width: auto; padding: 10px 24px; font-size: 0.92rem;">
-                <span>I've Sent Coffee! 🎉</span>
-              </button>
-            </div>
-            </div>
-            <!-- Thank You View for Reader -->
-            <div id="coffeeModalThankYouView" style="display: none;"></div>
-          </div>
-        </div>
+        <!-- ── COFFEE & PAYMENT MODAL (SHARED PROJECT PARTIAL) ── -->
+        <%- include('../partials/coffee-modal', { modalAuthor: post.author, modalPostId: post.id }) %>
 
         <!-- ─────────────────────────────────────────────────────────────
              COMMENTS SECTION
         ───────────────────────────────────────────────────────────── -->
-        <section id="comments" style="background: var(--bg-white); border: 1px solid var(--border-light); border-radius: var(--radius-lg); padding: 32px 28px; margin-top: 40px; box-shadow: var(--shadow-sm);">
-          <h3 style="font-size: 1.35rem; font-weight: 800; color: var(--text-dark); margin-bottom: 24px; display: flex; align-items: center; gap: 8px;">
+        <section id="comments" style="background: var(--bg-white); border: 1px solid var(--border-light); border-radius: 16px; padding: 20px 22px; margin-top: 28px; box-shadow: var(--shadow-sm);">
+          <h3 style="font-size: 1.08rem; font-weight: 800; color: var(--text-dark); margin-bottom: 14px; display: flex; align-items: center; gap: 8px;">
             <i class="bi bi-chat-square-text-fill" style="color: var(--primary-green);"></i>
             Discussions (<%= commentsNum %>)
           </h3>
 
           <!-- Post Comment Form -->
           <% if (typeof userId !== 'undefined' && userId) { %>
-            <form action="/posts/<%= post.id %>/comments" method="POST" style="margin-bottom: 36px;">
-              <div style="display: flex; gap: 14px;">
-                <div style="width: 42px; height: 42px; border-radius: 12px; background: var(--text-dark); color: var(--accent-light); font-weight: 800; font-size: 1.1rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+            <form action="/posts/<%= post.id %>/comments" method="POST" style="margin-bottom: 18px;">
+              <div style="display: flex; gap: 10px;">
+                <div style="width: 34px; height: 34px; border-radius: 10px; background: var(--text-dark); color: var(--accent-light); font-weight: 800; font-size: 0.92rem; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
                   <i class="bi bi-person-fill"></i>
                 </div>
                 <div style="flex: 1;">
-                  <textarea name="content" rows="3" class="form-control" placeholder="Share your thoughts, feedback, or questions..." required style="width: 100%; border-radius: 12px; border: 1px solid var(--border-light); padding: 14px; font-size: 0.95rem; resize: vertical; box-shadow: none; font-family: inherit;"></textarea>
-                  <div style="display: flex; justify-content: flex-end; margin-top: 10px;">
-                    <button type="submit" class="btn-pill-green" style="padding: 8px 24px; border: none; cursor: pointer;">
+                  <textarea name="content" rows="2" class="form-control" placeholder="Share your thoughts, feedback, or questions..." required style="width: 100%; border-radius: 10px; border: 1px solid var(--border-light); padding: 10px 12px; font-size: 0.88rem; resize: vertical; box-shadow: none; font-family: inherit;"></textarea>
+                  <div style="display: flex; justify-content: flex-end; margin-top: 8px;">
+                    <button type="submit" class="btn-pill-green" style="padding: 6px 18px; font-size: 0.84rem; border: none; cursor: pointer;">
                       Post Comment
                     </button>
                   </div>
@@ -1239,8 +962,8 @@
               </div>
             </form>
           <% } else { %>
-            <div style="background: var(--bg-light-green); border: 1px solid var(--border-green); border-radius: var(--radius-md); padding: 18px; text-align: center; margin-bottom: 28px;">
-              <p style="margin: 0; font-size: 0.92rem; color: var(--text-body);">
+            <div style="background: var(--bg-light-green); border: 1px solid var(--border-green); border-radius: 10px; padding: 12px 14px; text-align: center; margin-bottom: 16px;">
+              <p style="margin: 0; font-size: 0.85rem; color: var(--text-body);">
                 Join the conversation! Please <a href="/auth/login" style="color: var(--primary-green); font-weight: 700; text-decoration: underline;">log in</a> to post a comment.
               </p>
             </div>
@@ -1248,8 +971,8 @@
 
           <!-- Comments List -->
           <% if (!post.comments || post.comments.length === 0) { %>
-            <p style="color: var(--text-muted); font-size: 0.95rem; font-style: italic; text-align: center; margin: 24px 0;">
-              No comments yet. Be the first to share your thoughts on this story!
+            <p style="color: var(--text-muted); font-size: 0.85rem; font-style: italic; text-align: center; margin: 12px 0 4px;">
+              No comments yet. Be the first to share your thoughts on this post!
             </p>
           <% } else { %>
             <div style="display: flex; flex-direction: column; gap: 24px;">
@@ -1264,7 +987,7 @@
                       </div>
                       <div>
                         <div style="font-size: 0.9rem; font-weight: 700; color: var(--text-dark);">
-                          <%= comment.author ? comment.author.username : 'User' %>
+                          <%= formatDisplayName(comment.author && comment.author.username, 'User') %>
                         </div>
                         <div style="font-size: 0.75rem; color: var(--text-muted);">
                           <%= new Date(comment.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %>
@@ -1349,7 +1072,7 @@
                                 <%= reply.author ? reply.author.username.charAt(0).toUpperCase() : 'U' %>
                               </div>
                               <span style="font-size: 0.85rem; font-weight: 700; color: var(--text-dark);">
-                                <%= reply.author ? reply.author.username : 'User' %>
+                                <%= formatDisplayName(reply.author && reply.author.username, 'User') %>
                               </span>
                               <span style="font-size: 0.72rem; color: var(--text-muted);">
                                 <%= new Date(reply.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) %>
@@ -1411,27 +1134,27 @@
       <!-- ── RIGHT SIDEBAR: ABOUT THE AUTHOR ── -->
       <aside class="sm-sidebar-author-sticky">
         <!-- Tilted avatar frame -->
-        <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="sm-sidebar-avatar-frame" title="<%= post.author ? post.author.username : 'Author' %>">
+        <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="sm-sidebar-avatar-frame" title="<%= authorDisplayName %>">
           <div class="sm-sidebar-avatar-inner">
             <% if (post.author && post.author.avatarUrl) { %>
-              <img src="<%= post.author.avatarUrl %>" alt="<%= post.author.username %>" />
+              <img src="<%= post.author.avatarUrl %>" alt="<%= authorDisplayName %>" />
             <% } else { %>
-              <span class="sm-sidebar-avatar-fallback"><%= post.author ? post.author.username.charAt(0).toUpperCase() : 'A' %></span>
+              <span class="sm-sidebar-avatar-fallback"><%= authorDisplayName.charAt(0).toUpperCase() %></span>
             <% } %>
           </div>
         </a>
 
         <div class="sm-sidebar-author-label">ABOUT THE AUTHOR</div>
         <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="sm-sidebar-author-name">
-          <%= post.author ? post.author.username : 'Author' %>
+          <%= authorDisplayName %>
         </a>
 
         <p class="sm-sidebar-author-bio">
-          <%= (post.author && post.author.bio) ? post.author.bio : (post.author ? post.author.username : 'The author') + ' is a passionate creator sharing in-depth stories, tutorials, and practical design and development knowledge.' %>
+          <%= (post.author && post.author.bio) ? post.author.bio : authorDisplayName + ' is a passionate creator sharing in-depth stories, tutorials, and practical design and development knowledge.' %>
         </p>
 
         <a href="/profile/<%= post.author ? post.author.id : '#' %>" class="sm-sidebar-more-link">
-          More about <%= post.author ? post.author.username : 'the author' %> ↬
+          More about <%= authorDisplayName %> ↬
         </a>
 
         <!-- Follow button -->
@@ -1454,24 +1177,26 @@
           </a>
         <% } %>
 
-        <!-- Buy Me a Coffee Sidebar Button -->
-        <button type="button"
-          onclick="openGlobalCoffeeModal('<%= post.id %>')"
-          class="btn-author-coffee-action"
-          style="margin-top: 10px;"
-          title="Buy <%= post.author ? post.author.username : 'the author' %> a coffee">
-          <span class="coffee-btn-icon">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
-              <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
-              <line x1="6" y1="1" x2="6" y2="4"></line>
-              <line x1="10" y1="1" x2="10" y2="4"></line>
-              <line x1="14" y1="1" x2="14" y2="4"></line>
-            </svg>
-          </span>
-          <span class="coffee-btn-text">Buy Me a Coffee</span>
-          <span style="background: rgba(255,255,255,0.25); border-radius: 50px; padding: 1px 7px; font-size: 0.74rem; margin-left: 2px;" id="sidebar-coffee-count-<%= post.id %>"><%= typeof totalCoffees !== 'undefined' ? totalCoffees : 0 %></span>
-        </button>
+        <!-- Buy Me a Coffee Sidebar Button (hidden for the post author) -->
+        <% if (!(typeof userId !== 'undefined' && userId && post.author && Number(userId) === Number(post.author.id))) { %>
+          <button type="button"
+            onclick="openGlobalCoffeeModal('<%= post.id %>')"
+            class="btn-author-coffee-action"
+            style="margin-top: 10px;"
+            title="Buy <%= post.author ? post.author.username : 'the author' %> a coffee">
+            <span class="coffee-btn-icon">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+                <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+                <line x1="6" y1="1" x2="6" y2="4"></line>
+                <line x1="10" y1="1" x2="10" y2="4"></line>
+                <line x1="14" y1="1" x2="14" y2="4"></line>
+              </svg>
+            </span>
+            <span class="coffee-btn-text">Buy Me a Coffee</span>
+            <span style="background: rgba(255,255,255,0.25); border-radius: 50px; padding: 1px 7px; font-size: 0.74rem; margin-left: 2px;" id="sidebar-coffee-count-<%= post.id %>"><%= typeof totalCoffees !== 'undefined' ? totalCoffees : 0 %></span>
+          </button>
+        <% } %>
 
         <!-- Author Edit / Delete Controls if logged in as post owner -->
         <% if (typeof userId !== 'undefined' && post.author && userId === post.author.id) { %>
@@ -1965,61 +1690,8 @@
       }
     }
 
-    // ── COFFEE & KBZPAY MODAL CONTROLS ──
+    // Coffee modal logic is provided by views/partials/coffee-modal.ejs.
     window.__currentPostDetailId = '<%= post.id %>';
-    let selectedCoffeeAmount = 1;
-    let selectedCoffeeMmk = null;
-    let selectedAwardType = null;
-
-    function openGlobalCoffeeModal(postId) {
-      if (typeof window.__isUserLoggedIn !== 'undefined' && !window.__isUserLoggedIn) {
-        window.location.href = '/auth/login';
-        return;
-      }
-      const formView = document.getElementById('coffeeModalFormView');
-      const thankYouView = document.getElementById('coffeeModalThankYouView');
-      if (formView) formView.style.display = '';
-      if (thankYouView) thankYouView.style.display = 'none';
-
-      const modal = document.getElementById('coffeeModal');
-      if (modal) {
-        modal.style.display = 'flex';
-        document.body.style.overflow = 'hidden';
-      }
-    }
-
-    function closeGlobalCoffeeModal() {
-      const modal = document.getElementById('coffeeModal');
-      if (modal) {
-        modal.style.display = 'none';
-        document.body.style.overflow = '';
-      }
-      const formView = document.getElementById('coffeeModalFormView');
-      const thankYouView = document.getElementById('coffeeModalThankYouView');
-      if (formView) formView.style.display = '';
-      if (thankYouView) thankYouView.style.display = 'none';
-    }
-
-    function selectAwardType(btn, type, defaultMmk) {
-      selectedAwardType = type;
-      selectedCoffeeMmk = defaultMmk;
-      document.querySelectorAll('#postGiftCategoryGrid .award-type-btn').forEach(b => {
-        b.style.border = '1.5px solid #e2e8f0';
-        b.style.background = '#ffffff';
-        b.style.color = '#64748b';
-        b.classList.remove('active');
-      });
-      btn.style.border = '1.5px solid #d97706';
-      btn.style.background = '#fffbeb';
-      btn.style.color = '#b45309';
-      btn.classList.add('active');
-
-      const amtInput = document.getElementById('coffeeAmountInput');
-      if (amtInput) {
-        amtInput.value = defaultMmk;
-        amtInput.style.borderColor = '#cbd5e1';
-      }
-    }
 
     function copyPaymentNumberGlobal(phone, btn) {
       if (!phone) return;
@@ -2102,234 +1774,11 @@
       }
     }
 
-    async function submitCoffeeTip(postId) {
-      const submitBtn = document.getElementById('coffeeSubmitBtn');
-      const senderInput = document.getElementById('coffeeSenderNameInput');
-      const messageInput = document.getElementById('coffeeMessageInput');
-      const amountInput = document.getElementById('coffeeAmountInput');
-
-      // Validation 1: Gift Category MUST be chosen
-      if (!selectedAwardType) {
-        if (typeof showActionToast === 'function') {
-          showActionToast('⚠️ Please choose a gift category (e.g. Coffee, Bouquet, Book) first!', 'error');
-        } else {
-          alert('⚠️ Please choose a gift category first!');
-        }
-        const grid = document.getElementById('postGiftCategoryGrid');
-        if (grid) {
-          grid.scrollIntoView({ behavior: 'smooth', block: 'center' });
-          grid.style.outline = '2px solid #ef4444';
-          grid.style.borderRadius = '12px';
-          setTimeout(() => { grid.style.outline = 'none'; }, 2200);
-        }
-        return;
-      }
-
-      // Validation 2: Money amount MUST be entered
-      const customMmk = amountInput ? parseInt(amountInput.value) : 0;
-      if (!customMmk || isNaN(customMmk) || customMmk <= 0) {
-        if (typeof showActionToast === 'function') {
-          showActionToast('⚠️ Please enter the money amount sent (MMK)!', 'error');
-        } else {
-          alert('⚠️ Please enter the money amount sent (MMK)!');
-        }
-        if (amountInput) {
-          amountInput.focus();
-          amountInput.style.borderColor = '#ef4444';
-          setTimeout(() => { amountInput.style.borderColor = '#cbd5e1'; }, 2200);
-        }
-        return;
-      }
-
-      const senderName = senderInput ? senderInput.value.trim() : '';
-      const message = messageInput ? messageInput.value.trim() : '';
-
-      if (submitBtn) {
-        submitBtn.disabled = true;
-        submitBtn.innerHTML = '<span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span> Sending...';
-      }
-
-      try {
-        const res = await fetch('/posts/' + postId + '/coffee', {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            'Accept': 'application/json'
-          },
-          body: JSON.stringify({
-            amount: 1,
-            amountMmk: customMmk,
-            awardType: selectedAwardType,
-            message: message,
-            senderName: senderName
-          })
-        });
-
-        if (res.status === 401) {
-          window.location.href = '/auth/login';
-          return;
-        }
-
-        const data = await res.json();
-        if (data.success) {
-          if (typeof confetti === 'function') {
-            confetti({
-              particleCount: 80,
-              spread: 70,
-              origin: { y: 0.6 }
-            });
-          }
-
-          // Show beautiful clean white thank you card
-          const formView = document.getElementById('coffeeModalFormView');
-          const thankYouView = document.getElementById('coffeeModalThankYouView');
-          if (formView && thankYouView) {
-            const awardMeta = {
-              COFFEE: { label: 'Coffee', emoji: '☕' },
-              TEA: { label: 'Tea', emoji: '🍵' },
-              BOUQUET: { label: 'Bouquet', emoji: '💐' },
-              FLOWERS: { label: 'Flowers', emoji: '🌸' },
-              BOOK: { label: 'Book', emoji: '📚' },
-              PENCIL: { label: 'Pencil', emoji: '✏️' },
-              CAKE: { label: 'Cake', emoji: '🍰' },
-              CHOCOLATE: { label: 'Chocolate', emoji: '🍫' },
-              PIZZA: { label: 'Pizza', emoji: '🍕' },
-              ICECREAM: { label: 'Ice Cream', emoji: '🍦' },
-              GIFTBOX: { label: 'Gift Box', emoji: '🎁' },
-              CROWN: { label: 'Crown', emoji: '👑' },
-              ROCKET: { label: 'Rocket', emoji: '🚀' },
-              IDEA: { label: 'Idea', emoji: '💡' },
-              HEART: { label: 'Love', emoji: '❤️' },
-              TROPHY: { label: 'Top Story', emoji: '🏆' },
-              DIAMOND: { label: 'Diamond', emoji: '💎' },
-              STAR: { label: 'Star', emoji: '⭐' },
-              SUPERSTAR: { label: 'Super Star', emoji: '🌟' },
-              PARTY: { label: 'Celebrate', emoji: '🎉' }
-            };
-
-            const selectedType = selectedAwardType || (data.tip && data.tip.awardType) || 'COFFEE';
-            const meta = awardMeta[selectedType] || { label: 'Gift', emoji: '☕' };
-            const finalReaderName = (data.tip && data.tip.senderName) || senderName || 'Kind Supporter';
-            const authorName = '<%= (post.author && post.author.username) ? post.author.username : "Author" %>';
-            const amountVal = (data.tip && data.tip.amountMmk) || customMmk || 0;
-            const formattedAmount = Number(amountVal).toLocaleString();
-            const noteMessage = (data.tip && data.tip.message) || message || '';
-
-            const escapePostFn = (s) => (s ? String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;') : '');
-
-            formView.style.display = 'none';
-            thankYouView.innerHTML = `
-              <div style="background: #ffffff; border-radius: 20px; padding: 24px 16px 8px; text-align: center;">
-                <!-- Top Celebration Graphic -->
-                <div style="position: relative; width: 78px; height: 78px; margin: 0 auto 16px;">
-                  <div style="width: 78px; height: 78px; border-radius: 50%; background: linear-gradient(135deg, #ecfdf5 0%, #d1fae5 100%); border: 2.5px solid #86efac; display: flex; align-items: center; justify-content: center; font-size: 2.3rem; box-shadow: 0 10px 25px -5px rgba(16, 185, 129, 0.3);">
-                    ${meta.emoji}
-                  </div>
-                  <div style="position: absolute; bottom: -2px; right: -2px; width: 28px; height: 28px; border-radius: 50%; background: #16a34a; color: #ffffff; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; border: 2.5px solid #ffffff; box-shadow: 0 2px 6px rgba(0,0,0,0.15);">
-                    <i class="bi bi-check-lg"></i>
-                  </div>
-                </div>
-
-                <!-- Pill Tag -->
-                <div style="margin-bottom: 12px;">
-                  <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.74rem; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: #15803d; background: #dcfce7; border: 1px solid #bbf7d0; padding: 4px 13px; border-radius: 50px;">
-                    <i class="bi bi-heart-fill" style="font-size: 0.68rem; color: #e11d48;"></i> Appreciation Sent
-                  </span>
-                </div>
-
-                <!-- Main Thank You Heading for Reader by Name -->
-                <h2 style="margin: 0 0 8px; font-size: 1.45rem; font-weight: 800; color: #0f172a; letter-spacing: -0.02em;">
-                  Thank you, ${escapePostFn(finalReaderName)}! ❤️
-                </h2>
-                <p style="margin: 0 0 22px; font-size: 0.88rem; color: #64748b; line-height: 1.5; max-width: 420px; margin-left: auto; margin-right: auto;">
-                  Your generous gift encourages <strong>${escapePostFn(authorName)}</strong> to continue writing inspiring stories.
-                </p>
-
-                <!-- Clean Gift Details White / Soft Gray Card -->
-                <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 16px; padding: 14px 16px; margin-bottom: 22px; text-align: left;">
-                  <div style="display: flex; justify-content: space-between; align-items: center; padding-bottom: 9px; border-bottom: 1px solid #f1f5f9; font-size: 0.84rem;">
-                    <span style="color: #64748b; font-weight: 600;">Gift Category:</span>
-                    <span style="color: #0f172a; font-weight: 700; display: inline-flex; align-items: center; gap: 5px;">
-                      ${meta.emoji} ${meta.label}
-                    </span>
-                  </div>
-                  <div style="display: flex; justify-content: space-between; align-items: center; padding: 9px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.84rem;">
-                    <span style="color: #64748b; font-weight: 600;">Amount Sent:</span>
-                    <span style="color: #15803d; font-weight: 800; font-family: ui-monospace, monospace; font-size: 0.9rem;">
-                      ${formattedAmount} Ks
-                    </span>
-                  </div>
-                  <div style="display: flex; justify-content: space-between; align-items: center; padding: 9px 0 ${noteMessage ? '; border-bottom: 1px solid #f1f5f9;' : ''}; font-size: 0.84rem;">
-                    <span style="color: #64748b; font-weight: 600;">To Author:</span>
-                    <span style="color: #0f172a; font-weight: 700;">
-                      ${escapePostFn(authorName)}
-                    </span>
-                  </div>
-                  ${noteMessage ? `
-                    <div style="margin-top: 10px; padding-top: 4px;">
-                      <span style="font-size: 0.72rem; font-weight: 700; color: #64748b; text-transform: uppercase; letter-spacing: 0.04em;">Your Note:</span>
-                      <div style="margin-top: 5px; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 10px; padding: 9px 12px; font-size: 0.83rem; color: #334155; font-style: italic; line-height: 1.45; border-left: 3px solid #f59e0b;">
-                        "${escapePostFn(noteMessage)}"
-                      </div>
-                    </div>
-                  ` : ''}
-                </div>
-
-                <!-- Primary Close Button -->
-                <button type="button" onclick="closeGlobalCoffeeModal()" style="width: 100%; background: #0f172a; color: #ffffff; border: none; padding: 12px 24px; border-radius: 50px; font-size: 0.92rem; font-weight: 700; cursor: pointer; transition: all 0.15s; box-shadow: 0 4px 14px rgba(15, 23, 42, 0.18);" onmouseover="this.style.background='#1e293b';" onmouseout="this.style.background='#0f172a';">
-                  Done & Return to Story
-                </button>
-              </div>
-            `;
-            thankYouView.style.display = 'block';
-          }
-
-          if (messageInput) messageInput.value = '';
-
-          if (typeof updateLiveCoffeeCounters === 'function') {
-            updateLiveCoffeeCounters(postId, data.totalCoffees, data.authorTotalCoffees, data.authorTotalMmk);
-          } else {
-            const totalVal = data.totalCoffees;
-            document.querySelectorAll(`[data-post-id="${postId}"] .coffee-count-num`).forEach(el => {
-              el.textContent = totalVal;
-            });
-            document.querySelectorAll(`[data-post-id="${postId}"] .post-coffee-btn`).forEach(b => {
-              b.classList.add('active-coffee');
-            });
-            document.querySelectorAll(`#action-bar-coffee-count-${postId}`).forEach(el => {
-              el.textContent = totalVal;
-            });
-            const calloutVal = document.getElementById('callout-coffee-count-val');
-            if (calloutVal) calloutVal.textContent = totalVal;
-            const sidebarVal = document.getElementById('sidebar-coffee-count-' + postId);
-            if (sidebarVal) sidebarVal.textContent = totalVal;
-          }
-
-          if (typeof showActionToast === 'function') {
-            showActionToast('☕ Coffee sent! Thank you for supporting the author.');
-          } else {
-            alert('☕ Coffee sent! Thank you for supporting the author.');
-          }
-        } else {
-          if (typeof showActionToast === 'function') {
-            showActionToast(data.message || 'Could not record coffee appreciation.', 'error');
-          } else {
-            alert(data.message || 'Could not record coffee appreciation.');
-          }
-        }
-      } catch (err) {
-        console.error('submitCoffeeTip error:', err);
-        if (typeof showActionToast === 'function') {
-          showActionToast('An error occurred while sending your coffee.', 'error');
-        } else {
-          alert('An error occurred while sending your coffee.');
-        }
-      } finally {
-        if (submitBtn) {
-          submitBtn.disabled = false;
-          submitBtn.innerHTML = "<span>I've Sent Coffee! 🎉</span>";
-        }
-      }
+    // Auto-open coffee modal if #coffee is present in URL hash
+    if (window.location.hash === '#coffee' && window.__isUserLoggedIn) {
+      setTimeout(function() {
+        openGlobalCoffeeModal('<%= post.id %>');
+      }, 150);
     }
   </script>
 </body>

@@ -10,3 +10,4 @@ for (const name of cats) {
 
 await prisma.$disconnect();
 console.log('Done.');
+

@@ -28,6 +28,11 @@
     <div class="adm-stat-val"><%= totalTags %></div>
     <div class="adm-stat-label">Tags</div>
   </div>
+  <div class="adm-stat">
+    <div class="adm-stat-icon" style="color:#f59e0b;">☕</div>
+    <div class="adm-stat-val"><%= typeof totalCoffeeTipsCount !== 'undefined' ? totalCoffeeTipsCount : 0 %></div>
+    <div class="adm-stat-label"><a href="/admin/donations" style="color:inherit; text-decoration:none;">Coffee & Tips</a></div>
+  </div>
 </div>
 
 <!-- Recent Data Grid -->

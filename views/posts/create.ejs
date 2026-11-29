@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 
 <head>
@@ -947,9 +947,10 @@
                       placeholder="Click to pick a date & time…"
                       readonly
                     />
+                    <input type="hidden" id="scheduledAtIso" name="scheduledAtIso" value="" />
                     <p class="schedule-hint">
                       <i class="bi bi-info-circle"></i>
-                      Must be at least 5 minutes in the future. Your post will be saved and go live automatically.
+                      Must be at least 5 minutes in the future. We'll remind you with a notification 5 minutes before your post goes live automatically.
                     </p>
                   </div>
                 </div>
@@ -1104,50 +1105,83 @@
 
       // ── Schedule publish toggle ──
       let schedFlatpickr = null;
+      let usingNativePicker = false;
 
       function getMinDatetime() {
         return new Date(Date.now() + 5 * 60 * 1000);
       }
 
+      function toLocalDatetimeInputValue(date) {
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+      }
+
+      function enableNativeDatetimeFallback() {
+        const dtInput = document.getElementById('scheduledAt');
+        if (!dtInput) return;
+        usingNativePicker = true;
+        dtInput.type = 'datetime-local';
+        dtInput.removeAttribute('readonly');
+        dtInput.min = toLocalDatetimeInputValue(getMinDatetime());
+        if (!dtInput.value) {
+          dtInput.value = toLocalDatetimeInputValue(getMinDatetime());
+        }
+      }
+
       function initFlatpickr() {
-        if (schedFlatpickr) return;
-        schedFlatpickr = flatpickr('#scheduledAt', {
-          enableTime: true,
-          dateFormat: 'Y-m-d H:i',
-          altInput: true,
-          altFormat: 'F j, Y — h:i K',
-          minDate: getMinDatetime(),
-          minuteIncrement: 5,
-          time_24hr: false,
-          disableMobile: true,
-          onReady: function(_, __, fp) {
-            fp.calendarContainer.classList.add('flatpickr-green');
-          },
-          onChange: function(selectedDates) {
-            const btnLabel = document.getElementById('submitLabel');
-            const btnIcon  = document.getElementById('submitIcon');
-            if (selectedDates.length > 0) {
-              btnLabel.textContent = 'Schedule Post';
-              btnIcon.className = 'bi bi-calendar-check';
+        if (schedFlatpickr || usingNativePicker) return;
+        if (typeof flatpickr === 'undefined') {
+          enableNativeDatetimeFallback();
+          return;
+        }
+        try {
+          schedFlatpickr = flatpickr('#scheduledAt', {
+            enableTime: true,
+            dateFormat: 'Y-m-d H:i',
+            altInput: true,
+            altFormat: 'F j, Y — h:i K',
+            minDate: getMinDatetime(),
+            minuteIncrement: 5,
+            time_24hr: false,
+            disableMobile: true,
+            onReady: function(_, __, fp) {
+              fp.calendarContainer.classList.add('flatpickr-green');
+            },
+            onChange: function(selectedDates) {
+              const btnLabel = document.getElementById('submitLabel');
+              const btnIcon  = document.getElementById('submitIcon');
+              if (selectedDates.length > 0) {
+                btnLabel.textContent = 'Schedule Post';
+                btnIcon.className = 'bi bi-calendar-check';
+              }
             }
-          }
-        });
+          });
+        } catch (err) {
+          enableNativeDatetimeFallback();
+        }
       }
 
       function handlePublishModeChange(radio) {
         const picker   = document.getElementById('schedulePicker');
         const dtInput  = document.getElementById('scheduledAt');
+        const isoInput = document.getElementById('scheduledAtIso');
         const btnLabel = document.getElementById('submitLabel');
         const btnIcon  = document.getElementById('submitIcon');
         if (radio.value === 'schedule') {
           picker.style.display = 'block';
-          initFlatpickr();
-          if (schedFlatpickr) schedFlatpickr.set('minDate', getMinDatetime());
           btnLabel.textContent = 'Schedule Post';
           btnIcon.className = 'bi bi-calendar-check';
+          initFlatpickr();
+          if (schedFlatpickr) {
+            schedFlatpickr.set('minDate', getMinDatetime());
+          } else if (usingNativePicker && dtInput) {
+            dtInput.min = toLocalDatetimeInputValue(getMinDatetime());
+          }
         } else {
           picker.style.display = 'none';
           if (schedFlatpickr) schedFlatpickr.clear();
+          if (usingNativePicker && dtInput) dtInput.value = '';
+          if (isoInput) isoInput.value = '';
           btnLabel.textContent = 'Publish Post';
           btnIcon.className = 'bi bi-send';
         }
@@ -1156,23 +1190,213 @@
       // Validate schedule on submit (capture phase — runs before Quill sync)
       document.getElementById('create-post-form').addEventListener('submit', function(e) {
         const mode = document.querySelector('input[name="publishMode"]:checked')?.value;
+        const isoInput = document.getElementById('scheduledAtIso');
         if (mode === 'schedule') {
           const dtInput = document.getElementById('scheduledAt');
           if (!dtInput.value || !dtInput.value.trim()) {
             e.preventDefault(); e.stopImmediatePropagation();
             if (schedFlatpickr) schedFlatpickr.open();
+            else dtInput.focus();
             alert('Please select a scheduled date and time.');
             return;
           }
-          if (new Date(dtInput.value) <= new Date()) {
+          const normalized = dtInput.value.trim().replace(' ', 'T');
+          const selectedDate = new Date(normalized);
+          if (isNaN(selectedDate.getTime()) || selectedDate <= new Date()) {
             e.preventDefault(); e.stopImmediatePropagation();
             if (schedFlatpickr) schedFlatpickr.open();
+            else dtInput.focus();
             alert('Scheduled time must be in the future (at least 5 minutes from now).');
+            return;
           }
+          if (isoInput) {
+            isoInput.value = selectedDate.toISOString();
+          }
+        } else if (isoInput) {
+          isoInput.value = '';
         }
       }, true);
     </script>
     <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
 </body>
+
+<!-- ══ Writer Approval Congratulations Modal ══════════════════════════════ -->
+<% if (typeof query !== 'undefined' && query && query.approved === '1') { %>
+<style>
+  .congrats-overlay {
+    position: fixed; inset: 0; z-index: 10000;
+    background: rgba(0,0,0,0.45);
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px;
+    animation: fadeInBg 0.3s ease;
+  }
+  @keyframes fadeInBg { from { opacity:0; } to { opacity:1; } }
+
+  .congrats-card {
+    background: #fff;
+    border-radius: 24px;
+    padding: 44px 36px 36px;
+    max-width: 460px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 24px 60px rgba(0,0,0,0.18);
+    animation: slideUp 0.42s cubic-bezier(.22,1,.36,1);
+    position: relative;
+  }
+  @keyframes slideUp {
+    from { transform: translateY(40px); opacity:0; }
+    to   { transform: translateY(0);    opacity:1; }
+  }
+
+  .congrats-emoji {
+    font-size: 3.4rem;
+    line-height: 1;
+    margin-bottom: 16px;
+    display: block;
+    animation: bounce 0.7s cubic-bezier(.36,.07,.19,.97) 0.4s both;
+  }
+  @keyframes bounce {
+    0%,100% { transform: scale(1); }
+    40%      { transform: scale(1.25); }
+    60%      { transform: scale(0.92); }
+  }
+
+  .congrats-badge {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: #dcfce7; color: #15803d;
+    font-size: 0.72rem; font-weight: 800; letter-spacing: 0.06em;
+    text-transform: uppercase; padding: 4px 14px;
+    border-radius: 50px; border: 1px solid #bbf7d0;
+    margin-bottom: 18px;
+  }
+
+  .congrats-title {
+    font-size: 1.6rem; font-weight: 800; color: #0f172a;
+    margin-bottom: 10px; line-height: 1.25;
+  }
+
+  .congrats-msg {
+    font-size: 0.93rem; color: #64748b; line-height: 1.65;
+    margin-bottom: 28px;
+  }
+
+  .congrats-btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    width: 100%; padding: 13px 20px;
+    background: linear-gradient(135deg, #16a34a 0%, #15803d 100%);
+    color: #fff; font-size: 0.95rem; font-weight: 700;
+    border: none; border-radius: 50px; cursor: pointer;
+    text-decoration: none;
+    box-shadow: 0 4px 14px rgba(22,163,74,0.35);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .congrats-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(22,163,74,0.45);
+    color: #fff;
+  }
+
+  .congrats-close {
+    position: absolute; top: 14px; right: 16px;
+    background: none; border: none; cursor: pointer;
+    font-size: 1.1rem; color: #94a3b8; padding: 4px;
+    border-radius: 6px; line-height: 1;
+    transition: color 0.15s;
+  }
+  .congrats-close:hover { color: #0f172a; }
+
+  /* Confetti dots */
+  .confetti-wrap {
+    position: absolute; inset: 0; pointer-events: none;
+    overflow: hidden; border-radius: 24px;
+  }
+  .confetti-dot {
+    position: absolute; width: 8px; height: 8px;
+    border-radius: 50%; opacity: 0;
+    animation: confettiFall 1.2s ease forwards;
+  }
+  @keyframes confettiFall {
+    0%   { opacity:1; transform: translateY(0) rotate(0deg); }
+    100% { opacity:0; transform: translateY(80px) rotate(360deg); }
+  }
+</style>
+
+<div class="congrats-overlay" id="congratsOverlay">
+  <div class="congrats-card" id="congratsCard">
+    <!-- Close -->
+    <button class="congrats-close" onclick="closeCongratsModal()" title="Close">
+      <i class="bi bi-x-lg"></i>
+    </button>
+
+    <!-- Confetti -->
+    <div class="confetti-wrap" id="confettiWrap"></div>
+
+    <span class="congrats-emoji">🎉</span>
+
+    <div class="congrats-badge">
+      <i class="bi bi-patch-check-fill"></i> Writer Access Granted
+    </div>
+
+    <div class="congrats-title">Congratulations! You're Now an Author!</div>
+
+    <p class="congrats-msg">
+      Your request has been <strong>approved by the Admin</strong>. You now have full access to write, publish, and share your stories with the world. Start your first story below!
+    </p>
+
+    <button class="congrats-btn" onclick="closeCongratsModal()">
+      <i class="bi bi-pencil-fill"></i> Start Writing Now
+    </button>
+  </div>
+</div>
+
+<script>
+  // Generate confetti dots
+  (function() {
+    var wrap = document.getElementById('confettiWrap');
+    if (!wrap) return;
+    var colors = ['#16a34a','#22c55e','#fbbf24','#3b82f6','#ec4899','#8b5cf6'];
+    for (var i = 0; i < 22; i++) {
+      var dot = document.createElement('div');
+      dot.className = 'confetti-dot';
+      dot.style.left = (Math.random() * 100) + '%';
+      dot.style.top = (Math.random() * 40) + '%';
+      dot.style.background = colors[Math.floor(Math.random() * colors.length)];
+      dot.style.animationDelay = (Math.random() * 0.6) + 's';
+      dot.style.animationDuration = (0.9 + Math.random() * 0.6) + 's';
+      wrap.appendChild(dot);
+    }
+  })();
+
+  function closeCongratsModal() {
+    var overlay = document.getElementById('congratsOverlay');
+    if (overlay) {
+      overlay.style.opacity = '0';
+      overlay.style.transition = 'opacity 0.3s ease';
+      setTimeout(function() { overlay.remove(); }, 300);
+    }
+    // Clean ?approved=1 from the URL bar without page reload
+    if (window.history && window.history.replaceState) {
+      var url = new URL(window.location.href);
+      url.searchParams.delete('approved');
+      window.history.replaceState({}, '', url.toString());
+    }
+  }
+
+  // Also trigger notification bell refresh so the red badge shows up immediately
+  if (typeof loadHeaderNotifications === 'function') {
+    setTimeout(loadHeaderNotifications, 800);
+  }
+  // Update badge count
+  if (typeof updateHeaderNotifBadge === 'function') {
+    setTimeout(function() {
+      fetch('/notifications/api?countOnly=1', { headers: { 'Accept': 'application/json' } })
+        .then(function(r) { return r.json(); })
+        .then(function(d) {
+          if (typeof d.unreadCount === 'number') updateHeaderNotifBadge(d.unreadCount);
+        }).catch(function(){});
+    }, 600);
+  }
+</script>
+<% } %>
 
 </html>

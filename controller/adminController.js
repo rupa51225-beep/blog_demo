@@ -1,6 +1,7 @@
 import prisma from '../lib/prisma.js';
 import { blockIp, unblockIp, logSecurityEvent } from '../services/securityService.js';
 import { getClientIp } from '../middleware/securityMiddleware.js';
+import { createNotification } from '../services/notificationService.js';
 
 // GET /admin — Dashboard overview
 const getDashboard = async (req, res) => {
@@ -596,7 +597,7 @@ const getVisitorActivity = async (req, res) => {
 // ─── USERS ───────────────────────────────────────────────────────────────────
 const getUsers = async (req, res) => {
   try {
-    const { search = '', sort = '' } = req.query;
+    const { search = '', sort = '', filter = 'all' } = req.query;
 
     const orderByMap = {
       id_desc:       { id: 'desc' },
@@ -610,10 +611,11 @@ const getUsers = async (req, res) => {
       strikes_desc:  [{ strikeCount: 'desc' }, { id: 'desc' }],
       strikes_asc:   [{ strikeCount: 'asc' }, { id: 'desc' }],
     };
-    const orderBy = orderByMap[sort] || { id: 'asc' };
+    const orderBy = orderByMap[sort] || { id: 'desc' };
 
     const where = {
       role: 'USER',
+      ...(filter === 'pending' ? { authorRequestStatus: 'PENDING' } : {}),
       ...(search.trim() ? {
         OR: [
           { username: { contains: search, mode: 'insensitive' } },
@@ -622,10 +624,27 @@ const getUsers = async (req, res) => {
       } : {}),
     };
 
-    const users = await prisma.user.findMany({
-      where,
-      orderBy,
-    });
+    const [users, pendingAuthorRequestsCount] = await Promise.all([
+      prisma.user.findMany({
+        where,
+        orderBy,
+      }),
+      prisma.user.count({
+        where: { role: 'USER', authorRequestStatus: 'PENDING' },
+      }),
+    ]);
+
+    if (!sort || sort === 'request_pending') {
+      users.sort((a, b) => {
+        const aPending = a.authorRequestStatus === 'PENDING' ? 1 : 0;
+        const bPending = b.authorRequestStatus === 'PENDING' ? 1 : 0;
+        if (aPending !== bPending) return bPending - aPending;
+        const aReqTime = a.authorRequestedAt ? new Date(a.authorRequestedAt).getTime() : 0;
+        const bReqTime = b.authorRequestedAt ? new Date(b.authorRequestedAt).getTime() : 0;
+        if (aReqTime !== bReqTime) return bReqTime - aReqTime;
+        return b.id - a.id;
+      });
+    }
 
     res.render('admin/users', {
       title: 'Manage Users',
@@ -633,6 +652,8 @@ const getUsers = async (req, res) => {
       currentPage: 'users',
       search,
       sort,
+      filter,
+      pendingAuthorRequestsCount,
       query: req.query,
     });
   } catch (err) {
@@ -707,33 +728,113 @@ const getAuthors = async (req, res) => {
   }
 };
 
-const promoteToAuthor = async (req, res) => {
-  const id = parseInt(req.params.id);
-  const back = req.get('Referrer') || '/admin/users';
+const buildAdminRedirectUrl = (referrer, fallbackPath, paramKey, paramValue) => {
   try {
+    const u = new URL(referrer || fallbackPath, 'http://localhost');
+    u.searchParams.delete('success');
+    u.searchParams.delete('error');
+    u.searchParams.set(paramKey, paramValue);
+    return `${u.pathname}${u.search}`;
+  } catch (_) {
+    return `${fallbackPath}?${paramKey}=${encodeURIComponent(paramValue)}`;
+  }
+};
+
+const promoteToAuthor = async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const back = req.get('Referrer') || '/admin/users';
+  if (id === req.session.userId) {
+    return res.redirect(buildAdminRedirectUrl(back, '/admin/users', 'error', 'self'));
+  }
+  try {
+    const existing = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, role: true, authorRequestStatus: true },
+    });
+    if (!existing) {
+      return res.redirect(buildAdminRedirectUrl(back, '/admin/users', 'error', 'fail'));
+    }
+    // ── Guard: only approve if the user has actually requested writer access ──
+    if (existing.authorRequestStatus !== 'PENDING') {
+      return res.redirect(buildAdminRedirectUrl(back, '/admin/users', 'error', 'no_request'));
+    }
     await prisma.user.update({
       where: { id },
-      data: { role: 'AUTHOR' }
+      data: { role: existing.role === 'ADMIN' ? 'ADMIN' : 'AUTHOR', authorRequestStatus: 'APPROVED' }
     });
-    res.redirect(back + (back.includes('?') ? '&' : '?') + 'success=promoted');
+    await createNotification({
+      userId: id,
+      actorId: req.session.userId,
+      type: 'SYSTEM',
+      title: 'Writer Access Approved! 🎉',
+      message: 'Congratulations! Your request to become an Author was approved. You can now write and publish stories.',
+      link: '/posts/new',
+    });
+    res.redirect(buildAdminRedirectUrl(back, '/admin/users', 'success', 'promoted'));
   } catch (err) {
     console.error('promoteToAuthor error:', err);
-    res.redirect(back + (back.includes('?') ? '&' : '?') + 'error=fail');
+    res.redirect(buildAdminRedirectUrl(back, '/admin/users', 'error', 'fail'));
+  }
+};
+
+const approveAuthorRequest = promoteToAuthor;
+
+const rejectAuthorRequest = async (req, res) => {
+  const id = parseInt(req.params.id, 10);
+  const back = req.get('Referrer') || '/admin/users';
+  if (id === req.session.userId) {
+    return res.redirect(buildAdminRedirectUrl(back, '/admin/users', 'error', 'self'));
+  }
+  try {
+    const existing = await prisma.user.findUnique({
+      where: { id },
+      select: { id: true, role: true },
+    });
+    if (!existing || existing.role === 'ADMIN') {
+      return res.redirect(buildAdminRedirectUrl(back, '/admin/users', 'error', 'fail'));
+    }
+    await prisma.user.update({
+      where: { id },
+      data: { role: 'USER', authorRequestStatus: 'REJECTED' }
+    });
+    await createNotification({
+      userId: id,
+      actorId: req.session.userId,
+      type: 'SYSTEM',
+      title: 'Writer Request Declined',
+      message: 'Your request for Author writing access was declined by an Administrator.',
+      link: '/posts/new',
+    });
+    res.redirect(buildAdminRedirectUrl(back, '/admin/users', 'success', 'rejected_author'));
+  } catch (err) {
+    console.error('rejectAuthorRequest error:', err);
+    res.redirect(buildAdminRedirectUrl(back, '/admin/users', 'error', 'fail'));
   }
 };
 
 const demoteToUser = async (req, res) => {
-  const id = parseInt(req.params.id);
+  const id = parseInt(req.params.id, 10);
   const back = req.get('Referrer') || '/admin/authors';
+  if (id === req.session.userId) {
+    return res.redirect(buildAdminRedirectUrl(back, '/admin/authors', 'error', 'self'));
+  }
   try {
     await prisma.user.update({
       where: { id },
-      data: { role: 'USER' }
+      data: { role: 'USER', authorRequestStatus: 'NONE' }
     });
-    res.redirect(back + (back.includes('?') ? '&' : '?') + 'success=demoted');
+    await createNotification({
+      userId: id,
+      actorId: req.session.userId,
+      type: 'SYSTEM',
+      title: 'Account role updated',
+      message: 'Your account role has been changed to Reader (User).',
+      link: `/profile/${id}`,
+    });
+    res.redirect(buildAdminRedirectUrl(back, '/admin/authors', 'success', 'demoted'));
   } catch (err) {
     console.error('demoteToUser error:', err);
-    res.redirect(back + (back.includes('?') ? '&' : '?') + 'error=fail');
+    res.redirect(buildAdminRedirectUrl(back, '/admin/authors', 'error', 'fail'));
   }
 };
 
@@ -750,6 +851,14 @@ const updateUserRole = async (req, res) => {
     await prisma.user.update({
       where: { id },
       data: { role }
+    });
+    await createNotification({
+      userId: id,
+      actorId: req.session.userId,
+      type: 'SYSTEM',
+      title: `Role updated to ${role}`,
+      message: `An administrator updated your account role to ${role}.`,
+      link: `/profile/${id}`,
     });
     res.redirect('/admin/users?success=role_updated');
   } catch (err) {
@@ -1281,12 +1390,172 @@ const exportSecurityLogs = async (req, res) => {
   }
 };
 
+// ── DONATIONS & COFFEE TIPS MANAGEMENT ─────────────────────────────────
+const getDonations = async (req, res) => {
+  try {
+    const statusFilter = req.query.status || 'all';
+    const search = req.query.search ? req.query.search.trim() : '';
+    const page = Math.max(1, parseInt(req.query.page) || 1);
+    const limit = 20;
+    const skip = (page - 1) * limit;
+
+    const where = {};
+    if (statusFilter !== 'all') {
+      where.status = statusFilter.toUpperCase();
+    }
+
+    if (search) {
+      where.OR = [
+        { transactionLast6: { contains: search, mode: 'insensitive' } },
+        { senderName: { contains: search, mode: 'insensitive' } },
+        { sender: { username: { contains: search, mode: 'insensitive' } } },
+        { receiver: { username: { contains: search, mode: 'insensitive' } } },
+        { post: { title: { contains: search, mode: 'insensitive' } } }
+      ];
+    }
+
+    const [
+      donations,
+      filteredCount,
+      totalCount,
+      pendingCount,
+      approvedCount,
+      rejectedCount,
+      sumApprovedMmk
+    ] = await Promise.all([
+      prisma.coffeeTip.findMany({
+        where,
+        orderBy: { createdAt: 'desc' },
+        skip,
+        take: limit,
+        include: {
+          sender: { select: { id: true, username: true, email: true, avatarUrl: true } },
+          receiver: { select: { id: true, username: true, email: true, avatarUrl: true, kbzPhone: true, wavePhone: true, ayaPhone: true } },
+          post: { select: { id: true, title: true } }
+        }
+      }),
+      prisma.coffeeTip.count({ where }),
+      prisma.coffeeTip.count(),
+      prisma.coffeeTip.count({ where: { status: 'PENDING' } }),
+      prisma.coffeeTip.count({ where: { status: 'APPROVED' } }),
+      prisma.coffeeTip.count({ where: { status: 'REJECTED' } }),
+      prisma.coffeeTip.aggregate({
+        where: { status: 'APPROVED' },
+        _sum: { amountMmk: true }
+      })
+    ]);
+
+    const totalPages = Math.ceil(filteredCount / limit) || 1;
+
+    res.render('admin/donations', {
+      title: 'Coffee & Donations Management',
+      donations,
+      filteredCount,
+      totalCount,
+      pendingCount,
+      approvedCount,
+      rejectedCount,
+      totalApprovedMmk: sumApprovedMmk._sum.amountMmk || 0,
+      currentStatus: statusFilter,
+      searchQuery: search,
+      page,
+      totalPages,
+      currentPage: 'donations',
+      username: req.session.username,
+      successMsg: req.query.success
+        ? (req.query.success === 'approved'
+          ? 'Donation approved! The gift is now credited to the author and both donor and author have been notified.'
+          : 'Donation rejected and the donor has been notified.')
+        : null
+    });
+  } catch (err) {
+    console.error('getDonations error:', err);
+    res.status(500).send('Server Error');
+  }
+};
+
+const approveDonation = async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.redirect('/admin/donations');
+
+    const tip = await prisma.coffeeTip.update({
+      where: { id },
+      data: { status: 'APPROVED' }
+    });
+
+    await createNotification({
+      userId: tip.receiverId,
+      actorId: tip.senderId || req.session.userId,
+      type: 'COFFEE_APPROVED',
+      title: 'Coffee gift approved!',
+      message: `${tip.senderName}'s ${(tip.amountMmk || 0).toLocaleString()} MMK coffee gift was approved by admin.`,
+      link: tip.postId ? `/posts/${tip.postId}` : `/profile/${tip.receiverId}`,
+      postId: tip.postId || null,
+      allowSelf: true,
+    });
+
+    if (tip.senderId && tip.senderId !== tip.receiverId) {
+      await createNotification({
+        userId: tip.senderId,
+        actorId: req.session.userId,
+        type: 'COFFEE_APPROVED',
+        title: 'Your coffee gift was approved',
+        message: `Your ${(tip.amountMmk || 0).toLocaleString()} MMK coffee gift has been verified and approved.`,
+        link: tip.postId ? `/posts/${tip.postId}` : `/profile/${tip.receiverId}`,
+        postId: tip.postId || null,
+      });
+    }
+
+    if (req.xhr || req.headers.accept?.includes('json')) {
+      return res.json({ success: true, message: 'Donation approved successfully.' });
+    }
+    res.redirect('/admin/donations?success=approved');
+  } catch (err) {
+    console.error('approveDonation error:', err);
+    res.redirect('/admin/donations?error=fail');
+  }
+};
+
+const rejectDonation = async (req, res) => {
+  try {
+    const id = parseInt(req.params.id);
+    if (isNaN(id)) return res.redirect('/admin/donations');
+
+    const tip = await prisma.coffeeTip.update({
+      where: { id },
+      data: { status: 'REJECTED' }
+    });
+
+    if (tip.senderId) {
+      await createNotification({
+        userId: tip.senderId,
+        actorId: req.session.userId,
+        type: 'COFFEE_REJECTED',
+        title: 'Coffee donation could not be verified',
+        message: `Your ${(tip.amountMmk || 0).toLocaleString()} MMK donation receipt was rejected during admin review.`,
+        link: tip.postId ? `/posts/${tip.postId}` : `/profile/${tip.receiverId}`,
+        postId: tip.postId || null,
+      });
+    }
+
+    if (req.xhr || req.headers.accept?.includes('json')) {
+      return res.json({ success: true, message: 'Donation rejected.' });
+    }
+    res.redirect('/admin/donations?success=rejected');
+  } catch (err) {
+    console.error('rejectDonation error:', err);
+    res.redirect('/admin/donations?error=fail');
+  }
+};
+
 export default {
   getDashboard,
   getVisitorLogsApi,
   getVisitorActivity,
-  getUsers, getAuthors, promoteToAuthor, demoteToUser, banUser, updateUserRole,
+  getUsers, getAuthors, promoteToAuthor, approveAuthorRequest, rejectAuthorRequest, demoteToUser, banUser, updateUserRole,
   getPosts,
+  getDonations, approveDonation, rejectDonation,
   getComments, deleteComment,
   getCategories, createCategory, updateCategory, deleteCategory,
   getTags, createTag, updateTag, deleteTag,

@@ -139,7 +139,7 @@
             <div>
               <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 4px;">
                 <h1 style="font-size: 1.35rem; font-weight: 800; color: #0f172a; margin: 0; letter-spacing: -0.015em;">
-                  <%= user.username %>
+                  <%= formatName(user.username) %>
                 </h1>
                 <% if (user.role === 'ADMIN') { %>
                   <span style="font-size: 0.68rem; font-weight: 700; color: #15803d; background: #dcfce7; padding: 2px 8px; border-radius: 4px; text-transform: uppercase;">Admin</span>
@@ -174,7 +174,14 @@
 
             <!-- Author Coffee & Tips Card — Sleek Modern Widget -->
             <% 
-              const hasAnyPayment = Boolean(user.kbzPhone || user.kbzQrUrl || user.wavePhone || user.ayaPhone);
+              let otherPaymentsList = [];
+              if (user.otherPayments) {
+                try {
+                  const parsed = JSON.parse(user.otherPayments);
+                  if (Array.isArray(parsed)) otherPaymentsList = parsed;
+                } catch (e) {}
+              }
+              const hasAnyPayment = Boolean(user.kbzPhone || user.kbzQrUrl || user.wavePhone || user.ayaPhone || otherPaymentsList.length > 0);
             %>
             <% if (user.acceptCoffee) { %>
             <div class="author-coffee-card" style="background: #ffffff; border: 1.5px solid #fde68a; border-radius: 18px; padding: 20px 18px; box-shadow: 0 4px 18px rgba(217, 119, 6, 0.06); margin-bottom: 20px;">
@@ -238,6 +245,12 @@
                       AYA Pay
                     </span>
                   <% } %>
+                  <% otherPaymentsList.forEach(op => { %>
+                    <span style="display: inline-flex; align-items: center; gap: 4px; padding: 3px 8px; border-radius: 6px; background: #ffffff; border: 1px solid #cbd5e1; font-size: 0.72rem; font-weight: 700; color: #0f172a;">
+                      <i class="bi bi-wallet2" style="color: #0ea5e9;"></i>
+                      <%= op.provider %>
+                    </span>
+                  <% }) %>
                   <% if (!hasAnyPayment) { %>
                     <span style="font-size: 0.72rem; color: #94a3b8; font-style: italic;">No accounts added yet</span>
                   <% } %>
@@ -257,23 +270,22 @@
                 </div>
               <% } else { %>
                 <!-- Readers / Visitors action -->
-                <% if (posts && posts.length > 0) { %>
-                  <button type="button" onclick="openGlobalCoffeeModal('<%= posts[0].id %>')" class="btn-author-coffee-action" style="width: 100%; justify-content: center;" title="Buy <%= user.username %> a coffee">
-                    <span class="coffee-btn-icon">
-                      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
-                        <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
-                        <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
-                        <line x1="6" y1="1" x2="6" y2="4"></line>
-                        <line x1="10" y1="1" x2="10" y2="4"></line>
-                        <line x1="14" y1="1" x2="14" y2="4"></line>
-                      </svg>
-                    </span>
-                    <span class="coffee-btn-text">Buy a Coffee</span>
-                    <svg class="coffee-btn-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                      <polyline points="9 18 15 12 9 6"></polyline>
+                <% const firstPostId = (posts && posts.length > 0) ? posts[0].id : ''; %>
+                <button type="button" onclick="openProfileCoffeeSidebar('<%= firstPostId %>')" class="btn-author-coffee-action" style="width: 100%; justify-content: center;" title="Buy <%= user.username %> a coffee">
+                  <span class="coffee-btn-icon">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M18 8h1a4 4 0 0 1 0 8h-1"></path>
+                      <path d="M2 8h16v9a4 4 0 0 1-4 4H6a4 4 0 0 1-4-4V8z"></path>
+                      <line x1="6" y1="1" x2="6" y2="4"></line>
+                      <line x1="10" y1="1" x2="10" y2="4"></line>
+                      <line x1="14" y1="1" x2="14" y2="4"></line>
                     </svg>
-                  </button>
-                <% } %>
+                  </span>
+                  <span class="coffee-btn-text">Buy a Coffee</span>
+                  <svg class="coffee-btn-arrow" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"></polyline>
+                  </svg>
+                </button>
               <% } %>
 
               <!-- Supporters link: ONLY AUTHOR can see who sent and what was sent -->
@@ -323,7 +335,7 @@
                   Edit profile
                 </a>
                 <a href="/posts/new" class="btn-pill-green" style="display: block; text-align: center; font-size: 0.88rem; padding: 9px 16px;">
-                  Write a story
+                  Write a post
                 </a>
               <% } %>
             </div>
@@ -333,6 +345,55 @@
 
         <!-- ── RIGHT COLUMN: Main Posts Feed & Tabs (680px) ── -->
         <div class="profile-main-feed" style="flex: 1; max-width: 680px; min-width: 0;">
+
+          <!-- Donor Admin Approval / Pending Status Banner (Project Colors) -->
+          <% if (typeof viewerDonations !== 'undefined' && viewerDonations && viewerDonations.length > 0) { %>
+            <% const approvedProfileGift = viewerDonations.find(d => d.status === 'APPROVED'); %>
+            <% const pendingProfileGift = viewerDonations.find(d => d.status === 'PENDING'); %>
+
+            <% if (approvedProfileGift) { %>
+              <div style="background: #ffffff; border: 1.5px solid #bbf7d0; border-left: 4px solid #16a34a; border-radius: 16px; padding: 18px 20px; margin-bottom: 20px; color: #111827; box-shadow: 0 4px 16px rgba(22, 163, 74, 0.08);">
+                <div style="display: flex; align-items: flex-start; gap: 14px;">
+                  <div style="width: 44px; height: 44px; border-radius: 12px; background: #f0fdf4; border: 1px solid #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center; font-size: 1.35rem; flex-shrink: 0;">
+                    <i class="bi bi-check2-circle"></i>
+                  </div>
+                  <div style="flex: 1; min-width: 0;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 5px; flex-wrap: wrap;">
+                      <span style="background: #dcfce7; color: #15803d; font-size: 0.72rem; font-weight: 700; padding: 3px 10px; border-radius: 999px; display: inline-flex; align-items: center; gap: 4px;">
+                        <i class="bi bi-patch-check-fill"></i> Approved by Admin
+                      </span>
+                      <span style="font-size: 0.75rem; color: #6b7280; background: #f8fafc; border: 1px solid #e5e7eb; padding: 2px 8px; border-radius: 999px; font-family: monospace;">Tx: <%= approvedProfileGift.transactionLast6 %></span>
+                    </div>
+                    <h4 style="margin: 0 0 4px; font-size: 1rem; font-weight: 800; color: #111827;">
+                      Thank you for supporting <%= user.username %>, <%= approvedProfileGift.senderName || (typeof username !== 'undefined' ? username : 'Supporter') %>!
+                    </h4>
+                    <p style="margin: 0; font-size: 0.86rem; color: #4b5563; line-height: 1.5;">
+                      Your <strong style="color: #16a34a;"><%= Number(approvedProfileGift.amountMmk || 2000).toLocaleString() %> MMK</strong> coffee gift via <strong><%= approvedProfileGift.paymentMethod || 'Kpay' %></strong> has been approved by Admin.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            <% } else if (pendingProfileGift) { %>
+              <div style="background: #ffffff; border: 1.5px solid #fde68a; border-left: 4px solid #f59e0b; border-radius: 16px; padding: 16px 20px; margin-bottom: 20px; color: #111827; box-shadow: 0 4px 14px rgba(245, 158, 11, 0.08);">
+                <div style="display: flex; align-items: flex-start; gap: 12px;">
+                  <div style="width: 40px; height: 40px; border-radius: 11px; background: #fffbeb; border: 1px solid #fde68a; color: #d97706; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; flex-shrink: 0;">
+                    <i class="bi bi-clock-history"></i>
+                  </div>
+                  <div style="flex: 1; min-width: 0;">
+                    <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap;">
+                      <span style="background: #fffbeb; color: #b45309; border: 1px solid #fde68a; font-size: 0.72rem; font-weight: 700; padding: 2px 10px; border-radius: 999px;">
+                        Pending Admin Approval
+                      </span>
+                      <span style="font-size: 0.75rem; color: #6b7280; background: #f8fafc; border: 1px solid #e5e7eb; padding: 2px 8px; border-radius: 999px; font-family: monospace;">Tx: <%= pendingProfileGift.transactionLast6 %></span>
+                    </div>
+                    <p style="margin: 0; font-size: 0.86rem; color: #4b5563; line-height: 1.48;">
+                      Your <strong><%= Number(pendingProfileGift.amountMmk || 2000).toLocaleString() %> MMK</strong> transfer slip for <strong><%= user.username %></strong> is awaiting Admin approval.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            <% } %>
+          <% } %>
 
           <!-- Policy Violation Banner -->
           <% if (typeof query !== 'undefined' && query && query.violation === 'prohibited_words') { %>
@@ -380,6 +441,10 @@
               <button type="button" class="prof-tab-link" id="tabBtnSaved" onclick="switchProfTab('saved')">
                 Saved Lists
                 <span class="prof-tab-badge"><%= totalBk %></span>
+              </button>
+              <button type="button" class="prof-tab-link" id="tabBtnDonations" onclick="switchProfTab('donations')">
+                My Donations
+                <span class="prof-tab-badge"><%= (typeof sentTips !== 'undefined' && sentTips) ? sentTips.length : 0 %></span>
               </button>
             <% } %>
           </div>
@@ -447,7 +512,7 @@
                     <div style="display: flex; align-items: center; justify-content: space-between; font-size: 0.82rem; font-weight: 700; color: #16a34a; padding: 8px 0 4px;">
                       <div style="display: flex; align-items: center; gap: 6px;">
                         <i class="bi bi-repeat" style="font-size: 1rem;"></i>
-                        <span><%= user.username %> reposted</span>
+                        <span><%= formatName(user.username) %> reposted</span>
                       </div>
                       <% if (isOwn) { %>
                         <div style="display: flex; align-items: center; gap: 8px;">
@@ -508,6 +573,62 @@
             </div>
           <% } %>
 
+          <!-- ── TAB CONTENT 4: MY DONATIONS (DONOR'S OWN RECORDS) ── -->
+          <% if (isOwn) { %>
+            <div id="tabContentDonations" style="display: none;">
+              <% const mySentList = (typeof sentTips !== 'undefined' && sentTips) ? sentTips : []; %>
+              <% if (mySentList.length === 0) { %>
+                <div style="text-align: center; padding: 56px 20px; background: #fafafa; border: 1px solid #f1f5f9; border-radius: 12px; margin-top: 10px;">
+                  <i class="bi bi-cup-hot" style="font-size: 2.6rem; color: #94a3b8;"></i>
+                  <h3 style="margin-top: 12px; font-weight: 700; color: #1e293b; font-size: 1.15rem;">No donations made yet</h3>
+                  <p style="margin-top: 4px; color: #64748b; font-size: 0.92rem;">When you send a coffee or gift to an author, your payment records will appear here.</p>
+                </div>
+              <% } else { %>
+                <div style="display: flex; flex-direction: column; gap: 12px; margin-top: 14px;">
+                  <% mySentList.forEach(tip => {
+                       const statusColor = tip.status === 'APPROVED' ? '#15803d' : (tip.status === 'REJECTED' ? '#dc2626' : '#b45309');
+                       const statusBg = tip.status === 'APPROVED' ? '#dcfce7' : (tip.status === 'REJECTED' ? '#fee2e2' : '#fffbeb');
+                       const statusLabel = tip.status === 'APPROVED' ? 'Approved' : (tip.status === 'REJECTED' ? 'Rejected' : 'Pending Approval');
+                  %>
+                    <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 16px 18px; display: flex; align-items: flex-start; justify-content: space-between; gap: 14px; flex-wrap: wrap;">
+                      <div style="min-width: 0; flex: 1;">
+                        <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 6px;">
+                          <span style="background: <%= statusBg %>; color: <%= statusColor %>; font-size: 0.72rem; font-weight: 700; padding: 2px 9px; border-radius: 999px;">
+                            <%= statusLabel %>
+                          </span>
+                          <span style="font-size: 0.88rem; font-weight: 800; color: #0f172a;">
+                            <%= tip.amountMmk ? Number(tip.amountMmk).toLocaleString() + ' Ks' : (tip.amount + ' Coffee') %>
+                          </span>
+                          <% if (tip.paymentMethod) { %>
+                            <span style="font-size: 0.74rem; color: #475569; background: #f1f5f9; padding: 2px 8px; border-radius: 6px; font-weight: 600;"><%= tip.paymentMethod %></span>
+                          <% } %>
+                          <% if (tip.transactionLast6) { %>
+                            <span style="font-size: 0.74rem; color: #64748b; background: #f8fafc; border: 1px solid #e2e8f0; padding: 2px 8px; border-radius: 6px; font-family: monospace;">Tx: <%= tip.transactionLast6 %></span>
+                          <% } %>
+                        </div>
+                        <div style="font-size: 0.86rem; color: #334155;">
+                          Sent to
+                          <a href="/profile/<%= tip.receiver ? tip.receiver.id : '#' %>" style="color: #16a34a; font-weight: 700; text-decoration: none;">
+                            <%= tip.receiver ? formatName(tip.receiver.username) : 'Author' %>
+                          </a>
+                          <% if (tip.post) { %>
+                            on <a href="/posts/<%= tip.post.id %>" style="color: #0f172a; font-weight: 600; text-decoration: none;"><%= tip.post.title %></a>
+                          <% } %>
+                        </div>
+                        <% if (tip.message) { %>
+                          <p style="margin: 6px 0 0; font-size: 0.82rem; color: #64748b; font-style: italic;">"<%= tip.message %>"</p>
+                        <% } %>
+                      </div>
+                      <span style="font-size: 0.75rem; color: #94a3b8; white-space: nowrap;">
+                        <%= new Date(tip.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' }) %>
+                      </span>
+                    </div>
+                  <% }) %>
+                </div>
+              <% } %>
+            </div>
+          <% } %>
+
         </div>
 
       </div>
@@ -531,7 +652,7 @@
                 <%= f.username.charAt(0).toUpperCase() %>
               </div>
               <div>
-                <div style="font-weight: 700; font-size: 0.9rem; color: #0f172a;"><%= f.username %></div>
+                <div style="font-weight: 700; font-size: 0.9rem; color: #0f172a;"><%= formatName(f.username) %></div>
                 <div style="font-size: 0.76rem; color: #64748b;"><%= f.email %></div>
               </div>
             </a>
@@ -558,7 +679,7 @@
                 <%= f.username.charAt(0).toUpperCase() %>
               </div>
               <div>
-                <div style="font-weight: 700; font-size: 0.9rem; color: #0f172a;"><%= f.username %></div>
+                <div style="font-weight: 700; font-size: 0.9rem; color: #0f172a;"><%= formatName(f.username) %></div>
                 <div style="font-size: 0.76rem; color: #64748b;"><%= f.email %></div>
               </div>
             </a>
@@ -760,6 +881,49 @@
             </div>
           </div>
 
+          <!-- 4. Other Payment Methods (CB Pay, UAB Pay, MAB, OnePay, etc.) -->
+          <div style="border: 1.5px solid #cbd5e1; border-radius: 12px; overflow: hidden; background: #ffffff; margin-top: 4px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; padding: 12px 14px; background: #f8fafc; border-bottom: 1px solid #e2e8f0;">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span style="width: 26px; height: 26px; border-radius: 6px; background: #0f172a; color: #fff; display: inline-flex; align-items: center; justify-content: center; font-size: 0.85rem;">
+                  <i class="bi bi-wallet2"></i>
+                </span>
+                <div>
+                  <span style="font-size: 0.86rem; font-weight: 800; color: #0f172a;">Other Payments</span>
+                  <span style="font-size: 0.7rem; color: #64748b; display: block;">CB Pay, UAB Pay, MAB, OnePay, etc.</span>
+                </div>
+              </div>
+              <button type="button" onclick="addOtherPaymentRow()" style="background: #0f172a; color: #fff; border: none; border-radius: 50px; padding: 5px 12px; font-size: 0.74rem; font-weight: 700; cursor: pointer;">
+                + Add Payment
+              </button>
+            </div>
+            <div id="otherPaymentsList" style="padding: 12px; display: flex; flex-direction: column; gap: 10px;">
+              <% otherPaymentsList.forEach(op => { %>
+                <div class="other-payment-row" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px;">
+                  <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+                    <input type="text" class="other-pay-provider" list="otherPaymentProviderSuggestions" placeholder="Provider (e.g. CB Pay)" value="<%= op.provider %>" style="flex: 1; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; font-size: 0.82rem; font-weight: 700; outline: none;" />
+                    <button type="button" onclick="this.closest('.other-payment-row').remove()" style="background: #fee2e2; color: #dc2626; border: none; border-radius: 7px; padding: 6px 10px; font-size: 0.75rem; font-weight: 700; cursor: pointer;" title="Remove">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </div>
+                  <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+                    <input type="text" class="other-pay-name" placeholder="Account Name" value="<%= op.accountName || '' %>" style="width: 100%; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; font-size: 0.82rem; outline: none; box-sizing: border-box;" />
+                    <input type="text" class="other-pay-phone" placeholder="Phone / Account No." value="<%= op.phone || '' %>" style="width: 100%; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; font-size: 0.82rem; outline: none; box-sizing: border-box;" />
+                  </div>
+                </div>
+              <% }) %>
+            </div>
+            <datalist id="otherPaymentProviderSuggestions">
+              <option value="CB Pay"></option>
+              <option value="UAB Pay"></option>
+              <option value="MAB Pay"></option>
+              <option value="OnePay"></option>
+              <option value="OK$"></option>
+              <option value="MPU"></option>
+              <option value="Bank Transfer"></option>
+            </datalist>
+          </div>
+
         </div>
 
       </form>
@@ -898,7 +1062,37 @@
             </div>
           <% } %>
 
-          <% if (!user.kbzPhone && !user.wavePhone && !user.ayaPhone) { %>
+          <% otherPaymentsList.forEach(op => { %>
+            <div style="background: #ffffff; border: 1px solid #e2e8f0; border-radius: 14px; padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; box-shadow: 0 1px 3px rgba(15,23,42,0.03);">
+              <div style="display: flex; align-items: center; gap: 11px; min-width: 0; flex: 1;">
+                <div style="width: 34px; height: 34px; border-radius: 9px; background: #0f172a; color: #fff; display: flex; align-items: center; justify-content: center; font-size: 0.95rem; flex-shrink: 0;">
+                  <i class="bi bi-wallet2"></i>
+                </div>
+                <div style="min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 1px;">
+                  <div style="display: flex; align-items: center; gap: 6px; flex-wrap: nowrap; overflow: hidden;">
+                    <span style="font-size: 0.84rem; font-weight: 800; color: #0f172a; white-space: nowrap;"><%= op.provider %></span>
+                    <% if (op.accountName) { %>
+                      <span style="font-size: 0.72rem; font-weight: 600; color: #475569; background: #f1f5f9; border: 1px solid #e2e8f0; padding: 1px 7px; border-radius: 50px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px;" title="<%= op.accountName %>">
+                        <%= op.accountName %>
+                      </span>
+                    <% } %>
+                  </div>
+                  <div style="font-size: 0.86rem; font-weight: 700; color: #334155; font-family: ui-monospace, monospace; letter-spacing: 0.02em;">
+                    <%= op.phone || 'No number set' %>
+                  </div>
+                </div>
+              </div>
+              <% if (op.phone) { %>
+                <div style="display: flex; gap: 6px; align-items: center; flex-shrink: 0;">
+                  <button type="button" onclick="copyPaymentText('<%= op.phone %>', this)" style="font-size: 0.74rem; font-weight: 700; background: #f8fafc; border: 1px solid #cbd5e1; color: #334155; height: 32px; min-width: 66px; padding: 0 12px; border-radius: 50px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; transition: all 0.15s;">
+                    Copy
+                  </button>
+                </div>
+              <% } %>
+            </div>
+          <% }) %>
+
+          <% if (!user.kbzPhone && !user.wavePhone && !user.ayaPhone && otherPaymentsList.length === 0) { %>
             <div style="text-align: center; padding: 24px; color: #64748b; background: #f8fafc; border-radius: 12px;">
               <p style="margin: 0; font-size: 0.88rem; font-weight: 700;">No payment accounts configured yet.</p>
               <button type="button" onclick="closeAuthorCoffeePreviewModal(); openAuthorCoffeeSetupModal();" style="margin-top: 8px; background: none; border: none; color: #16a34a; font-weight: 700; font-size: 0.82rem; cursor: pointer; text-decoration: underline;">+ Add Accounts Now</button>
@@ -995,12 +1189,21 @@
                   <%= awardEmoji %>
                 </div>
                 <div>
-                  <div style="font-size: 0.88rem; font-weight: 700; color: #0f172a;">
-                    <%= tip.senderName || (tip.sender ? tip.sender.username : 'Kind Reader') %>
-                    <span style="font-size: 0.74rem; font-weight: 700; color: #b45309; margin-left: 4px; background: #fffbeb; padding: 2px 7px; border-radius: 50px; border: 1px solid #fde68a;">
+                  <div style="font-size: 0.88rem; font-weight: 700; color: #0f172a; display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+                    <span><%= formatName(tip.senderName || (tip.sender ? tip.sender.username : 'Kind Reader')) %></span>
+                    <span style="font-size: 0.74rem; font-weight: 700; color: #b45309; background: #fffbeb; padding: 2px 7px; border-radius: 50px; border: 1px solid #fde68a;">
                       sent <%= awardEmoji %> <%= awardLabel %>
                       <% if (tip.amountMmk) { %>(<%= Number(tip.amountMmk).toLocaleString() %> Ks)<% } %>
                     </span>
+                    <% const recStatusColor = tip.status === 'APPROVED' ? '#15803d' : (tip.status === 'REJECTED' ? '#dc2626' : '#b45309');
+                       const recStatusBg = tip.status === 'APPROVED' ? '#dcfce7' : (tip.status === 'REJECTED' ? '#fee2e2' : '#fffbeb'); %>
+                    <span style="font-size: 0.68rem; font-weight: 700; color: <%= recStatusColor %>; background: <%= recStatusBg %>; padding: 2px 7px; border-radius: 999px;">
+                      <%= tip.status || 'APPROVED' %>
+                    </span>
+                  </div>
+                  <div style="font-size: 0.72rem; color: #64748b; margin-top: 3px; display: flex; gap: 8px; flex-wrap: wrap;">
+                    <% if (tip.paymentMethod) { %><span>Method: <strong><%= tip.paymentMethod %></strong></span><% } %>
+                    <% if (tip.transactionLast6) { %><span style="font-family: monospace;">Tx: <%= tip.transactionLast6 %></span><% } %>
                   </div>
                   <% if (tip.post) { %>
                     <div style="font-size: 0.74rem; color: #64748b; margin-top: 2px;">
@@ -1032,12 +1235,61 @@
   <% } %>
 
   <script>
+    // ── BUY A COFFEE SIDEBAR BUTTON HANDLER ──
+    // Uses a dedicated function so it cannot be overridden by post-actions.js.
+    // Requires login: guests are redirected to /auth/login and returned to #coffee after sign-in.
+    function openProfileCoffeeSidebar(postId) {
+      if (!window.__isUserLoggedIn) {
+        const returnTo = encodeURIComponent(window.location.pathname + window.location.search + '#coffee');
+        window.location.href = '/auth/login?returnTo=' + returnTo;
+        return;
+      }
+
+      // Store the target post ID
+      if (postId) {
+        window.__currentCoffeeTargetPostId = postId;
+      }
+
+      const modal = document.getElementById('coffeeModal');
+      if (!modal) return;
+
+      // Reset modal to form view (hide thank-you screen)
+      const formView = document.getElementById('coffeeModalFormView');
+      const tyView = document.getElementById('coffeeModalThankYouView');
+      if (formView) formView.style.display = '';
+      if (tyView) tyView.style.display = 'none';
+
+      // Logged-in user -> show payment method selector (Step 1)
+      if (typeof goToCoffeeStep === 'function') {
+        goToCoffeeStep(1);
+      } else {
+        const loginView = document.getElementById('coffeeLoginView');
+        const step1View = document.getElementById('coffeeStep1View');
+        const step2View = document.getElementById('coffeeStep2View');
+        if (loginView) loginView.style.display = 'none';
+        if (step1View) step1View.style.display = 'block';
+        if (step2View) step2View.style.display = 'none';
+      }
+
+      modal.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+    }
+
+    // Auto-open coffee modal if returning from login with #coffee
+    document.addEventListener('DOMContentLoaded', function() {
+      if (window.location.hash === '#coffee' && window.__isUserLoggedIn) {
+        setTimeout(function() {
+          openProfileCoffeeSidebar('<%= (posts && posts.length > 0) ? posts[0].id : "" %>');
+        }, 150);
+      }
+    });
+
     function switchProfTab(tabName) {
       document.querySelectorAll('.prof-tab-link').forEach(btn => btn.classList.remove('active'));
       const activeBtn = document.getElementById('tabBtn' + tabName.charAt(0).toUpperCase() + tabName.slice(1));
       if (activeBtn) activeBtn.classList.add('active');
 
-      const contents = ['stories', 'reposts', 'saved'];
+      const contents = ['stories', 'reposts', 'saved', 'donations'];
       contents.forEach(name => {
         const el = document.getElementById('tabContent' + name.charAt(0).toUpperCase() + name.slice(1));
         if (el) el.style.display = (name === tabName) ? 'block' : 'none';
@@ -1047,7 +1299,7 @@
       history.replaceState(null, '', '#' + tabName);
     }
 
-    // Auto-switch tab based on URL hash (e.g. #bookmarks, #reposts, #stories)
+    // Auto-switch tab based on URL hash (e.g. #bookmarks, #reposts, #stories, #donations)
     (function() {
       const hash = window.location.hash.replace('#', '').toLowerCase();
       const hashMap = {
@@ -1055,6 +1307,7 @@
         'saved': 'saved',
         'reposts': 'reposts',
         'stories': 'stories',
+        'donations': 'donations',
       };
       const tabName = hashMap[hash];
       if (tabName && tabName !== 'stories') {
@@ -1418,8 +1671,18 @@
       const ayaName = document.getElementById('setupAyaName').value.trim();
       const ayaPhone = document.getElementById('setupAyaPhone').value.trim();
 
-      if (!kbzPhone && !wavePhone && !ayaPhone) {
-        alert('Please enter at least one payment phone or account number (KBZPay, WavePay, or AYA Pay).');
+      const otherPayments = [];
+      document.querySelectorAll('#otherPaymentsList .other-payment-row').forEach((row) => {
+        const provider = row.querySelector('.other-pay-provider')?.value.trim() || '';
+        const accountName = row.querySelector('.other-pay-name')?.value.trim() || '';
+        const phone = row.querySelector('.other-pay-phone')?.value.trim() || '';
+        if (provider && (accountName || phone)) {
+          otherPayments.push({ provider, accountName, phone });
+        }
+      });
+
+      if (!kbzPhone && !wavePhone && !ayaPhone && otherPayments.length === 0) {
+        alert('Please enter at least one payment account (KBZPay, WavePay, AYA Pay, or Other Payment).');
         if (btn) { btn.disabled = false; btn.textContent = '💾 Save Changes'; }
         return;
       }
@@ -1436,6 +1699,7 @@
             wavePhone: wavePhone,
             ayaAccountName: ayaName,
             ayaPhone: ayaPhone,
+            otherPayments: otherPayments,
           })
         });
 
@@ -1452,12 +1716,36 @@
       }
     }
 
+    function addOtherPaymentRow() {
+      const list = document.getElementById('otherPaymentsList');
+      if (!list) return;
+      const row = document.createElement('div');
+      row.className = 'other-payment-row';
+      row.style.cssText = 'background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 8px;';
+      row.innerHTML = `
+        <div style="display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+          <input type="text" class="other-pay-provider" list="otherPaymentProviderSuggestions" placeholder="Provider (e.g. CB Pay)" style="flex: 1; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; font-size: 0.82rem; font-weight: 700; outline: none;" />
+          <button type="button" onclick="this.closest('.other-payment-row').remove()" style="background: #fee2e2; color: #dc2626; border: none; border-radius: 7px; padding: 6px 10px; font-size: 0.75rem; font-weight: 700; cursor: pointer;" title="Remove">
+            <i class="bi bi-trash"></i>
+          </button>
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+          <input type="text" class="other-pay-name" placeholder="Account Name" style="width: 100%; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; font-size: 0.82rem; outline: none; box-sizing: border-box;" />
+          <input type="text" class="other-pay-phone" placeholder="Phone / Account No." style="width: 100%; border: 1.5px solid #cbd5e1; border-radius: 8px; padding: 7px 10px; font-size: 0.82rem; outline: none; box-sizing: border-box;" />
+        </div>
+      `;
+      list.appendChild(row);
+    }
+
     window.addEventListener('click', function(e) {
       if (e.target.classList.contains('prof-modal-overlay')) {
         e.target.style.display = 'none';
       }
     });
   </script>
+
+  <!-- Coffee & KBZPay / Wave / Aya Modal -->
+  <%- include('../partials/coffee-modal', { modalAuthor: user, modalPostId: (posts && posts.length > 0 ? posts[0].id : null) }) %>
 
   <!-- Site Footer -->
   <%- include('../partials/footer') %>

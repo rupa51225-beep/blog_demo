@@ -1,0 +1,964 @@
+<%
+  const mAuthor = (typeof modalAuthor !== 'undefined' && modalAuthor) 
+    ? modalAuthor 
+    : ((typeof post !== 'undefined' && post && post.author) ? post.author : (typeof user !== 'undefined' ? user : null));
+
+  const mPostId = (typeof modalPostId !== 'undefined' && modalPostId) 
+    ? modalPostId 
+    : ((typeof post !== 'undefined' && post) ? post.id : ((typeof posts !== 'undefined' && posts && posts.length > 0) ? posts[0].id : null));
+
+  const mViewerName = (typeof username !== 'undefined' && username) 
+    ? username 
+    : ((typeof session !== 'undefined' && session && session.username) ? session.username : '');
+
+  const mAuthorName = (mAuthor && (mAuthor.kbzAccountName || mAuthor.waveAccountName || mAuthor.ayaAccountName || mAuthor.username)) || 'Author';
+  const mKbzName = (mAuthor && mAuthor.kbzAccountName) || mAuthorName;
+  const mWaveName = (mAuthor && mAuthor.waveAccountName) || mAuthorName;
+  const mAyaName = (mAuthor && mAuthor.ayaAccountName) || mAuthorName;
+
+  const mKbzPhone = (mAuthor && mAuthor.kbzPhone) || '09260096272';
+  const mWavePhone = (mAuthor && mAuthor.wavePhone) || (mAuthor && mAuthor.kbzPhone) || '09260096272';
+  const mAyaPhone = (mAuthor && mAuthor.ayaPhone) || (mAuthor && mAuthor.kbzPhone) || '09260096272';
+  let mOtherPayments = [];
+  if (mAuthor && mAuthor.otherPayments) {
+    try {
+      const parsedOp = JSON.parse(mAuthor.otherPayments);
+      if (Array.isArray(parsedOp)) mOtherPayments = parsedOp;
+    } catch (e) {}
+  }
+  const mQrUrl = (mAuthor && mAuthor.kbzQrUrl) || '';
+%>
+
+<style>
+  .pj-coffee-modal-card {
+    position: relative;
+    background: #ffffff;
+    border-radius: 22px;
+    width: 92%;
+    max-width: 490px;
+    max-height: 90vh;
+    overflow-y: auto;
+    box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
+    z-index: 2;
+    border: 1px solid #e5e7eb;
+    color: #111827;
+    font-family: 'DM Sans', system-ui, -apple-system, sans-serif;
+  }
+  .pj-coffee-modal-accent {
+    height: 4px;
+    background: linear-gradient(90deg, #16a34a, #4ade80);
+  }
+  .pj-coffee-modal-inner {
+    padding: 22px 22px 24px;
+  }
+  .pj-coffee-close-btn {
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    font-size: 1.2rem;
+    cursor: pointer;
+    color: #64748b;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transition: all 0.15s ease;
+    flex-shrink: 0;
+  }
+  .pj-coffee-close-btn:hover {
+    background: #f1f5f9;
+    color: #111827;
+  }
+  .pj-coffee-method-card {
+    background: #ffffff;
+    border: 1.5px solid #e5e7eb;
+    border-radius: 16px;
+    padding: 14px 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .pj-coffee-method-card:hover {
+    border-color: #16a34a;
+    background: #f0fdf4;
+    transform: translateY(-1px);
+    box-shadow: 0 6px 18px rgba(22, 163, 74, 0.1);
+  }
+  .pj-coffee-input {
+    width: 100%;
+    background: #ffffff;
+    border: 1.5px solid #d1d5db;
+    border-radius: 11px;
+    padding: 10px 14px;
+    font-size: 0.9rem;
+    color: #111827;
+    outline: none;
+    font-family: inherit;
+    box-sizing: border-box;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .pj-coffee-input:focus {
+    border-color: #16a34a;
+    box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.12);
+  }
+  .pj-coffee-dropzone {
+    background: #f8fafc;
+    border: 2px dashed #cbd5e1;
+    border-radius: 14px;
+    padding: 18px 14px;
+    text-align: center;
+    cursor: pointer;
+    transition: all 0.18s ease;
+  }
+  .pj-coffee-dropzone:hover {
+    border-color: #16a34a;
+    background: #f0fdf4;
+  }
+  .pj-coffee-btn-primary {
+    flex: 1.6;
+    background: #16a34a;
+    color: #ffffff;
+    border: none;
+    border-radius: 11px;
+    padding: 12px 20px;
+    font-size: 0.92rem;
+    font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 12px rgba(22, 163, 74, 0.28);
+    transition: all 0.15s ease;
+  }
+  .pj-coffee-btn-primary:hover {
+    background: #15803d;
+  }
+  .pj-coffee-btn-primary:disabled {
+    opacity: 0.7;
+    cursor: not-allowed;
+  }
+  .pj-coffee-btn-secondary {
+    flex: 1;
+    background: #ffffff;
+    color: #374151;
+    border: 1.5px solid #d1d5db;
+    border-radius: 11px;
+    padding: 11px 16px;
+    font-size: 0.9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .pj-coffee-btn-secondary:hover {
+    background: #f3f4f6;
+    color: #111827;
+  }
+  .pj-coffee-inline-error {
+    display: none;
+    background: #fef2f2;
+    border: 1px solid #fecaca;
+    color: #b91c1c;
+    font-size: 0.83rem;
+    font-weight: 600;
+    padding: 10px 14px;
+    border-radius: 10px;
+    margin-bottom: 14px;
+    line-height: 1.45;
+    align-items: flex-start;
+    gap: 8px;
+  }
+</style>
+
+<!-- ── COFFEE & PAYMENT MODAL (CLEAN PROJECT THEME) ── -->
+<div id="coffeeModal" class="sm-coffee-modal" style="display: none; position: fixed; inset: 0; z-index: 99999; align-items: center; justify-content: center;">
+  <div class="sm-coffee-modal-backdrop" onclick="closeGlobalCoffeeModal()" style="position: absolute; inset: 0; background: rgba(15, 23, 42, 0.45); backdrop-filter: blur(4px);"></div>
+  
+  <div class="sm-coffee-modal-content pj-coffee-modal-card">
+    <div class="pj-coffee-modal-accent"></div>
+    <div class="pj-coffee-modal-inner">
+      <div id="coffeeModalFormView">
+        
+        <!-- STEP 0: LOGIN FORM VIEW -->
+        <div id="coffeeLoginView" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+            <div style="display: flex; align-items: center; gap: 11px;">
+              <div style="width: 40px; height: 40px; border-radius: 12px; background: #f0fdf4; border: 1px solid #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                ☕
+              </div>
+              <div>
+                <h3 style="margin: 0; font-size: 1.12rem; font-weight: 800; color: #111827; font-family: 'Plus Jakarta Sans', sans-serif;">Sign in to Buy Coffee</h3>
+                <p style="margin: 2px 0 0; font-size: 0.78rem; color: #6b7280;">Support <%= mAuthor ? mAuthor.username : 'the author' %> with appreciation</p>
+              </div>
+            </div>
+            <button type="button" onclick="closeGlobalCoffeeModal()" class="pj-coffee-close-btn">&times;</button>
+          </div>
+
+          <div id="coffeeLoginError" class="pj-coffee-inline-error"></div>
+
+          <form onsubmit="handleCoffeeModalLogin(event)" style="display: flex; flex-direction: column; gap: 14px;">
+            <div>
+              <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #374151; margin-bottom: 5px;">Email or Username</label>
+              <input type="text" id="coffeeLoginEmail" required autocomplete="username" placeholder="Enter your email or username" class="pj-coffee-input" />
+            </div>
+
+            <div>
+              <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #374151; margin-bottom: 5px;">Password</label>
+              <input type="password" id="coffeeLoginPassword" required autocomplete="current-password" placeholder="••••••••" class="pj-coffee-input" />
+            </div>
+
+            <button type="submit" id="coffeeLoginBtn" class="pj-coffee-btn-primary" style="width: 100%; margin-top: 4px;">
+              Log In & Continue ☕
+            </button>
+          </form>
+
+          <div style="text-align: center; margin-top: 16px; font-size: 0.8rem; color: #6b7280;">
+            Don't have an account?
+            <a href="/auth/register" style="color: #16a34a; font-weight: 700; text-decoration: none;">Sign up here</a>
+            <span style="margin: 0 6px; color: #cbd5e1;">&bull;</span>
+            <a href="/auth/login" style="color: #4b5563; text-decoration: underline;">Full login page</a>
+          </div>
+        </div>
+
+        <!-- STEP 1: CHOOSE PAYMENT METHOD -->
+        <div id="coffeeStep1View" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 18px;">
+            <div style="display: flex; align-items: center; gap: 11px;">
+              <div style="width: 40px; height: 40px; border-radius: 12px; background: #f0fdf4; border: 1px solid #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center; font-size: 1.25rem;">
+                ☕
+              </div>
+              <div>
+                <h3 style="margin: 0; font-size: 1.15rem; font-weight: 800; color: #111827; font-family: 'Plus Jakarta Sans', sans-serif;">Buy <%= mAuthor ? mAuthor.username : 'Author' %> a Coffee</h3>
+                <p style="margin: 2px 0 0; font-size: 0.78rem; color: #6b7280;">Choose a payment method to continue</p>
+              </div>
+            </div>
+            <button type="button" onclick="closeGlobalCoffeeModal()" class="pj-coffee-close-btn">&times;</button>
+          </div>
+
+          <% if (mAuthor && mAuthor.acceptCoffee === false) { %>
+            <div style="text-align: center; padding: 26px 14px; background: #f8fafc; border-radius: 14px; border: 1px solid #e5e7eb;">
+              <p style="margin: 0; font-size: 0.92rem; font-weight: 700; color: #6b7280;">
+                <%= mAuthor.username %> is not currently accepting coffee or gifts.
+              </p>
+            </div>
+          <% } else { %>
+            <div style="display: flex; flex-direction: column; gap: 12px; margin-bottom: 16px;">
+
+              <!-- 1. Kpay Card -->
+              <div onclick="selectCoffeePaymentMethod('KPAY', 'Kpay', '<%= mKbzName %>', '<%= mKbzPhone %>', '<%= mQrUrl %>')" class="pj-coffee-method-card">
+                <div style="display: flex; align-items: center; gap: 13px; min-width: 0; flex: 1;">
+                  <div style="width: 48px; height: 48px; border-radius: 13px; background: #004B9B; display: flex; flex-direction: column; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <span style="font-size: 0.72rem; font-weight: 900; color: #fff; line-height: 1;">KBZ</span>
+                    <span style="font-size: 0.64rem; font-weight: 700; color: #fff; line-height: 1; margin-top: 2px;">Pay</span>
+                  </div>
+                  <div style="min-width: 0;">
+                    <div style="font-size: 1.02rem; font-weight: 800; color: #111827;">Kpay</div>
+                    <div style="font-size: 0.84rem; font-weight: 600; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= mKbzName %></div>
+                    <div style="font-size: 0.94rem; font-weight: 800; color: #16a34a; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace;"><%= mKbzPhone %></div>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                  <button type="button" onclick="event.stopPropagation(); showQrPreviewModal('<%= mQrUrl %>', 'KBZPay', '<%= mKbzPhone %>')" title="View QR" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px; color: #475569; cursor: pointer; width: 34px; height: 34px; font-size: 1rem; display: flex; align-items: center; justify-content: center;">
+                    <i class="bi bi-qr-code"></i>
+                  </button>
+                  <button type="button" onclick="event.stopPropagation(); copyPaymentNumberDirect('<%= mKbzPhone %>', this)" title="Copy Phone Number" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9px; color: #16a34a; cursor: pointer; width: 34px; height: 34px; font-size: 0.95rem; display: flex; align-items: center; justify-content: center;">
+                    <i class="bi bi-copy"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 2. Wave Card -->
+              <div onclick="selectCoffeePaymentMethod('WAVE', 'Wave', '<%= mWaveName %>', '<%= mWavePhone %>', '<%= mQrUrl %>')" class="pj-coffee-method-card">
+                <div style="display: flex; align-items: center; gap: 13px; min-width: 0; flex: 1;">
+                  <div style="width: 48px; height: 48px; border-radius: 13px; background: #FDC82F; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <svg width="28" height="28" viewBox="0 0 36 36" fill="none">
+                      <path d="M9 22c2.8-5.5 6.4-5.5 9.2 0s6.4 5.5 9.2 0" stroke="#1E2B37" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+                      <circle cx="18.2" cy="12.5" r="3.5" fill="#1E2B37"/>
+                    </svg>
+                  </div>
+                  <div style="min-width: 0;">
+                    <div style="font-size: 1.02rem; font-weight: 800; color: #111827;">WavePay</div>
+                    <div style="font-size: 0.84rem; font-weight: 600; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= mWaveName %></div>
+                    <div style="font-size: 0.94rem; font-weight: 800; color: #16a34a; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace;"><%= mWavePhone %></div>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                  <button type="button" onclick="event.stopPropagation(); showQrPreviewModal('<%= mQrUrl %>', 'WavePay', '<%= mWavePhone %>')" title="View QR" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px; color: #475569; cursor: pointer; width: 34px; height: 34px; font-size: 1rem; display: flex; align-items: center; justify-content: center;">
+                    <i class="bi bi-qr-code"></i>
+                  </button>
+                  <button type="button" onclick="event.stopPropagation(); copyPaymentNumberDirect('<%= mWavePhone %>', this)" title="Copy Phone Number" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9px; color: #16a34a; cursor: pointer; width: 34px; height: 34px; font-size: 0.95rem; display: flex; align-items: center; justify-content: center;">
+                    <i class="bi bi-copy"></i>
+                  </button>
+                </div>
+              </div>
+
+              <!-- 3. Ayapay Card -->
+              <div onclick="selectCoffeePaymentMethod('AYAPAY', 'Ayapay', '<%= mAyaName %>', '<%= mAyaPhone %>', '<%= mQrUrl %>')" class="pj-coffee-method-card">
+                <div style="display: flex; align-items: center; gap: 13px; min-width: 0; flex: 1;">
+                  <div style="width: 48px; height: 48px; border-radius: 13px; background: #ED1C24; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                    <span style="font-size: 1.35rem; font-weight: 900; color: #fff; font-family: sans-serif; line-height: 1;">A</span>
+                  </div>
+                  <div style="min-width: 0;">
+                    <div style="font-size: 1.02rem; font-weight: 800; color: #111827;">AYA Pay</div>
+                    <div style="font-size: 0.84rem; font-weight: 600; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= mAyaName %></div>
+                    <div style="font-size: 0.94rem; font-weight: 800; color: #16a34a; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace;"><%= mAyaPhone %></div>
+                  </div>
+                </div>
+                <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                  <button type="button" onclick="event.stopPropagation(); showQrPreviewModal('<%= mQrUrl %>', 'AYAPay', '<%= mAyaPhone %>')" title="View QR" style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 9px; color: #475569; cursor: pointer; width: 34px; height: 34px; font-size: 1rem; display: flex; align-items: center; justify-content: center;">
+                    <i class="bi bi-qr-code"></i>
+                  </button>
+                  <button type="button" onclick="event.stopPropagation(); copyPaymentNumberDirect('<%= mAyaPhone %>', this)" title="Copy Phone Number" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9px; color: #16a34a; cursor: pointer; width: 34px; height: 34px; font-size: 0.95rem; display: flex; align-items: center; justify-content: center;">
+                    <i class="bi bi-copy"></i>
+                  </button>
+                </div>
+              </div>
+
+              <% mOtherPayments.forEach(op => { 
+                   const opName = op.accountName || mAuthorName;
+                   const opPhone = op.phone || '';
+                   const opCode = (op.provider || 'OTHER').toUpperCase().replace(/[^A-Z0-9]/g, '');
+              %>
+                <div onclick="selectCoffeePaymentMethod('<%= opCode %>', '<%= op.provider %>', '<%= opName %>', '<%= opPhone %>', '<%= mQrUrl %>')" class="pj-coffee-method-card">
+                  <div style="display: flex; align-items: center; gap: 13px; min-width: 0; flex: 1;">
+                    <div style="width: 48px; height: 48px; border-radius: 13px; background: #0f172a; display: flex; align-items: center; justify-content: center; flex-shrink: 0;">
+                      <span style="font-size: 1.1rem; font-weight: 900; color: #fff; font-family: sans-serif; line-height: 1;"><%= (op.provider || 'P').charAt(0).toUpperCase() %></span>
+                    </div>
+                    <div style="min-width: 0;">
+                      <div style="font-size: 1.02rem; font-weight: 800; color: #111827;"><%= op.provider %></div>
+                      <div style="font-size: 0.84rem; font-weight: 600; color: #6b7280; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= opName %></div>
+                      <% if (opPhone) { %>
+                        <div style="font-size: 0.94rem; font-weight: 800; color: #16a34a; margin-top: 2px; font-family: ui-monospace, SFMono-Regular, monospace;"><%= opPhone %></div>
+                      <% } %>
+                    </div>
+                  </div>
+                  <% if (opPhone) { %>
+                    <div style="display: flex; align-items: center; gap: 6px; flex-shrink: 0;">
+                      <button type="button" onclick="event.stopPropagation(); copyPaymentNumberDirect('<%= opPhone %>', this)" title="Copy Phone Number" style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 9px; color: #16a34a; cursor: pointer; width: 34px; height: 34px; font-size: 0.95rem; display: flex; align-items: center; justify-content: center;">
+                        <i class="bi bi-copy"></i>
+                      </button>
+                    </div>
+                  <% } %>
+                </div>
+              <% }) %>
+
+            </div>
+
+            <div style="text-align: center; padding-top: 4px;">
+              <p style="margin: 0; font-size: 0.78rem; color: #6b7280;">
+                Tap a payment method above, transfer your gift, then submit the receipt for Admin approval.
+              </p>
+            </div>
+          <% } %>
+        </div>
+
+        <!-- STEP 2: TRANSFER VERIFICATION & SUBMISSION -->
+        <div id="coffeeStep2View" style="display: none;">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px;">
+            <button type="button" onclick="goToCoffeeStep(1)" style="background: #f8fafc; border: 1px solid #e2e8f0; color: #374151; border-radius: 999px; padding: 6px 13px; font-size: 0.8rem; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px;">
+              <i class="bi bi-arrow-left"></i> Change
+            </button>
+            <div style="font-size: 0.98rem; font-weight: 800; color: #111827; font-family: 'Plus Jakarta Sans', sans-serif;">Transfer Details</div>
+            <button type="button" onclick="closeGlobalCoffeeModal()" class="pj-coffee-close-btn">&times;</button>
+          </div>
+
+          <!-- Inline Clean Error Box -->
+          <div id="coffeeStep2Error" class="pj-coffee-inline-error"></div>
+
+          <!-- Guide Banner -->
+          <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 12px; padding: 11px 14px; margin-bottom: 14px;">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 10px;">
+              <div>
+                <div style="font-size: 0.8rem; font-weight: 800; color: #15803d; margin-bottom: 2px;">
+                  Transaction Slip Guide
+                </div>
+                <div style="font-size: 0.75rem; color: #374151; line-height: 1.45;">
+                  Enter the last <strong>6 digits</strong> from your receipt and upload the screenshot for Admin review.
+                </div>
+              </div>
+              <div style="background: #ffffff; border: 1.5px dashed #16a34a; border-radius: 8px; padding: 5px 10px; text-align: center; flex-shrink: 0;">
+                <span style="display: block; font-size: 0.62rem; color: #15803d; font-weight: 700;">Last 6 Digits</span>
+                <span style="display: block; font-size: 0.92rem; font-weight: 800; color: #111827; font-family: monospace; letter-spacing: 1px;">549771</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Selected Account Chip -->
+          <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 11px; padding: 9px 13px; display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px;">
+            <div style="display: flex; align-items: center; gap: 8px; min-width: 0;">
+              <span id="coffeeStep2MethodBadge" style="font-size: 0.72rem; font-weight: 800; background: #004B9B; color: #fff; padding: 3px 9px; border-radius: 6px;">KPAY</span>
+              <span id="coffeeStep2AccountName" style="font-size: 0.8rem; color: #4b5563; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;"><%= mAuthor ? mAuthor.username : '' %></span>
+              <span id="coffeeStep2Phone" style="font-size: 0.86rem; font-weight: 800; color: #16a34a; font-family: monospace;"><%= mKbzPhone %></span>
+            </div>
+            <button type="button" onclick="goToCoffeeStep(1)" style="background: none; border: none; color: #16a34a; font-size: 0.76rem; font-weight: 700; cursor: pointer; text-decoration: underline; flex-shrink: 0;">Change</button>
+          </div>
+
+          <!-- 6 Digits Input -->
+          <div style="margin-bottom: 14px;">
+            <label style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; font-weight: 700; color: #374151; margin-bottom: 5px;">
+              <span>Transaction Last 6 Digits</span>
+              <span style="color: #dc2626; font-size: 0.72rem;">* Required</span>
+            </label>
+            <div style="position: relative;">
+              <span style="position: absolute; left: 13px; top: 50%; transform: translateY(-50%); font-size: 1rem; color: #16a34a; font-weight: 800;">#</span>
+              <input
+                type="text"
+                id="coffeeTxLast6Input"
+                maxlength="6"
+                inputmode="numeric"
+                pattern="[0-9]{6}"
+                placeholder="e.g. 549771"
+                autocomplete="off"
+                class="pj-coffee-input"
+                style="padding-left: 34px; font-size: 1rem; font-weight: 700; letter-spacing: 3px; font-family: ui-monospace, SFMono-Regular, monospace;"
+                oninput="this.value = this.value.replace(/\D/g, '').slice(0, 6);"
+              />
+            </div>
+          </div>
+
+          <!-- Screenshot Upload Dropzone -->
+          <div style="margin-bottom: 14px;">
+            <label style="display: flex; justify-content: space-between; align-items: center; font-size: 0.8rem; font-weight: 700; color: #374151; margin-bottom: 5px;">
+              <span>Payment Receipt Screenshot</span>
+              <span style="color: #dc2626; font-size: 0.72rem;">* Required</span>
+            </label>
+            <div id="coffeeReceiptDropzone" class="pj-coffee-dropzone" onclick="document.getElementById('coffeeReceiptFileInput').click()">
+              <input type="file" id="coffeeReceiptFileInput" accept="image/png, image/jpeg, image/jpg, image/webp" style="display: none;" onchange="handleReceiptScreenshotSelected(this)" />
+              <div id="coffeeReceiptPlaceholder">
+                <div style="width: 42px; height: 42px; border-radius: 50%; background: #dcfce7; color: #16a34a; display: flex; align-items: center; justify-content: center; font-size: 1.25rem; margin: 0 auto 8px;">
+                  <i class="bi bi-camera-fill"></i>
+                </div>
+                <div style="font-size: 0.84rem; font-weight: 700; color: #111827;">Upload Payment Screenshot</div>
+                <div style="font-size: 0.73rem; color: #6b7280; margin-top: 2px;">PNG, JPG, or WEBP (Max 8MB)</div>
+              </div>
+              <div id="coffeeReceiptPreviewWrap" style="display: none;">
+                <img id="coffeeReceiptPreviewImg" src="" alt="Slip Preview" style="max-height: 145px; max-width: 100%; border-radius: 10px; border: 1.5px solid #16a34a; object-fit: contain;" />
+                <div style="font-size: 0.75rem; color: #15803d; font-weight: 700; margin-top: 6px;">
+                  <i class="bi bi-check-circle-fill"></i> Screenshot selected. Click to change.
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Choose Gift Category -->
+          <div style="margin-bottom: 14px;">
+            <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #374151; margin-bottom: 7px;">
+              Choose a Gift Category <span style="color: #dc2626;">*</span>
+            </label>
+            <div id="postGiftCategoryGrid" style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px;">
+              <button type="button" class="award-type-btn active" data-type="COFFEE" onclick="selectAwardType(this, 'COFFEE', 2000)" style="padding: 7px 4px; border-radius: 9px; border: 1.5px solid #16a34a; background: #f0fdf4; font-size: 0.76rem; font-weight: 700; color: #15803d; cursor: pointer; text-align: center;">☕ Coffee</button>
+              <button type="button" class="award-type-btn" data-type="TEA" onclick="selectAwardType(this, 'TEA', 2000)" style="padding: 7px 4px; border-radius: 9px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 0.76rem; font-weight: 600; color: #374151; cursor: pointer; text-align: center;">🍵 Tea</button>
+              <button type="button" class="award-type-btn" data-type="BOUQUET" onclick="selectAwardType(this, 'BOUQUET', 10000)" style="padding: 7px 4px; border-radius: 9px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 0.76rem; font-weight: 600; color: #374151; cursor: pointer; text-align: center;">💐 Bouquet</button>
+              <button type="button" class="award-type-btn" data-type="FLOWERS" onclick="selectAwardType(this, 'FLOWERS', 5000)" style="padding: 7px 4px; border-radius: 9px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 0.76rem; font-weight: 600; color: #374151; cursor: pointer; text-align: center;">🌸 Flowers</button>
+              <button type="button" class="award-type-btn" data-type="BOOK" onclick="selectAwardType(this, 'BOOK', 5000)" style="padding: 7px 4px; border-radius: 9px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 0.76rem; font-weight: 600; color: #374151; cursor: pointer; text-align: center;">📚 Book</button>
+              <button type="button" class="award-type-btn" data-type="CAKE" onclick="selectAwardType(this, 'CAKE', 4000)" style="padding: 7px 4px; border-radius: 9px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 0.76rem; font-weight: 600; color: #374151; cursor: pointer; text-align: center;">🍰 Cake</button>
+              <button type="button" class="award-type-btn" data-type="HEART" onclick="selectAwardType(this, 'HEART', 2000)" style="padding: 7px 4px; border-radius: 9px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 0.76rem; font-weight: 600; color: #374151; cursor: pointer; text-align: center;">❤️ Love</button>
+              <button type="button" class="award-type-btn" data-type="CROWN" onclick="selectAwardType(this, 'CROWN', 20000)" style="padding: 7px 4px; border-radius: 9px; border: 1px solid #e2e8f0; background: #f8fafc; font-size: 0.76rem; font-weight: 600; color: #374151; cursor: pointer; text-align: center;">👑 Crown</button>
+            </div>
+          </div>
+
+          <!-- Amount Sent -->
+          <div style="margin-bottom: 12px;">
+            <label style="display: block; font-size: 0.8rem; font-weight: 700; color: #374151; margin-bottom: 4px;">
+              Amount Sent (MMK) <span style="color: #dc2626;">*</span>
+            </label>
+            <div style="position: relative;">
+              <input type="number" id="coffeeAmountInput" placeholder="e.g. 2000, 5000" value="2000" class="pj-coffee-input" style="padding-right: 40px;" />
+              <span style="position: absolute; right: 13px; top: 50%; transform: translateY(-50%); font-size: 0.78rem; font-weight: 700; color: #6b7280;">Ks</span>
+            </div>
+          </div>
+
+          <!-- Supporter Name & Note -->
+          <div style="display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px;">
+            <div>
+              <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #4b5563; margin-bottom: 4px;">Your Name</label>
+              <input type="text" id="coffeeSenderNameInput" placeholder="e.g. A Reader, Aung Aung" value="<%= mViewerName %>" class="pj-coffee-input" />
+            </div>
+
+            <div>
+              <label style="display: block; font-size: 0.78rem; font-weight: 700; color: #4b5563; margin-bottom: 4px;">Appreciation Note (Optional)</label>
+              <textarea id="coffeeMessageInput" rows="2" placeholder="Say something encouraging..." class="pj-coffee-input" style="resize: vertical;"></textarea>
+            </div>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 10px;">
+            <button type="button" onclick="goToCoffeeStep(1)" class="pj-coffee-btn-secondary">Back</button>
+            <button type="button" id="coffeeSubmitBtn" onclick="submitCoffeeTip()" class="pj-coffee-btn-primary">
+              Submit for Approval
+            </button>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- THANK YOU / PENDING ADMIN VERIFICATION VIEW -->
+      <div id="coffeeModalThankYouView" style="display: none;"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Direct QR Popup Lightbox -->
+<div id="authorQrLightboxModal" style="display: none; position: fixed; inset: 0; z-index: 100000; align-items: center; justify-content: center;">
+  <div onclick="closeQrPreviewModal()" style="position: absolute; inset: 0; background: rgba(15, 23, 42, 0.55); backdrop-filter: blur(4px);"></div>
+  <div style="position: relative; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 20px; padding: 22px; max-width: 320px; width: 88%; text-align: center; color: #111827; z-index: 2; box-shadow: 0 20px 45px rgba(15, 23, 42, 0.2);">
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+      <h4 id="qrLightboxTitle" style="margin: 0; font-size: 1rem; font-weight: 800; color: #111827;">Payment QR</h4>
+      <button type="button" onclick="closeQrPreviewModal()" class="pj-coffee-close-btn">&times;</button>
+    </div>
+    <div style="background: #f8fafc; border: 1px solid #e5e7eb; padding: 12px; border-radius: 14px; margin-bottom: 12px; display: inline-block;">
+      <img id="qrLightboxImage" src="" alt="Payment QR" style="max-width: 220px; max-height: 220px; width: 100%; display: block; border-radius: 8px;" />
+    </div>
+    <div id="qrLightboxPhone" style="font-size: 0.95rem; font-weight: 800; color: #16a34a; font-family: monospace;"></div>
+  </div>
+</div>
+
+<script>
+  window.__currentCoffeeTargetPostId = '<%= mPostId || "" %>';
+  let selectedCoffeeAmount = 1;
+  let selectedCoffeeMmk = 2000;
+  let selectedAwardType = 'COFFEE';
+  let selectedPaymentMethod = 'KPAY';
+  let selectedScreenshotBase64 = null;
+
+  function showCoffeeStep2Error(msg) {
+    const errEl = document.getElementById('coffeeStep2Error');
+    if (!errEl) return;
+    if (!msg) {
+      errEl.style.display = 'none';
+      errEl.innerHTML = '';
+      return;
+    }
+    errEl.innerHTML = '<i class="bi bi-exclamation-circle-fill" style="margin-top:2px;flex-shrink:0;"></i><span></span>';
+    errEl.querySelector('span').textContent = msg;
+    errEl.style.display = 'flex';
+    errEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  function selectCoffeePaymentMethod(method, label, name, phone, qrUrl) {
+    selectedPaymentMethod = method || 'KPAY';
+    
+    const badge = document.getElementById('coffeeStep2MethodBadge');
+    const accName = document.getElementById('coffeeStep2AccountName');
+    const phoneEl = document.getElementById('coffeeStep2Phone');
+    
+    if (badge) {
+      badge.textContent = label || method;
+      if (method === 'KPAY') badge.style.background = '#004B9B';
+      else if (method === 'WAVE') badge.style.background = '#d97706';
+      else if (method === 'AYAPAY') badge.style.background = '#ED1C24';
+    }
+    if (accName) accName.textContent = name || '';
+    if (phoneEl) phoneEl.textContent = phone || '';
+
+    showCoffeeStep2Error(null);
+    goToCoffeeStep(2);
+  }
+
+  function goToCoffeeStep(step) {
+    const loginView = document.getElementById('coffeeLoginView');
+    const step1 = document.getElementById('coffeeStep1View');
+    const step2 = document.getElementById('coffeeStep2View');
+
+    if (step === 0 || step === 'login') {
+      if (loginView) loginView.style.display = 'block';
+      if (step1) step1.style.display = 'none';
+      if (step2) step2.style.display = 'none';
+    } else if (step === 1) {
+      if (loginView) loginView.style.display = 'none';
+      if (step1) step1.style.display = 'block';
+      if (step2) step2.style.display = 'none';
+    } else {
+      if (loginView) loginView.style.display = 'none';
+      if (step1) step1.style.display = 'none';
+      if (step2) step2.style.display = 'block';
+    }
+  }
+
+  async function handleCoffeeModalLogin(e) {
+    if (e) e.preventDefault();
+    const emailInput = document.getElementById('coffeeLoginEmail');
+    const passInput = document.getElementById('coffeeLoginPassword');
+    const errBox = document.getElementById('coffeeLoginError');
+    const btn = document.getElementById('coffeeLoginBtn');
+
+    if (!emailInput || !passInput) return;
+    const email = emailInput.value.trim();
+    const password = passInput.value;
+
+    if (!email || !password) {
+      if (errBox) {
+        errBox.textContent = 'Please enter both email/username and password.';
+        errBox.style.display = 'flex';
+      }
+      return;
+    }
+
+    if (btn) {
+      btn.disabled = true;
+      btn.textContent = 'Signing in...';
+    }
+    if (errBox) errBox.style.display = 'none';
+
+    try {
+      const res = await fetch('/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({ email, password, terms: 'accepted' })
+      });
+      const data = await res.json();
+
+      if (res.ok && data.success) {
+        window.__isUserLoggedIn = true;
+        const senderInput = document.getElementById('coffeeSenderNameInput');
+        if (senderInput && data.user && data.user.username) {
+          senderInput.value = data.user.username;
+        }
+        const indicator = document.getElementById('authStatusIndicator');
+        if (indicator) indicator.setAttribute('data-logged-in', 'true');
+
+        goToCoffeeStep(1);
+      } else {
+        if (errBox) {
+          errBox.textContent = data.message || 'Invalid credentials. Please try again.';
+          errBox.style.display = 'flex';
+        }
+      }
+    } catch (err) {
+      console.error('Modal login error:', err);
+      if (errBox) {
+        errBox.textContent = 'Connection error. Please try again.';
+        errBox.style.display = 'flex';
+      }
+    } finally {
+      if (btn) {
+        btn.disabled = false;
+        btn.textContent = 'Log In & Continue ☕';
+      }
+    }
+  }
+
+  function handleReceiptScreenshotSelected(input) {
+    if (!input || !input.files || !input.files[0]) return;
+    const file = input.files[0];
+    if (!file.type.startsWith('image/')) {
+      showCoffeeStep2Error('Please select a valid image file (PNG, JPG, or WEBP).');
+      return;
+    }
+    if (file.size > 8 * 1024 * 1024) {
+      showCoffeeStep2Error('Screenshot file size must be less than 8MB.');
+      return;
+    }
+    showCoffeeStep2Error(null);
+    const reader = new FileReader();
+    reader.onload = function(e) {
+      selectedScreenshotBase64 = e.target.result;
+      const previewWrap = document.getElementById('coffeeReceiptPreviewWrap');
+      const placeholder = document.getElementById('coffeeReceiptPlaceholder');
+      const previewImg = document.getElementById('coffeeReceiptPreviewImg');
+      if (previewImg) previewImg.src = selectedScreenshotBase64;
+      if (previewWrap) previewWrap.style.display = 'block';
+      if (placeholder) placeholder.style.display = 'none';
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function showQrPreviewModal(qrUrl, method, phone) {
+    const modal = document.getElementById('authorQrLightboxModal');
+    const title = document.getElementById('qrLightboxTitle');
+    const img = document.getElementById('qrLightboxImage');
+    const phoneEl = document.getElementById('qrLightboxPhone');
+    if (title) title.textContent = (method || 'Payment') + ' QR';
+    if (phoneEl) phoneEl.textContent = phone || '';
+    if (img) {
+      if (qrUrl) {
+        img.src = qrUrl;
+        img.style.display = 'block';
+      } else {
+        img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&data=' + encodeURIComponent(phone || '09260096272');
+        img.style.display = 'block';
+      }
+    }
+    if (modal) modal.style.display = 'flex';
+  }
+
+  function closeQrPreviewModal() {
+    const modal = document.getElementById('authorQrLightboxModal');
+    if (modal) modal.style.display = 'none';
+  }
+
+  function copyPaymentNumberDirect(phone, btn) {
+    if (!phone) return;
+    const originalHtml = btn ? btn.innerHTML : '';
+    if (btn) {
+      btn.innerHTML = '<i class="bi bi-check2" style="color: #16a34a;"></i>';
+    }
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(phone);
+    } else {
+      fallbackClipboardCopy(phone);
+    }
+    if (typeof showActionToast === 'function') {
+      showActionToast('Phone number copied: ' + phone, 'success');
+    }
+    setTimeout(() => {
+      if (btn) btn.innerHTML = originalHtml;
+    }, 1800);
+  }
+
+  function fallbackClipboardCopy(text, onSuccess) {
+    try {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '-9999px';
+      ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      const success = document.execCommand('copy');
+      document.body.removeChild(ta);
+      if (success && onSuccess) {
+        onSuccess();
+      }
+    } catch (e) {}
+  }
+
+  function openGlobalCoffeeModal(postId) {
+    if (!window.__isUserLoggedIn) {
+      const returnTo = encodeURIComponent(window.location.pathname + window.location.search + '#coffee');
+      window.location.href = '/auth/login?returnTo=' + returnTo;
+      return;
+    }
+
+    if (postId) {
+      window.__currentCoffeeTargetPostId = postId;
+    }
+    const formView = document.getElementById('coffeeModalFormView');
+    const thankYouView = document.getElementById('coffeeModalThankYouView');
+    if (formView) formView.style.display = '';
+    if (thankYouView) thankYouView.style.display = 'none';
+    showCoffeeStep2Error(null);
+
+    goToCoffeeStep(1);
+
+    const modal = document.getElementById('coffeeModal');
+    if (modal) {
+      modal.style.display = 'flex';
+      document.body.style.overflow = 'hidden';
+    }
+  }
+
+  function closeGlobalCoffeeModal() {
+    const modal = document.getElementById('coffeeModal');
+    if (modal) {
+      modal.style.display = 'none';
+      document.body.style.overflow = '';
+    }
+    const formView = document.getElementById('coffeeModalFormView');
+    const thankYouView = document.getElementById('coffeeModalThankYouView');
+    if (formView) formView.style.display = '';
+    if (thankYouView) thankYouView.style.display = 'none';
+    showCoffeeStep2Error(null);
+    if (!window.__isUserLoggedIn) {
+      goToCoffeeStep(0);
+    } else {
+      goToCoffeeStep(1);
+    }
+  }
+
+  function selectAwardType(btn, type, defaultMmk) {
+    selectedAwardType = type;
+    selectedCoffeeMmk = defaultMmk;
+    document.querySelectorAll('#postGiftCategoryGrid .award-type-btn').forEach(b => {
+      b.style.border = '1px solid #e2e8f0';
+      b.style.background = '#f8fafc';
+      b.style.color = '#374151';
+      b.style.fontWeight = '600';
+      b.classList.remove('active');
+    });
+    btn.style.border = '1.5px solid #16a34a';
+    btn.style.background = '#f0fdf4';
+    btn.style.color = '#15803d';
+    btn.style.fontWeight = '700';
+    btn.classList.add('active');
+
+    const amtInput = document.getElementById('coffeeAmountInput');
+    if (amtInput) {
+      amtInput.value = defaultMmk;
+      amtInput.style.borderColor = '#d1d5db';
+    }
+  }
+
+  async function submitCoffeeTip(overridePostId) {
+    const postId = overridePostId || window.__currentCoffeeTargetPostId;
+    if (!postId) {
+      showCoffeeStep2Error('Please select a post to attach your gift, or make sure the author has published at least one story.');
+      return;
+    }
+
+    showCoffeeStep2Error(null);
+    const submitBtn = document.getElementById('coffeeSubmitBtn');
+    const senderInput = document.getElementById('coffeeSenderNameInput');
+    const messageInput = document.getElementById('coffeeMessageInput');
+    const amountInput = document.getElementById('coffeeAmountInput');
+    const txInput = document.getElementById('coffeeTxLast6Input');
+
+    const txDigits = txInput ? txInput.value.trim() : '';
+    if (!/^\d{6}$/.test(txDigits)) {
+      showCoffeeStep2Error('Please enter the exact 6 digits of your transaction ID (e.g. 549771).');
+      if (txInput) {
+        txInput.focus();
+        txInput.style.borderColor = '#dc2626';
+        setTimeout(() => { txInput.style.borderColor = '#d1d5db'; }, 2500);
+      }
+      return;
+    }
+
+    if (!selectedScreenshotBase64) {
+      showCoffeeStep2Error('Please upload your payment receipt screenshot.');
+      const dropzone = document.getElementById('coffeeReceiptDropzone');
+      if (dropzone) {
+        dropzone.style.borderColor = '#dc2626';
+        dropzone.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        setTimeout(() => { dropzone.style.borderColor = '#cbd5e1'; }, 2500);
+      }
+      return;
+    }
+
+    if (!selectedAwardType) {
+      showCoffeeStep2Error('Please choose a gift category first.');
+      return;
+    }
+
+    const customMmk = amountInput ? parseInt(amountInput.value) : 0;
+    if (!customMmk || isNaN(customMmk) || customMmk <= 0) {
+      showCoffeeStep2Error('Please enter the amount sent in MMK.');
+      if (amountInput) {
+        amountInput.focus();
+        amountInput.style.borderColor = '#dc2626';
+        setTimeout(() => { amountInput.style.borderColor = '#d1d5db'; }, 2200);
+      }
+      return;
+    }
+
+    const senderName = senderInput ? senderInput.value.trim() : '';
+    const message = messageInput ? messageInput.value.trim() : '';
+
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.innerHTML = 'Submitting...';
+    }
+
+    try {
+      const res = await fetch('/posts/' + postId + '/coffee', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json'
+        },
+        body: JSON.stringify({
+          amount: 1,
+          amountMmk: customMmk,
+          awardType: selectedAwardType,
+          message: message,
+          senderName: senderName,
+          paymentMethod: selectedPaymentMethod,
+          transactionLast6: txDigits,
+          screenshot: selectedScreenshotBase64
+        })
+      });
+
+      if (res.status === 401) {
+        window.location.href = '/auth/login';
+        return;
+      }
+
+      const data = await res.json();
+      if (data.success) {
+        if (typeof confetti === 'function') {
+          confetti({
+            particleCount: 70,
+            spread: 65,
+            origin: { y: 0.6 }
+          });
+        }
+
+        const formView = document.getElementById('coffeeModalFormView');
+        const thankYouView = document.getElementById('coffeeModalThankYouView');
+        if (formView && thankYouView) {
+          const finalReaderName = (data.tip && data.tip.senderName) || senderName || 'Kind Supporter';
+          const authorDisplay = '<%= mAuthor ? mAuthor.username : "Author" %>';
+          const amountVal = (data.tip && data.tip.amountMmk) || customMmk || 0;
+          const formattedAmount = Number(amountVal).toLocaleString();
+
+          const escapePostFn = (s) => (s ? String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;') : '');
+
+          formView.style.display = 'none';
+          thankYouView.innerHTML = `
+            <div style="text-align: center; padding: 8px 4px;">
+              <div style="width: 64px; height: 64px; border-radius: 50%; background: #f0fdf4; border: 2px solid #bbf7d0; display: flex; align-items: center; justify-content: center; font-size: 1.75rem; color: #16a34a; margin: 0 auto 14px;">
+                <i class="bi bi-check2-circle"></i>
+              </div>
+
+              <div style="margin-bottom: 10px;">
+                <span style="display: inline-flex; align-items: center; gap: 5px; font-size: 0.74rem; font-weight: 700; color: #b45309; background: #fffbeb; border: 1px solid #fde68a; padding: 4px 12px; border-radius: 999px;">
+                  <i class="bi bi-clock-history"></i> Pending Admin Approval
+                </span>
+              </div>
+
+              <h3 style="margin: 0 0 8px; font-size: 1.25rem; font-weight: 800; color: #111827; font-family: 'Plus Jakarta Sans', sans-serif;">
+                Payment Slip Submitted!
+              </h3>
+              <p style="margin: 0 0 18px; font-size: 0.88rem; color: #4b5563; line-height: 1.55;">
+                Thank you, <strong>${escapePostFn(finalReaderName)}</strong>! Your transfer receipt (Tx: <strong>${escapePostFn(txDigits)}</strong>) has been sent to Admin for verification. Once approved, you'll receive a confirmation and your gift will appear cleanly on the page.
+              </p>
+
+              <div style="background: #f8fafc; border: 1px solid #e5e7eb; border-radius: 14px; padding: 14px 16px; margin-bottom: 18px; text-align: left; font-size: 0.85rem;">
+                <div style="display: flex; justify-content: space-between; padding-bottom: 8px; border-bottom: 1px solid #e5e7eb;">
+                  <span style="color: #6b7280;">Amount</span>
+                  <span style="color: #16a34a; font-weight: 800; font-family: monospace;">${formattedAmount} MMK</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e5e7eb;">
+                  <span style="color: #6b7280;">Method</span>
+                  <span style="color: #111827; font-weight: 700;">${escapePostFn(selectedPaymentMethod)}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #e5e7eb;">
+                  <span style="color: #6b7280;">Transaction Last 6</span>
+                  <span style="color: #111827; font-weight: 800; font-family: monospace;">${escapePostFn(txDigits)}</span>
+                </div>
+                <div style="display: flex; justify-content: space-between; padding-top: 8px;">
+                  <span style="color: #6b7280;">Author</span>
+                  <span style="color: #111827; font-weight: 700;">${escapePostFn(authorDisplay)}</span>
+                </div>
+              </div>
+
+              <button type="button" onclick="closeGlobalCoffeeModal()" class="pj-coffee-btn-primary" style="width: 100%;">
+                Done
+              </button>
+            </div>
+          `;
+          thankYouView.style.display = 'block';
+        }
+
+        if (messageInput) messageInput.value = '';
+        if (txInput) txInput.value = '';
+        selectedScreenshotBase64 = null;
+      } else {
+        showCoffeeStep2Error(data.message || 'Failed to submit donation. Please try again.');
+      }
+    } catch (err) {
+      console.error('submitCoffeeTip error:', err);
+      showCoffeeStep2Error('A network error occurred while submitting. Please try again.');
+    } finally {
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.innerHTML = 'Submit for Approval';
+      }
+    }
+  }
+</script>

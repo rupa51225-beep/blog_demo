@@ -53,29 +53,153 @@
       color: #475569;
       margin-bottom: 16px;
     }
+
+    /* ── Success Toast ─────────────────────────────── */
+    .request-toast {
+      position: fixed;
+      top: 24px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-120px);
+      z-index: 9999;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      background: #ffffff;
+      border: 1.5px solid #bbf7d0;
+      border-left: 5px solid #16a34a;
+      border-radius: 14px;
+      padding: 14px 20px;
+      box-shadow: 0 8px 32px rgba(22, 163, 74, 0.18), 0 2px 8px rgba(0,0,0,0.08);
+      min-width: 320px;
+      max-width: 90vw;
+      opacity: 0;
+      transition: transform 0.42s cubic-bezier(.22,1,.36,1), opacity 0.35s ease;
+    }
+    .request-toast.show {
+      transform: translateX(-50%) translateY(0);
+      opacity: 1;
+    }
+    .request-toast .toast-icon {
+      width: 36px; height: 36px;
+      border-radius: 50%;
+      background: #dcfce7;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.1rem;
+      color: #16a34a;
+      flex-shrink: 0;
+    }
+    .request-toast .toast-body { text-align: left; }
+    .request-toast .toast-title {
+      font-size: 0.88rem; font-weight: 700; color: #15803d; margin-bottom: 2px;
+    }
+    .request-toast .toast-msg {
+      font-size: 0.8rem; color: #64748b; line-height: 1.4;
+    }
+    @keyframes pulse-ring {
+      0% { box-shadow: 0 0 0 0 rgba(22,163,74,0.35); }
+      70% { box-shadow: 0 0 0 10px rgba(22,163,74,0); }
+      100% { box-shadow: 0 0 0 0 rgba(22,163,74,0); }
+    }
+    .role-gate-icon.pending-pulse {
+      animation: pulse-ring 2s ease-out infinite;
+    }
   </style>
 </head>
 <body>
   <%- include('../partials/header') %>
 
+  <% const requestJustSent = (typeof requestSent !== 'undefined' && requestSent); %>
+
+  <% if (requestJustSent) { %>
+  <!-- Success Toast: shown when user just submitted the request -->
+  <div class="request-toast" id="requestToast">
+    <div class="toast-icon"><i class="bi bi-check-lg"></i></div>
+    <div class="toast-body">
+      <div class="toast-title">✅ Request Sent to Admin!</div>
+      <div class="toast-msg">Your writer access request has been submitted. You'll be notified once an Admin reviews it.</div>
+    </div>
+  </div>
+  <% } %>
+
   <div class="role-gate-container">
     <div class="role-gate-card">
-      <div class="role-gate-icon">
-        <i class="bi bi-feather"></i>
-      </div>
-      <div>
-        <span class="role-badge-pill">Current Role: Reader (User)</span>
-      </div>
-      <h1 style="font-size: 1.6rem; font-weight: 800; color: #0f172a; margin-bottom: 12px;">Become an Author to Write Stories</h1>
-      <p style="font-size: 0.94rem; color: #64748b; line-height: 1.6; margin-bottom: 28px;">
-        Publishing articles on this platform is reserved for verified <strong>Authors</strong> and <strong>Administrators</strong>. You can activate your Author account right now to begin writing tutorials and stories!
-      </p>
+      <% const reqStatus = (typeof user !== 'undefined' && user && user.authorRequestStatus) ? user.authorRequestStatus : 'NONE'; %>
 
-      <form action="/profile/upgrade-author" method="POST" style="margin-bottom: 16px;">
-        <button type="submit" class="btn-pill-green" style="width: 100%; padding: 12px; font-size: 0.95rem; font-weight: 700; display: inline-flex; justify-content: center; align-items: center; gap: 8px;">
-          <i class="bi bi-pencil-fill"></i> Activate Author Status & Start Writing
-        </button>
-      </form>
+      <% if (reqStatus === 'PENDING') { %>
+        <div class="role-gate-icon pending-pulse" style="background: #f0fdf4; color: #16a34a; border-color: #bbf7d0;">
+          <i class="bi bi-hourglass-split"></i>
+        </div>
+        <div>
+          <span class="role-badge-pill" style="background: #fef3c7; color: #92400e; border: 1px solid #fde68a;">
+            ⏳ Writer Request: Pending Admin Approval
+          </span>
+        </div>
+        <h1 style="font-size: 1.55rem; font-weight: 800; color: #0f172a; margin-bottom: 12px;">
+          <%= (typeof requestSent !== 'undefined' && requestSent) ? '🎉 Request Sent to Admin!' : 'Waiting for Admin Approval' %>
+        </h1>
+        <p style="font-size: 0.94rem; color: #64748b; line-height: 1.65; margin-bottom: 20px;">
+          Your request to become a <strong>Writer (Author)</strong> has been received and is awaiting Admin review. Once an Administrator approves your account, you will receive a <strong>notification</strong> and can write &amp; publish stories right away.
+        </p>
+
+        <div style="background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 14px; padding: 14px 16px; margin-bottom: 16px; text-align: left; display: flex; align-items: flex-start; gap: 10px;">
+          <i class="bi bi-check-circle-fill" style="color: #16a34a; font-size: 1.05rem; margin-top: 2px;"></i>
+          <div style="font-size: 0.84rem; color: #166534; line-height: 1.5;">
+            <strong>Status: Under Review</strong>
+            <% if (user && user.authorRequestedAt) { %>
+              <div style="color: #15803d; font-size: 0.78rem; margin-top: 2px;">
+                Requested on <%= new Date(user.authorRequestedAt).toLocaleDateString() %>
+              </div>
+            <% } %>
+          </div>
+        </div>
+
+        <div style="background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 14px; padding: 12px 16px; margin-bottom: 24px; text-align: left; display: flex; align-items: flex-start; gap: 10px;">
+          <i class="bi bi-bell-fill" style="color: #3b82f6; font-size: 1rem; margin-top: 2px;"></i>
+          <div style="font-size: 0.82rem; color: #1e40af; line-height: 1.5;">
+            <strong>You'll be notified automatically.</strong> Check the 🔔 bell icon in the top nav — once approved, you'll get a notification with a direct link to start writing.
+          </div>
+        </div>
+
+        <a href="/posts/new" class="btn-pill-green" style="width: 100%; padding: 11px; font-size: 0.92rem; font-weight: 700; display: inline-flex; justify-content: center; align-items: center; gap: 8px; text-decoration: none; margin-bottom: 14px;">
+          <i class="bi bi-arrow-clockwise"></i> Check Approval Status
+        </a>
+      <% } else if (reqStatus === 'REJECTED') { %>
+        <div class="role-gate-icon" style="background: #fef2f2; color: #dc2626; border-color: #fecaca;">
+          <i class="bi bi-x-circle"></i>
+        </div>
+        <div>
+          <span class="role-badge-pill" style="background: #fef2f2; color: #991b1b; border: 1px solid #fecaca;">
+            Writer Request Declined
+          </span>
+        </div>
+        <h1 style="font-size: 1.55rem; font-weight: 800; color: #0f172a; margin-bottom: 12px;">Writer Access Not Approved Yet</h1>
+        <p style="font-size: 0.94rem; color: #64748b; line-height: 1.65; margin-bottom: 24px;">
+          Your previous request to write stories was declined by an Administrator. You can submit a new request for review below.
+        </p>
+
+        <form action="/profile/upgrade-author" method="POST" style="margin-bottom: 16px;">
+          <button type="submit" class="btn-pill-green" style="width: 100%; padding: 12px; font-size: 0.95rem; font-weight: 700; display: inline-flex; justify-content: center; align-items: center; gap: 8px;">
+            <i class="bi bi-send-check-fill"></i> Request Writer Approval Again
+          </button>
+        </form>
+      <% } else { %>
+        <div class="role-gate-icon">
+          <i class="bi bi-feather"></i>
+        </div>
+        <div>
+          <span class="role-badge-pill">Current Role: Reader (User)</span>
+        </div>
+        <h1 style="font-size: 1.6rem; font-weight: 800; color: #0f172a; margin-bottom: 12px;">Become an Author to Write Stories</h1>
+        <p style="font-size: 0.94rem; color: #64748b; line-height: 1.6; margin-bottom: 28px;">
+          Publishing articles on this platform is reserved for Admin-approved <strong>Authors</strong>. Click below to send your writer request—once an Admin approves it, you can start writing stories and tutorials!
+        </p>
+
+        <form action="/profile/upgrade-author" method="POST" style="margin-bottom: 16px;">
+          <button type="submit" class="btn-pill-green" style="width: 100%; padding: 12px; font-size: 0.95rem; font-weight: 700; display: inline-flex; justify-content: center; align-items: center; gap: 8px;">
+            <i class="bi bi-send-check-fill"></i> Request Author Access
+          </button>
+        </form>
+      <% } %>
 
       <a href="/" style="font-size: 0.88rem; color: #64748b; text-decoration: none; font-weight: 600;">
         <i class="bi bi-arrow-left"></i> Return to Homepage
@@ -84,5 +208,40 @@
   </div>
 
   <%- include('../partials/footer') %>
+
+  <% if (typeof requestSent !== 'undefined' && requestSent) { %>
+  <script>
+    // Auto-show the success toast then fade it out after 5 seconds
+    (function() {
+      var toast = document.getElementById('requestToast');
+      if (!toast) return;
+      // Trigger slide-in after a short delay so CSS transition fires
+      setTimeout(function() { toast.classList.add('show'); }, 100);
+      // Slide out after 5s
+      setTimeout(function() {
+        toast.classList.remove('show');
+      }, 5500);
+    })();
+  </script>
+  <% } %>
+
+  <% if (reqStatus === 'PENDING') { %>
+  <script>
+    // Poll server every 4 seconds to detect admin approval
+    (function() {
+      var pollInterval = setInterval(async function() {
+        try {
+          var res = await fetch('/api/me/status', { headers: { 'Accept': 'application/json' } });
+          var data = await res.json();
+          if (data.role === 'AUTHOR' || data.role === 'ADMIN') {
+            clearInterval(pollInterval);
+            // Redirect to create post page with approved flag
+            window.location.href = '/posts/new?approved=1';
+          }
+        } catch(e) {}
+      }, 4000);
+    })();
+  </script>
+  <% } %>
 </body>
 </html>

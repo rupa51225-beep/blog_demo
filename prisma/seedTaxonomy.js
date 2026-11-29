@@ -1,3 +1,4 @@
+
 /**
  * seedTaxonomy.js
  * ───────────────
@@ -10,29 +11,29 @@ import "dotenv/config";
 import prisma from "../lib/prisma.js";
 
 const CATEGORIES = [
-  { name: "Technology",  slug: "technology"  },
-  { name: "Design",      slug: "design"      },
-  { name: "Business",    slug: "business"    },
-  { name: "Lifestyle",   slug: "lifestyle"   },
-  { name: "Tutorial",    slug: "tutorial"    },
-  { name: "Opinion",     slug: "opinion"     },
-  { name: "Science",     slug: "science"     },
-  { name: "Health",      slug: "health"      },
+  { name: "Technology", slug: "technology" },
+  { name: "Design", slug: "design" },
+  { name: "Business", slug: "business" },
+  { name: "Lifestyle", slug: "lifestyle" },
+  { name: "Tutorial", slug: "tutorial" },
+  { name: "Opinion", slug: "opinion" },
+  { name: "Science", slug: "science" },
+  { name: "Health", slug: "health" },
 ];
 
 const TAGS = [
-  { name: "javascript",   slug: "javascript"   },
-  { name: "nodejs",       slug: "nodejs"       },
-  { name: "webdev",       slug: "webdev"       },
-  { name: "css",          slug: "css"          },
-  { name: "database",     slug: "database"     },
-  { name: "api",          slug: "api"          },
-  { name: "beginners",    slug: "beginners"    },
+  { name: "javascript", slug: "javascript" },
+  { name: "nodejs", slug: "nodejs" },
+  { name: "webdev", slug: "webdev" },
+  { name: "css", slug: "css" },
+  { name: "database", slug: "database" },
+  { name: "api", slug: "api" },
+  { name: "beginners", slug: "beginners" },
   { name: "productivity", slug: "productivity" },
-  { name: "career",       slug: "career"       },
-  { name: "opensource",   slug: "opensource"   },
-  { name: "devops",       slug: "devops"       },
-  { name: "ux",           slug: "ux"           },
+  { name: "career", slug: "career" },
+  { name: "opensource", slug: "opensource" },
+  { name: "devops", slug: "devops" },
+  { name: "ux", slug: "ux" },
 ];
 
 async function main() {
@@ -41,7 +42,7 @@ async function main() {
   console.log("📁  Categories:");
   for (const cat of CATEGORIES) {
     await prisma.category.upsert({
-      where:  { name: cat.name },
+      where: { name: cat.name },
       update: {},
       create: cat,
     });
@@ -51,7 +52,7 @@ async function main() {
   console.log("\n🏷️   Tags:");
   for (const tag of TAGS) {
     await prisma.tag.upsert({
-      where:  { name: tag.name },
+      where: { name: tag.name },
       update: {},
       create: tag,
     });

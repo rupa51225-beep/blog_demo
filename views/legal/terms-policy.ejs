@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title><%= typeof title !== 'undefined' ? title : 'Terms of Service & Privacy Policy' %> — Poulls Blog</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" />
+  <link rel="stylesheet" href="/css/style.css" />
+  <%- include('../partials/terms-policy-styles') %>
+</head>
+
+<body>
+  <%- include('../partials/header') %>
+
+  <% const currentTab = (typeof activeTab !== 'undefined' && activeTab === 'policy') ? 'policy' : 'terms'; %>
+
+  <main class="terms-fullpage-shell">
+    <div class="terms-sheet-card">
+      <div class="terms-sheet-accent"></div>
+
+      <div class="terms-sheet-header">
+        <div class="terms-sheet-header-top">
+          <div>
+            <h1 class="terms-doc-main-title">Terms of Service &amp; Privacy Policy</h1>
+            <div class="terms-doc-sub-meta">
+              <span class="terms-meta-pill"><i class="bi bi-shield-check"></i> Automated Safety Active</span>
+              <span>&bull; Effective October 2026 &bull; Version 2.4</span>
+            </div>
+          </div>
+
+          <a href="/" class="terms-doc-close-btn">
+            <i class="bi bi-arrow-left"></i> Home
+          </a>
+        </div>
+
+        <div class="terms-doc-tabs" role="tablist">
+          <button type="button" id="tabBtnTerms" class="terms-doc-tab <%= currentTab === 'terms' ? 'active' : '' %>" onclick="switchFullPageTermsTab('terms')" role="tab" aria-selected="<%= currentTab === 'terms' ? 'true' : 'false' %>">
+            <i class="bi bi-file-earmark-text"></i>
+            <span>Terms &amp; Content Policy</span>
+          </button>
+          <button type="button" id="tabBtnPolicy" class="terms-doc-tab <%= currentTab === 'policy' ? 'active' : '' %>" onclick="switchFullPageTermsTab('policy')" role="tab" aria-selected="<%= currentTab === 'policy' ? 'true' : 'false' %>">
+            <i class="bi bi-shield-lock"></i>
+            <span>Privacy Policy</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="terms-sheet-body">
+        <%- include('../partials/terms-policy-content', { activeTab: currentTab }) %>
+      </div>
+
+      <div class="terms-sheet-footer">
+        <div class="terms-doc-footer-row">
+          <div class="terms-doc-footer-note">
+            <i class="bi bi-check-circle-fill"></i>
+            <span>Poulls Blog &mdash; Terms of Service &amp; Privacy Charter</span>
+          </div>
+          <div class="terms-doc-footer-btns">
+            <a href="/auth/login" class="terms-doc-btn-secondary">Sign In</a>
+            <a href="/" class="terms-doc-btn-primary">Back to Home</a>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    function switchFullPageTermsTab(tabName) {
+      const tabBtnTerms = document.getElementById('tabBtnTerms');
+      const tabBtnPolicy = document.getElementById('tabBtnPolicy');
+      const termsPanel = document.getElementById('termsContentPanel');
+      const policyPanel = document.getElementById('policyContentPanel');
+
+      if (tabName === 'policy') {
+        if (tabBtnTerms) {
+          tabBtnTerms.classList.remove('active');
+          tabBtnTerms.setAttribute('aria-selected', 'false');
+        }
+        if (tabBtnPolicy) {
+          tabBtnPolicy.classList.add('active');
+          tabBtnPolicy.setAttribute('aria-selected', 'true');
+        }
+        if (termsPanel) termsPanel.classList.remove('active');
+        if (policyPanel) policyPanel.classList.add('active');
+      } else {
+        if (tabBtnPolicy) {
+          tabBtnPolicy.classList.remove('active');
+          tabBtnPolicy.setAttribute('aria-selected', 'false');
+        }
+        if (tabBtnTerms) {
+          tabBtnTerms.classList.add('active');
+          tabBtnTerms.setAttribute('aria-selected', 'true');
+        }
+        if (policyPanel) policyPanel.classList.remove('active');
+        if (termsPanel) termsPanel.classList.add('active');
+      }
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  </script>
+
+  <%- include('../partials/footer') %>
+</body>
+
+</html>

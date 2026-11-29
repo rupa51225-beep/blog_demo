@@ -205,6 +205,74 @@
       text-decoration: none; border: 1px solid var(--admin-border); transition: all 0.15s;
     }
     .adm-back-btn:hover { color: var(--admin-text); background: rgba(128,128,128,0.12); }
+
+    /* Admin Notification Bell & Dropdown */
+    .adm-notif-wrapper { position: relative; }
+    .adm-notif-btn {
+      position: relative;
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 36px; height: 34px; border-radius: 8px;
+      background: var(--admin-surface2); color: var(--admin-muted);
+      border: 1px solid var(--admin-border);
+      cursor: pointer; transition: all 0.18s; font-size: 0.95rem;
+    }
+    .adm-notif-btn:hover { color: var(--admin-text); background: rgba(128,128,128,0.12); }
+    .adm-notif-badge {
+      position: absolute; top: -5px; right: -5px;
+      min-width: 18px; height: 18px; padding: 0 5px;
+      border-radius: 999px; background: #ef4444; color: #fff;
+      font-size: 0.68rem; font-weight: 700; line-height: 18px;
+      text-align: center; box-shadow: 0 2px 6px rgba(239,68,68,0.45);
+    }
+    .adm-notif-badge.is-hidden { display: none; }
+    .adm-notif-menu {
+      display: none; position: absolute; right: 0; top: calc(100% + 8px);
+      width: 340px; max-width: calc(100vw - 32px);
+      background: var(--admin-surface); border: 1px solid var(--admin-border);
+      border-radius: 12px; box-shadow: 0 12px 32px rgba(0,0,0,0.28);
+      z-index: 500; overflow: hidden;
+    }
+    .adm-notif-menu.show { display: block; }
+    .adm-notif-header {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 14px; border-bottom: 1px solid var(--admin-border);
+    }
+    .adm-notif-title { font-size: 0.85rem; font-weight: 700; color: var(--admin-text); }
+    .adm-notif-mark-all {
+      background: none; border: none; color: var(--admin-green);
+      font-size: 0.76rem; font-weight: 600; cursor: pointer; font-family: inherit;
+    }
+    .adm-notif-mark-all:hover { text-decoration: underline; }
+    .adm-notif-list { max-height: 320px; overflow-y: auto; }
+    .adm-notif-empty {
+      padding: 24px 16px; text-align: center;
+      font-size: 0.82rem; color: var(--admin-muted);
+    }
+    .adm-notif-item {
+      display: flex; align-items: flex-start; gap: 10px;
+      padding: 11px 14px; text-decoration: none;
+      border-bottom: 1px solid var(--admin-border);
+      transition: background 0.15s;
+    }
+    .adm-notif-item:last-child { border-bottom: none; }
+    .adm-notif-item:hover { background: rgba(128,128,128,0.08); }
+    .adm-notif-item.unread { background: rgba(22,163,74,0.08); }
+    .adm-notif-dot {
+      width: 8px; height: 8px; border-radius: 50%; margin-top: 5px; flex-shrink: 0;
+      background: transparent;
+    }
+    .adm-notif-item.unread .adm-notif-dot { background: var(--admin-green); }
+    .adm-notif-item-body { min-width: 0; flex: 1; }
+    .adm-notif-item-title { font-size: 0.8rem; font-weight: 700; color: var(--admin-text); margin-bottom: 2px; }
+    .adm-notif-item-msg { font-size: 0.77rem; color: var(--admin-muted); line-height: 1.35; word-break: break-word; }
+    .adm-notif-item-time { font-size: 0.7rem; color: var(--admin-muted); margin-top: 4px; opacity: 0.8; }
+    .adm-notif-footer {
+      display: block; text-align: center; padding: 10px 14px;
+      font-size: 0.8rem; font-weight: 600; color: var(--admin-green);
+      text-decoration: none; border-top: 1px solid var(--admin-border);
+      background: var(--admin-surface2);
+    }
+    .adm-notif-footer:hover { text-decoration: underline; }
     .adm-content { padding: 26px; flex: 1; }
 
     /* ── CARDS ── */
@@ -525,6 +593,9 @@
       <a href="/admin/posts" class="adm-nav-link <%= currentPage === 'posts' ? 'active' : '' %>">
         <i class="bi bi-file-earmark-text-fill"></i> Posts
       </a>
+      <a href="/admin/donations" class="adm-nav-link <%= currentPage === 'donations' ? 'active' : '' %>">
+        <i class="bi bi-cup-hot-fill"></i> Coffee & Gifts
+      </a>
 
 
       <div class="adm-nav-label">Taxonomy</div>
@@ -558,7 +629,7 @@
       <div class="adm-user-chip">
         <div class="adm-user-avatar"><%= username ? username.charAt(0).toUpperCase() : 'A' %></div>
         <div>
-          <div class="adm-user-name"><%= username || 'Admin' %></div>
+          <div class="adm-user-name"><%= username ? formatName(username) : 'Admin' %></div>
           <div class="adm-user-role">Administrator</div>
         </div>
       </div>
@@ -579,6 +650,35 @@
           <span class="theme-toggle-label-light">Light</span>
         </button>
         <a href="/" class="adm-back-btn" target="_blank"><i class="bi bi-box-arrow-up-right"></i> View Site</a>
+        <!-- Admin Notifications -->
+        <div class="adm-notif-wrapper" id="admNotifWrapper">
+          <% const admUnread = typeof unreadNotificationsCount !== 'undefined' ? unreadNotificationsCount : 0; %>
+          <button
+            type="button"
+            class="adm-notif-btn"
+            id="admNotifBellBtn"
+            onclick="toggleAdminNotifDropdown(event)"
+            aria-label="Notifications"
+            aria-expanded="false"
+            aria-controls="admNotifDropdownMenu"
+            title="Notifications"
+          >
+            <i class="bi bi-bell-fill"></i>
+            <span class="adm-notif-badge <%= admUnread > 0 ? '' : 'is-hidden' %>" id="admNotifBadge" aria-live="polite">
+              <%= admUnread > 99 ? '99+' : admUnread %>
+            </span>
+          </button>
+          <div class="adm-notif-menu" id="admNotifDropdownMenu">
+            <div class="adm-notif-header">
+              <span class="adm-notif-title">Notifications</span>
+              <button type="button" class="adm-notif-mark-all" onclick="markAllAdminNotifications(event)">Mark all read</button>
+            </div>
+            <div class="adm-notif-list" id="admNotifDropdownList">
+              <div class="adm-notif-empty">Loading notifications...</div>
+            </div>
+            <a href="/notifications" class="adm-notif-footer">View all notifications</a>
+          </div>
+        </div>
       </div>
     </div>
     <div class="adm-content">
@@ -596,5 +696,129 @@
     const next = current === 'dark' ? 'light' : 'dark';
     html.setAttribute('data-theme', next);
     localStorage.setItem('adm-theme', next);
+  }
+
+  function escapeAdmNotifHtml(value) {
+    return String(value || '')
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
+  }
+
+  function formatAdmNotifTime(dateStr) {
+    const diffSec = Math.max(1, Math.floor((Date.now() - new Date(dateStr).getTime()) / 1000));
+    if (diffSec < 60) return 'Just now';
+    const diffMin = Math.floor(diffSec / 60);
+    if (diffMin < 60) return diffMin + 'm ago';
+    const diffHr = Math.floor(diffMin / 60);
+    if (diffHr < 24) return diffHr + 'h ago';
+    return Math.floor(diffHr / 24) + 'd ago';
+  }
+
+  function updateAdminNotifBadge(count) {
+    const badge = document.getElementById('admNotifBadge');
+    if (!badge) return;
+    const n = Number(count) || 0;
+    badge.textContent = n > 99 ? '99+' : String(n);
+    badge.classList.toggle('is-hidden', n <= 0);
+  }
+
+  async function loadAdminNotifications() {
+    const listEl = document.getElementById('admNotifDropdownList');
+    if (!listEl) return;
+    try {
+      const res = await fetch('/notifications/api?limit=12', {
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      if (!res.ok) throw new Error('Failed');
+      const data = await res.json();
+      updateAdminNotifBadge(data.unreadCount);
+      if (!data.notifications || data.notifications.length === 0) {
+        listEl.innerHTML = '<div class="adm-notif-empty">No notifications yet.</div>';
+        return;
+      }
+      listEl.innerHTML = data.notifications.map((n) => {
+        const safeLink = (n.link && typeof n.link === 'string' && n.link.startsWith('/')) ? n.link : '/notifications';
+        const unreadClass = n.isRead ? '' : 'unread';
+        return '<a href="' + escapeAdmNotifHtml(safeLink) + '" class="adm-notif-item ' + unreadClass + '">' +
+          '<span class="adm-notif-dot"></span>' +
+          '<div class="adm-notif-item-body">' +
+            '<div class="adm-notif-item-title">' + escapeAdmNotifHtml(n.title) + '</div>' +
+            '<div class="adm-notif-item-msg">' + escapeAdmNotifHtml(n.message) + '</div>' +
+            '<div class="adm-notif-item-time">' + escapeAdmNotifTime(n.createdAt) + '</div>' +
+          '</div>' +
+        '</a>';
+      }).join('');
+    } catch (err) {
+      listEl.innerHTML = '<div class="adm-notif-empty">Unable to load notifications.</div>';
+    }
+  }
+
+  function toggleAdminNotifDropdown(event) {
+    event.stopPropagation();
+    const menu = document.getElementById('admNotifDropdownMenu');
+    const btn = document.getElementById('admNotifBellBtn');
+    if (!menu || !btn) return;
+    const willOpen = !menu.classList.contains('show');
+    menu.classList.toggle('show', willOpen);
+    btn.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+    if (willOpen) {
+      loadAdminNotifications();
+      updateAdminNotifBadge(0);
+      fetch('/notifications/read-all', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+      }).catch(() => {});
+    }
+  }
+
+  async function markAllAdminNotifications(event) {
+    event.stopPropagation();
+    try {
+      const res = await fetch('/notifications/read-all', {
+        method: 'POST',
+        headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+      });
+      const data = await res.json();
+      if (data.success) {
+        updateAdminNotifBadge(0);
+        document.querySelectorAll('#admNotifDropdownList .adm-notif-item.unread').forEach((el) => {
+          el.classList.remove('unread');
+        });
+      }
+    } catch (err) {}
+  }
+
+  document.addEventListener('click', (event) => {
+    if (!event.target.closest('#admNotifWrapper')) {
+      const menu = document.getElementById('admNotifDropdownMenu');
+      const btn = document.getElementById('admNotifBellBtn');
+      if (menu) menu.classList.remove('show');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape') {
+      const menu = document.getElementById('admNotifDropdownMenu');
+      const btn = document.getElementById('admNotifBellBtn');
+      if (menu) menu.classList.remove('show');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    }
+  });
+
+  if (document.getElementById('admNotifBadge')) {
+    setInterval(async () => {
+      try {
+        const res = await fetch('/notifications/api?countOnly=1', {
+          headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        if (data.success) updateAdminNotifBadge(data.unreadCount);
+      } catch (e) {}
+    }, 20000);
   }
 </script>
