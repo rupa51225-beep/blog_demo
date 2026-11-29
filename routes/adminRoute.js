@@ -58,4 +58,11 @@ router.post('/security/unblock-ip', adminController.unblockIpAction);
 router.post('/security/clear-logs', adminController.clearSecurityLogs);
 router.get('/security/export', adminController.exportSecurityLogs);
 
+// Database Backups (Auto 2x/day & Custom)
+router.get('/backups', adminController.getBackups);
+router.post('/backups/custom', adminController.createCustomBackupAction);
+router.post('/backups/schedule', adminController.updateBackupScheduleAction);
+router.get('/backups/download/:filename', adminController.downloadBackup);
+router.post('/backups/:id/delete', adminController.deleteBackupAction);
+
 export default router;

@@ -1,0 +1,208 @@
+<%- include('layout-top') %>
+
+<% if (typeof successMsg !== 'undefined' && successMsg) { %>
+  <div class="adm-alert adm-alert-success">
+    <span class="adm-alert-content"><i class="bi bi-check-circle-fill"></i> <%= successMsg %></span>
+    <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+  </div>
+<% } %>
+
+<% if (typeof errorMsg !== 'undefined' && errorMsg) { %>
+  <div class="adm-alert adm-alert-danger">
+    <span class="adm-alert-content"><i class="bi bi-exclamation-triangle-fill"></i> <%= errorMsg %></span>
+    <button type="button" class="adm-alert-close" onclick="this.closest('.adm-alert').remove()" title="Dismiss"><i class="bi bi-x-lg"></i></button>
+  </div>
+<% } %>
+
+<%
+  const formatBytes = (bytes) => {
+    const b = Number(bytes) || 0;
+    if (b < 1024) return `${b} B`;
+    if (b < 1024 * 1024) return `${(b / 1024).toFixed(1)} KB`;
+    return `${(b / (1024 * 1024)).toFixed(2)} MB`;
+  };
+  const autoCount = backups.filter((b) => b.type === 'AUTO' && b.status === 'SUCCESS').length;
+  const customCount = backups.filter((b) => b.type === 'CUSTOM' && b.status === 'SUCCESS').length;
+%>
+
+<!-- ── STATS ROW ── -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; margin-bottom: 20px;">
+  <div class="adm-card" style="padding: 18px 20px; display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--admin-green); margin-bottom: 4px;">Auto Backup (2x/Day)</div>
+      <div style="font-size: 1.25rem; font-weight: 800; color: var(--admin-text);"><%= schedule.enabled ? 'Enabled' : 'Paused' %></div>
+      <div style="font-size: 0.76rem; color: var(--admin-muted); margin-top: 2px;"><%= schedule.firstRunTime %> &amp; <%= schedule.secondRunTime %></div>
+    </div>
+    <div style="width: 44px; height: 44px; border-radius: 12px; background: var(--admin-green-dim); color: var(--admin-green); display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+      <i class="bi bi-clock-history"></i>
+    </div>
+  </div>
+
+  <div class="adm-card" style="padding: 18px 20px; display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #38bdf8; margin-bottom: 4px;">Auto Backups Saved</div>
+      <div style="font-size: 1.5rem; font-weight: 800; color: var(--admin-text);"><%= autoCount %></div>
+      <div style="font-size: 0.76rem; color: var(--admin-muted); margin-top: 2px;">Retention: last <%= schedule.retentionCount %></div>
+    </div>
+    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(56,189,248,0.12); color: #38bdf8; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+      <i class="bi bi-calendar2-check"></i>
+    </div>
+  </div>
+
+  <div class="adm-card" style="padding: 18px 20px; display: flex; align-items: center; justify-content: space-between;">
+    <div>
+      <div style="font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: #a78bfa; margin-bottom: 4px;">Custom Backups</div>
+      <div style="font-size: 1.5rem; font-weight: 800; color: var(--admin-text);"><%= customCount %></div>
+      <div style="font-size: 0.76rem; color: var(--admin-muted); margin-top: 2px;">Last auto: <%= schedule.lastAutoRunAt ? new Date(schedule.lastAutoRunAt).toLocaleString() : 'Never' %></div>
+    </div>
+    <div style="width: 44px; height: 44px; border-radius: 12px; background: rgba(167,139,250,0.12); color: #a78bfa; display: flex; align-items: center; justify-content: center; font-size: 1.3rem;">
+      <i class="bi bi-sliders"></i>
+    </div>
+  </div>
+</div>
+
+<!-- ── SCHEDULE & CUSTOM BACKUP FORMS ── -->
+<div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 18px; margin-bottom: 22px;">
+  <!-- Auto-Backup Schedule Card -->
+  <div class="adm-card" style="padding: 20px;">
+    <h2 style="font-size: 1rem; font-weight: 700; color: var(--admin-text); margin: 0 0 6px;">
+      <i class="bi bi-arrow-repeat" style="color: var(--admin-green);"></i> Automatic Backup Schedule (2x Daily)
+    </h2>
+    <p style="font-size: 0.82rem; color: var(--admin-muted); margin: 0 0 16px;">
+      Runs a full compressed database snapshot twice per day and automatically prunes older auto-backups.
+    </p>
+    <form action="/admin/backups/schedule" method="POST" style="display: flex; flex-direction: column; gap: 12px;">
+      <label style="display: flex; align-items: center; gap: 8px; font-size: 0.86rem; font-weight: 600; color: var(--admin-text); cursor: pointer;">
+        <input type="checkbox" name="enabled" value="true" <%= schedule.enabled ? 'checked' : '' %> />
+        Enable automatic 2x/day backups
+      </label>
+
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+        <div>
+          <label style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">1st Daily Backup Time</label>
+          <input type="time" name="firstRunTime" value="<%= schedule.firstRunTime %>" required
+            style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--admin-border); background: var(--admin-surface2); color: var(--admin-text);" />
+        </div>
+        <div>
+          <label style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">2nd Daily Backup Time</label>
+          <input type="time" name="secondRunTime" value="<%= schedule.secondRunTime %>" required
+            style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--admin-border); background: var(--admin-surface2); color: var(--admin-text);" />
+        </div>
+      </div>
+
+      <div>
+        <label style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">Keep Last N Auto Backups</label>
+        <input type="number" name="retentionCount" min="2" max="100" value="<%= schedule.retentionCount %>" required
+          style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--admin-border); background: var(--admin-surface2); color: var(--admin-text);" />
+      </div>
+
+      <button type="submit" class="adm-btn adm-btn-primary" style="align-self: flex-start; padding: 9px 16px; border-radius: 8px; font-weight: 600; cursor: pointer;">
+        <i class="bi bi-save"></i> Save Schedule
+      </button>
+    </form>
+  </div>
+
+  <!-- Custom Backup Card -->
+  <div class="adm-card" style="padding: 20px;">
+    <h2 style="font-size: 1rem; font-weight: 700; color: var(--admin-text); margin: 0 0 6px;">
+      <i class="bi bi-cloud-arrow-down" style="color: #a78bfa;"></i> Custom On-Demand Backup
+    </h2>
+    <p style="font-size: 0.82rem; color: var(--admin-muted); margin: 0 0 14px;">
+      Select specific table groups, add an optional label, and export immediately.
+    </p>
+    <form action="/admin/backups/custom" method="POST" style="display: flex; flex-direction: column; gap: 12px;">
+      <div>
+        <label style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">Backup Label (optional)</label>
+        <input type="text" name="label" maxlength="80" placeholder="e.g. Before schema migration"
+          style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--admin-border); background: var(--admin-surface2); color: var(--admin-text);" />
+      </div>
+
+      <div>
+        <div style="font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 6px;">Included Table Groups</div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px;">
+          <% Object.entries(tableGroups).forEach(([key, group]) => { %>
+            <label style="display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--admin-text); cursor: pointer;">
+              <input type="checkbox" name="tableGroups" value="<%= key %>" checked />
+              <span><%= group.label %></span>
+            </label>
+          <% }) %>
+        </div>
+      </div>
+
+      <div>
+        <label style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">Format</label>
+        <select name="compress" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--admin-border); background: var(--admin-surface2); color: var(--admin-text);">
+          <option value="true" selected>Compressed JSON (.json.gz) — Recommended</option>
+          <option value="false">Plain JSON (.json)</option>
+        </select>
+      </div>
+
+      <button type="submit" class="adm-btn adm-btn-primary" style="align-self: flex-start; padding: 9px 16px; border-radius: 8px; font-weight: 600; cursor: pointer;">
+        <i class="bi bi-database-add"></i> Create Custom Backup Now
+      </button>
+    </form>
+  </div>
+</div>
+
+<!-- ── BACKUP HISTORY TABLE ── -->
+<div class="adm-card" style="padding: 20px;">
+  <h2 style="font-size: 1rem; font-weight: 700; color: var(--admin-text); margin: 0 0 14px;">
+    <i class="bi bi-archive"></i> Backup History
+  </h2>
+
+  <% if (!backups || backups.length === 0) { %>
+    <p style="font-size: 0.86rem; color: var(--admin-muted); margin: 0;">No backups created yet. Run a custom backup above or wait for the next scheduled run.</p>
+  <% } else { %>
+    <div style="overflow-x: auto;">
+      <table class="adm-table" style="width: 100%; border-collapse: collapse;">
+        <thead>
+          <tr>
+            <th>File</th>
+            <th>Type</th>
+            <th>Label</th>
+            <th>Rows</th>
+            <th>Size</th>
+            <th>Status</th>
+            <th>Created</th>
+            <th style="text-align: right;">Actions</th>
+          </tr>
+        </thead>
+        <tbody>
+          <% backups.forEach((b) => { %>
+            <tr>
+              <td style="font-family: monospace; font-size: 0.8rem;"><%= b.filename %></td>
+              <td>
+                <span style="padding: 3px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: <%= b.type === 'AUTO' ? 'rgba(56,189,248,0.14)' : 'rgba(167,139,250,0.14)' %>; color: <%= b.type === 'AUTO' ? '#38bdf8' : '#a78bfa' %>;">
+                  <%= b.type %>
+                </span>
+              </td>
+              <td style="font-size: 0.83rem; color: var(--admin-muted);"><%= b.label || '—' %></td>
+              <td style="font-size: 0.83rem;"><%= Number(b.rowCount).toLocaleString() %></td>
+              <td style="font-size: 0.83rem; font-family: monospace;"><%= formatBytes(b.sizeBytes) %></td>
+              <td>
+                <span style="padding: 3px 8px; border-radius: 999px; font-size: 0.72rem; font-weight: 700; background: <%= b.status === 'SUCCESS' ? 'var(--admin-green-dim)' : 'var(--admin-red-dim)' %>; color: <%= b.status === 'SUCCESS' ? 'var(--admin-green)' : 'var(--admin-red)' %>;">
+                  <%= b.status %>
+                </span>
+              </td>
+              <td style="font-size: 0.8rem; color: var(--admin-muted);"><%= new Date(b.createdAt).toLocaleString() %></td>
+              <td style="text-align: right; white-space: nowrap;">
+                <% if (b.status === 'SUCCESS') { %>
+                  <a href="/admin/backups/download/<%= encodeURIComponent(b.filename) %>" class="adm-btn" style="padding: 5px 10px; font-size: 0.78rem; text-decoration: none; border: 1px solid var(--admin-border); border-radius: 6px; color: var(--admin-text); margin-right: 6px;">
+                    <i class="bi bi-download"></i> Download
+                  </a>
+                <% } %>
+                <form action="/admin/backups/<%= b.id %>/delete" method="POST" style="display: inline;" onsubmit="return confirm('Delete this backup permanently?');">
+                  <button type="submit" class="adm-btn" style="padding: 5px 10px; font-size: 0.78rem; border: 1px solid rgba(239,68,68,0.35); border-radius: 6px; background: rgba(239,68,68,0.1); color: #ef4444; cursor: pointer;">
+                    <i class="bi bi-trash"></i>
+                  </button>
+                </form>
+              </td>
+            </tr>
+          <% }) %>
+        </tbody>
+      </table>
+    </div>
+  <% } %>
+</div>
+
+<%- include('layout-bottom') %>

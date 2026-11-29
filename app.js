@@ -76,21 +76,39 @@ app.use((req, res, next) => {
   if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
   const origin = req.get("origin");
   const referer = req.get("referer");
-  const host = req.get("host");
-  if (!host) return next();
+
+  const allowedHosts = new Set();
+  for (const raw of [req.get("host"), req.get("x-forwarded-host")]) {
+    if (!raw) continue;
+    for (const part of raw.split(",")) {
+      const trimmed = part.trim().toLowerCase();
+      if (trimmed) allowedHosts.add(trimmed);
+    }
+  }
+  if (allowedHosts.size === 0) return next();
+
+  const normalizeLocalHost = (h) => {
+    if (process.env.NODE_ENV === "production") return h;
+    return h
+      .replace(/^127\.0\.0\.1(?=:|$)/, "localhost")
+      .replace(/^\[::1\](?=:|$)/, "localhost");
+  };
+
+  const normalizedAllowed = new Set([...allowedHosts].map(normalizeLocalHost));
 
   const matchesHost = (urlStr) => {
     try {
-      return new URL(urlStr).host === host;
+      const parsedHost = normalizeLocalHost(new URL(urlStr).host.toLowerCase());
+      return normalizedAllowed.has(parsedHost);
     } catch {
       return false;
     }
   };
 
-  if (origin && !matchesHost(origin)) {
+  if (origin && origin !== "null" && !matchesHost(origin)) {
     return res.status(403).send("Forbidden: Cross-origin request blocked.");
   }
-  if (!origin && referer && !matchesHost(referer)) {
+  if ((!origin || origin === "null") && referer && !matchesHost(referer)) {
     return res.status(403).send("Forbidden: Cross-origin referer blocked.");
   }
   return next();
@@ -215,6 +233,7 @@ import authRoutes from "./routes/authRoute.js";
 import postRoutes from "./routes/postRoute.js";
 import profileRoutes from "./routes/profileRoute.js";
 import adminRoutes from "./routes/adminRoute.js";
+import adminAuthRoutes from "./routes/adminAuthRoute.js";
 import notificationRoutes from "./routes/notificationRoute.js";
 import isAdmin from "./middleware/adminMiddleware.js";
 import { getUnreadNotificationCount } from "./services/notificationService.js";
@@ -242,6 +261,7 @@ app.use(
     res.setHeader("Expires", "0");
     next();
   },
+  adminAuthRoutes,
   isAdmin,
   adminRoutes
 );
@@ -251,12 +271,16 @@ app.use(
 const PORT = process.env.PORT || 3500;
 const HOST = process.env.HOST || "localhost";
 
-import { publishScheduledPosts } from "./lib/scheduler.js";
+import { publishScheduledPosts, runAutoBackupCheck } from "./lib/scheduler.js";
 
 // ── Auto-publish scheduler ──────────────────────────────────────────────────
 // Run immediately on startup, then every 30 seconds
 publishScheduledPosts();
 setInterval(publishScheduledPosts, 30 * 1000);
+
+// ── Database auto-backup scheduler (2x/day) ─────────────────────────────────
+runAutoBackupCheck();
+setInterval(runAutoBackupCheck, 60 * 1000);
 // ────────────────────────────────────────────────────────────────────────────
 
 // ── Seed sample security logs if empty ──────────────────────────────────────

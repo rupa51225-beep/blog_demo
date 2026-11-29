@@ -19,7 +19,7 @@ const isAdmin = async (req, res, next) => {
       severity: 'Medium',
       details: `Unauthenticated user tried to visit protected admin route: ${req.originalUrl}`,
     });
-    return res.redirect('/auth/login');
+    return res.redirect('/admin/login');
   }
 
   try {
@@ -30,7 +30,7 @@ const isAdmin = async (req, res, next) => {
 
     if (!user) {
       req.session.destroy();
-      return res.redirect('/auth/login');
+      return res.redirect('/admin/login');
     }
 
     if (user.isBanned) {
@@ -43,8 +43,9 @@ const isAdmin = async (req, res, next) => {
         severity: 'High',
         details: `Suspended user ${user.username} attempted to reach ${req.originalUrl}`,
       });
-      return res.status(403).render('auth/login', {
-        message: 'Your account has been suspended and cannot access administrative tools.'
+      return res.status(403).render('admin/login', {
+        message: 'Your account has been suspended and cannot access administrative tools.',
+        email: ''
       });
     }
 
@@ -58,8 +59,9 @@ const isAdmin = async (req, res, next) => {
         severity: 'High',
         details: `User ${user.username} (${user.role}) attempted unauthorized access to admin section: ${req.originalUrl}`,
       });
-      return res.status(403).render('auth/login', {
-        message: 'Access Denied: You do not have administrator permissions to access the Admin Dashboard.'
+      return res.status(403).render('admin/login', {
+        message: 'Access Denied: You do not have administrator permissions to access the Admin Dashboard.',
+        email: ''
       });
     }
 
