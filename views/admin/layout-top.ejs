@@ -750,7 +750,7 @@
           '<div class="adm-notif-item-body">' +
             '<div class="adm-notif-item-title">' + escapeAdmNotifHtml(n.title) + '</div>' +
             '<div class="adm-notif-item-msg">' + escapeAdmNotifHtml(n.message) + '</div>' +
-            '<div class="adm-notif-item-time">' + escapeAdmNotifTime(n.createdAt) + '</div>' +
+            '<div class="adm-notif-item-time">' + formatAdmNotifTime(n.createdAt) + '</div>' +
           '</div>' +
         '</a>';
       }).join('');

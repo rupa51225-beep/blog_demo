@@ -1637,14 +1637,14 @@ const createCustomBackupAction = async (req, res) => {
     const tableGroups = Array.isArray(rawGroups)
       ? rawGroups
       : (rawGroups ? [rawGroups] : Object.keys(BACKUP_TABLE_GROUPS));
-    const compress = req.body.compress !== 'false';
+    const format = req.body.format || (req.body.compress === 'false' ? 'json' : 'json.gz');
     const label = req.body.label || null;
 
     const record = await createDatabaseBackup({
       type: 'CUSTOM',
       label,
       tableGroups,
-      compress,
+      format,
       createdById: req.session.userId || null,
     });
 
@@ -1780,6 +1780,7 @@ const adminLogin = async (req, res) => {
     }
 
     resetLoginAttempts(clientIp);
+    const rememberMe = ['1', 'true', 'on', 'yes'].includes(String(req.body.rememberMe || '').toLowerCase());
 
     req.session.regenerate((err) => {
       if (err) {
@@ -1794,6 +1795,9 @@ const adminLogin = async (req, res) => {
       req.session.username = user.username;
       req.session.role = user.role;
       req.session.status = true;
+      req.session.cookie.maxAge = rememberMe
+        ? 1000 * 60 * 60 * 24 * 30 // 30 days
+        : 1000 * 60 * 60 * 24;     // 1 day
 
       req.session.save(() => res.redirect('/admin'));
     });

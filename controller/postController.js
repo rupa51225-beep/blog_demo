@@ -628,14 +628,9 @@ const showPost = async (req, res) => {
             category: true,
             tags: true,
             comments: {
-                where: { parentId: null },
                 include: {
                     author: true,
                     likes: true,
-                    replies: {
-                        include: { author: true, likes: true },
-                        orderBy: { createdAt: "asc" }
-                    }
                 },
                 orderBy: { createdAt: "asc" }
             },
@@ -659,6 +654,22 @@ const showPost = async (req, res) => {
     if (!post) {
         return res.status(404).send("Post not found");
     }
+
+    // Build recursive comment/reply tree so any comment or reply can be replied to
+    const commentById = new Map();
+    const rootComments = [];
+    for (const c of post.comments || []) {
+        c.replies = [];
+        commentById.set(c.id, c);
+    }
+    for (const c of post.comments || []) {
+        if (c.parentId && commentById.has(c.parentId)) {
+            commentById.get(c.parentId).replies.push(c);
+        } else {
+            rootComments.push(c);
+        }
+    }
+    post.comments = rootComments;
 
     // If not published, only the author or an admin can preview it
     if (post.status !== 'PUBLISHED') {

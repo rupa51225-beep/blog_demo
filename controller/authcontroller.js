@@ -146,12 +146,6 @@ export const loginSchema = z.object({
     password: z
         .string({ message: "Password is required." })
         .min(1, "Password is required."),
-    terms: z
-        .string({ message: "You must agree to the Terms & Content Policy to sign in." })
-        .min(1, "You must agree to the Terms & Content Policy to sign in.")
-        .refine((val) => val === "accepted" || val === "on" || val === "true", {
-            message: "You must agree to the Terms & Content Policy to sign in.",
-        }),
 });
 
 const login = async (req, res) => {
@@ -160,7 +154,7 @@ const login = async (req, res) => {
     const returnTo = req.body.returnTo || req.query.returnTo || '';
     const formData = {
         email: typeof req.body.email === 'string' ? req.body.email.trim() : '',
-        terms: req.body.terms || '',
+        rememberMe: Boolean(req.body.rememberMe),
     };
 
     // Rate-limit brute force protection
@@ -247,6 +241,8 @@ const login = async (req, res) => {
                 details: `${user.role} user logged in successfully`,
             });
 
+            const rememberMe = ['1', 'true', 'on', 'yes'].includes(String(req.body.rememberMe || '').toLowerCase());
+
             // Regenerate session to prevent Session Fixation attacks
             req.session.regenerate((err) => {
                 if (err) console.error("Session regeneration error:", err);
@@ -254,6 +250,9 @@ const login = async (req, res) => {
                 req.session.username = user.username;
                 req.session.role = user.role;
                 req.session.status = true;
+                req.session.cookie.maxAge = rememberMe
+                    ? 1000 * 60 * 60 * 24 * 30 // 30 days
+                    : 1000 * 60 * 60 * 24;     // 1 day
 
                 req.session.save(() => {
                     if (wantsJson) {

@@ -79,20 +79,20 @@
 
       <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
         <div>
-          <label style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">1st Daily Backup Time</label>
-          <input type="time" name="firstRunTime" value="<%= schedule.firstRunTime %>" required
+          <label for="firstRunTime" style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">1st Daily Backup Time</label>
+          <input id="firstRunTime" type="time" name="firstRunTime" value="<%= schedule.firstRunTime %>" required
             style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--admin-border); background: var(--admin-surface2); color: var(--admin-text);" />
         </div>
         <div>
-          <label style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">2nd Daily Backup Time</label>
-          <input type="time" name="secondRunTime" value="<%= schedule.secondRunTime %>" required
+          <label for="secondRunTime" style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">2nd Daily Backup Time</label>
+          <input id="secondRunTime" type="time" name="secondRunTime" value="<%= schedule.secondRunTime %>" required
             style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--admin-border); background: var(--admin-surface2); color: var(--admin-text);" />
         </div>
       </div>
 
       <div>
-        <label style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">Keep Last N Auto Backups</label>
-        <input type="number" name="retentionCount" min="2" max="100" value="<%= schedule.retentionCount %>" required
+        <label for="retentionCount" style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">Keep Last N Auto Backups</label>
+        <input id="retentionCount" type="number" name="retentionCount" min="2" max="100" value="<%= schedule.retentionCount %>" required
           style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--admin-border); background: var(--admin-surface2); color: var(--admin-text);" />
       </div>
 
@@ -112,13 +112,13 @@
     </p>
     <form action="/admin/backups/custom" method="POST" style="display: flex; flex-direction: column; gap: 12px;">
       <div>
-        <label style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">Backup Label (optional)</label>
-        <input type="text" name="label" maxlength="80" placeholder="e.g. Before schema migration"
+        <label for="backupLabel" style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">Backup Label (optional)</label>
+        <input id="backupLabel" type="text" name="label" maxlength="80" placeholder="e.g. Before schema migration"
           style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--admin-border); background: var(--admin-surface2); color: var(--admin-text);" />
       </div>
 
-      <div>
-        <div style="font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 6px;">Included Table Groups</div>
+      <fieldset style="border: 0; padding: 0; margin: 0;">
+        <legend style="font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 6px; padding: 0;">Included Table Groups</legend>
         <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px;">
           <% Object.entries(tableGroups).forEach(([key, group]) => { %>
             <label style="display: flex; align-items: center; gap: 6px; font-size: 0.82rem; color: var(--admin-text); cursor: pointer;">
@@ -127,13 +127,15 @@
             </label>
           <% }) %>
         </div>
-      </div>
+      </fieldset>
 
       <div>
-        <label style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">Format</label>
-        <select name="compress" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--admin-border); background: var(--admin-surface2); color: var(--admin-text);">
-          <option value="true" selected>Compressed JSON (.json.gz) — Recommended</option>
-          <option value="false">Plain JSON (.json)</option>
+        <label for="backupFormat" style="display: block; font-size: 0.76rem; color: var(--admin-muted); margin-bottom: 4px;">Format</label>
+        <select id="backupFormat" name="format" style="width: 100%; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--admin-border); background: var(--admin-surface2); color: var(--admin-text);">
+          <option value="json.gz" selected>Compressed JSON (.json.gz) — Recommended</option>
+          <option value="json">Plain JSON (.json)</option>
+          <option value="sql">PostgreSQL SQL (.sql)</option>
+          <option value="sql.gz">Compressed SQL (.sql.gz)</option>
         </select>
       </div>
 
@@ -192,8 +194,8 @@
                   </a>
                 <% } %>
                 <form action="/admin/backups/<%= b.id %>/delete" method="POST" style="display: inline;" onsubmit="return confirm('Delete this backup permanently?');">
-                  <button type="submit" class="adm-btn" style="padding: 5px 10px; font-size: 0.78rem; border: 1px solid rgba(239,68,68,0.35); border-radius: 6px; background: rgba(239,68,68,0.1); color: #ef4444; cursor: pointer;">
-                    <i class="bi bi-trash"></i>
+                  <button type="submit" aria-label="Delete backup <%= b.filename %>" title="Delete backup" class="adm-btn" style="padding: 5px 10px; font-size: 0.78rem; border: 1px solid rgba(239,68,68,0.35); border-radius: 6px; background: rgba(239,68,68,0.1); color: #ef4444; cursor: pointer;">
+                    <i class="bi bi-trash" aria-hidden="true"></i>
                   </button>
                 </form>
               </td>
