@@ -61,10 +61,72 @@ const isValidHHMM = (val) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(val || '').
 
 export const resolveBackupFilePath = (filename) => {
   const safeName = path.basename(String(filename || ''));
-  if (!/^backup-[a-zA-Z0-9_.-]+\.json(\.gz)?$/.test(safeName)) {
+  if (!/^backup-[a-zA-Z0-9_.-]+\.(json|sql)(\.gz)?$/.test(safeName)) {
     return null;
   }
   return path.join(BACKUPS_DIR, safeName);
+};
+
+const MODEL_TO_PG_TABLE = {
+  user: 'User',
+  follow: 'Follow',
+  post: 'Post',
+  category: 'Category',
+  tag: 'Tag',
+  comment: 'Comment',
+  commentLike: 'CommentLike',
+  reaction: 'Reaction',
+  bookmark: 'Bookmark',
+  coffeeTip: 'CoffeeTip',
+  notification: 'Notification',
+  securityLog: 'SecurityLog',
+  blockedIp: 'BlockedIp',
+  visitorLog: 'VisitorLog',
+};
+
+const quoteSqlIdent = (ident) => `"${String(ident).replace(/"/g, '""')}"`;
+
+const formatSqlLiteral = (val) => {
+  if (val === null || val === undefined) return 'NULL';
+  if (typeof val === 'boolean') return val ? 'TRUE' : 'FALSE';
+  if (typeof val === 'number') return Number.isFinite(val) ? String(val) : 'NULL';
+  if (typeof val === 'bigint') return val.toString();
+  if (val instanceof Date) return `'${val.toISOString()}'`;
+  const str = typeof val === 'object' ? JSON.stringify(val) : String(val);
+  return `'${str.replace(/'/g, "''")}'`;
+};
+
+const buildSqlDump = ({ models, data, now, type, label }) => {
+  const lines = [
+    '-- App3 PostgreSQL Data Backup',
+    `-- Generated: ${now.toISOString()}`,
+    `-- Type: ${type}${label ? ` (${label.replace(/[\r\n]+/g, ' ')})` : ''}`,
+    `-- Tables: ${models.join(', ')}`,
+    '',
+    'BEGIN;',
+    '',
+  ];
+
+  for (const model of models) {
+    const tableName = MODEL_TO_PG_TABLE[model] || model;
+    const rows = data[model] || [];
+    lines.push(`-- Table: ${quoteSqlIdent(tableName)} (${rows.length} rows)`);
+    if (rows.length === 0) {
+      lines.push('');
+      continue;
+    }
+
+    const columns = Object.keys(rows[0]);
+    const colList = columns.map(quoteSqlIdent).join(', ');
+    for (const row of rows) {
+      const values = columns.map((col) => formatSqlLiteral(row[col])).join(', ');
+      lines.push(`INSERT INTO ${quoteSqlIdent(tableName)} (${colList}) VALUES (${values}) ON CONFLICT DO NOTHING;`);
+    }
+    lines.push('');
+  }
+
+  lines.push('COMMIT;', '');
+  return lines.join('\n');
 };
 
 export const getOrCreateBackupSchedule = async () => {
@@ -125,6 +187,7 @@ export const createDatabaseBackup = async ({
   label = null,
   tableGroups = ALL_GROUP_KEYS,
   compress = true,
+  format = null,
   createdById = null,
 } = {}) => {
   ensureBackupsDir();
@@ -134,8 +197,15 @@ export const createDatabaseBackup = async ({
   const { models } = resolveModelsFromGroups(tableGroups);
   const now = new Date();
   const suffix = crypto.randomBytes(3).toString('hex');
-  const ext = compress ? 'json.gz' : 'json';
-  const filename = `backup-${formatTimestampForFile(now)}-${normalizedType.toLowerCase()}-${suffix}.${ext}`;
+
+  const allowedFormats = ['json.gz', 'json', 'sql', 'sql.gz'];
+  const resolvedFormat = allowedFormats.includes(format)
+    ? format
+    : (compress ? 'json.gz' : 'json');
+  const isCompressed = resolvedFormat.endsWith('.gz');
+  const isSql = resolvedFormat.startsWith('sql');
+
+  const filename = `backup-${formatTimestampForFile(now)}-${normalizedType.toLowerCase()}-${suffix}.${resolvedFormat}`;
   const filePath = path.join(BACKUPS_DIR, filename);
 
   try {
@@ -150,22 +220,27 @@ export const createDatabaseBackup = async ({
       totalRows += rows.length;
     }
 
-    const payload = {
-      meta: {
-        app: 'app3',
-        version: 1,
-        type: normalizedType,
-        label: cleanLabel,
-        createdAt: now.toISOString(),
-        tables: models,
-        rowCounts,
-        totalRows,
-      },
-      data,
-    };
+    let rawText;
+    if (isSql) {
+      rawText = buildSqlDump({ models, data, now, type: normalizedType, label: cleanLabel });
+    } else {
+      const payload = {
+        meta: {
+          app: 'app3',
+          version: 1,
+          type: normalizedType,
+          label: cleanLabel,
+          createdAt: now.toISOString(),
+          tables: models,
+          rowCounts,
+          totalRows,
+        },
+        data,
+      };
+      rawText = JSON.stringify(payload, (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
+    }
 
-    const jsonString = JSON.stringify(payload, (_k, v) => (typeof v === 'bigint' ? v.toString() : v));
-    const fileBuffer = compress ? zlib.gzipSync(Buffer.from(jsonString, 'utf8')) : Buffer.from(jsonString, 'utf8');
+    const fileBuffer = isCompressed ? zlib.gzipSync(Buffer.from(rawText, 'utf8')) : Buffer.from(rawText, 'utf8');
     fs.writeFileSync(filePath, fileBuffer);
 
     const record = await prisma.databaseBackup.create({
@@ -176,7 +251,7 @@ export const createDatabaseBackup = async ({
         tables: JSON.stringify(models),
         rowCount: totalRows,
         sizeBytes: fileBuffer.length,
-        compressed: Boolean(compress),
+        compressed: isCompressed,
         status: 'SUCCESS',
         createdById,
       },

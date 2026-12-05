@@ -3,6 +3,7 @@ import crypto from "crypto";
 import express from "express";
 import session from "express-session";
 import passport from "./lib/passport.js";
+import PrismaSessionStore from "./lib/prismaSessionStore.js";
 import { getPhoneInfo } from "./lib/phoneHelper.js";
 import prisma from "./lib/prisma.js";
 import path from "path";
@@ -50,11 +51,13 @@ const sessionSecret = process.env.SESSION_SECRET || (() => {
   if (process.env.NODE_ENV === "production") {
     throw new Error("FATAL: SESSION_SECRET environment variable must be set in production.");
   }
-  return crypto.randomBytes(32).toString("hex");
+  // Stable dev secret so "Remember me" cookies remain valid across local server restarts
+  return crypto.createHash("sha256").update(process.env.DATABASE_URL || __dirname).digest("hex");
 })();
 
 app.use(
   session({
+    store: new PrismaSessionStore(),
     secret: sessionSecret,
     resave: false, //not save every request (save when data is modified)
     saveUninitialized: false, //not save session if not modified
@@ -62,7 +65,7 @@ app.use(
       secure: process.env.NODE_ENV === "production",
       httpOnly: true,
       sameSite: "lax", // Protects against Cross-Site Request Forgery (CSRF)
-      maxAge: 1000 * 60 * 60 * 24, // 1 day
+      maxAge: 1000 * 60 * 60 * 24, // 1 day default (30 days when Remember me is checked)
     },
   }),
 );

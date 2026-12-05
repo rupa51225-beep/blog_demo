@@ -158,17 +158,12 @@
           <input type="password" id="password" name="password" class="form-input" placeholder="••••••••" autocomplete="current-password" required aria-required="true" />
         </div>
 
-        <!-- Terms and Content Policy Agreement -->
-        <div class="terms-group" id="loginTermsGroup">
-          <label class="terms-checkbox-label" for="loginTermsCheckbox">
-            <input type="checkbox" id="loginTermsCheckbox" name="terms" value="accepted" class="terms-checkbox" <%= (typeof formData !== 'undefined' && formData && formData.terms) ? 'checked' : '' %> required aria-required="true" />
-            <span class="terms-text">
-              I agree to the <button type="button" class="terms-link-btn" onclick="openTermsModal('terms')">Terms &amp; Content Policy</button> and <button type="button" class="terms-link-btn" onclick="openTermsModal('policy')">Privacy Policy</button> (including prohibited words rules &amp; suspension terms) <span class="required-asterisk" aria-hidden="true">*</span>
-            </span>
+        <div class="form-group" style="display: flex; align-items: center; justify-content: space-between; margin-top: -4px; margin-bottom: 18px;">
+          <label for="rememberMe" style="display: inline-flex; align-items: center; gap: 8px; font-size: 0.875rem; color: var(--text-secondary, #52525b); cursor: pointer; user-select: none;">
+            <input type="checkbox" id="rememberMe" name="rememberMe" value="1" <%= (typeof formData !== 'undefined' && formData && formData.rememberMe) ? 'checked' : '' %> style="width: 16px; height: 16px; accent-color: var(--accent, #16a34a); cursor: pointer;" />
+            <span>Remember me</span>
           </label>
-          <div class="terms-error-msg" id="loginTermsError" role="alert" style="display: none;">
-            <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i> Please accept the Terms and Content Policy to proceed with sign in.
-          </div>
+          <a href="/auth/forget-password" style="font-size: 0.84rem; color: var(--accent, #16a34a); text-decoration: none; font-weight: 500;">Forgot password?</a>
         </div>
 
         <button type="submit" class="btn-submit">Sign In</button>
@@ -208,31 +203,12 @@
     </div>
   </main>
 
-  <%- include('../partials/terms-policy-modal') %>
   <script>
     (function () {
-      const KEY = 'auth_login_draft';
-      const emailEl = document.getElementById('email');
-      const termsEl = document.getElementById('loginTermsCheckbox');
+      try { localStorage.removeItem('auth_login_draft'); } catch (e) {}
       if (new URLSearchParams(window.location.search).get('registered') === '1') {
         try { localStorage.removeItem('auth_register_draft'); } catch (e) {}
       }
-      try {
-        const saved = JSON.parse(localStorage.getItem(KEY) || '{}');
-        if (emailEl && !emailEl.value && saved.email) emailEl.value = saved.email;
-        if (termsEl && !termsEl.checked && saved.terms) termsEl.checked = true;
-      } catch (e) {}
-
-      const saveDraft = () => {
-        try {
-          localStorage.setItem(KEY, JSON.stringify({
-            email: emailEl ? emailEl.value : '',
-            terms: termsEl ? termsEl.checked : false
-          }));
-        } catch (e) {}
-      };
-      if (emailEl) emailEl.addEventListener('input', saveDraft);
-      if (termsEl) termsEl.addEventListener('change', saveDraft);
     })();
   </script>
 </body>

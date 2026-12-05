@@ -262,3 +262,11 @@ model BackupScheduleConfig {
   lastSlotKey    String?
   updatedAt      DateTime  @updatedAt
 }
+
+model Session {
+  sid       String   @id
+  data      String
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
