@@ -1,52 +1,7 @@
 import prisma from "../lib/prisma.js";
 import { publishScheduledPosts } from "../lib/scheduler.js";
 import { enrichPost } from "../lib/postHelper.js";
-import fs from "fs";
-import path from "path";
-import { fileURLToPath } from "url";
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const saveImageIfBase64 = (imageData, prefix = "avatar") => {
-  if (!imageData || typeof imageData !== "string") return null;
-  const trimmed = imageData.trim();
-  if (!trimmed.startsWith("data:image/")) {
-    if (trimmed.startsWith("/uploads/") || /^https?:\/\//i.test(trimmed)) {
-      return trimmed;
-    }
-    return null;
-  }
-
-  try {
-    const matches = trimmed.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
-    if (!matches || matches.length !== 3) return null;
-
-    let ext = matches[1].toLowerCase();
-    if (ext === "jpeg") ext = "jpg";
-    // Disallow SVG or executable formats to prevent Stored XSS
-    if (!["jpg", "png", "webp", "gif"].includes(ext)) {
-      return null;
-    }
-    const base64Data = matches[2];
-    const buffer = Buffer.from(base64Data, "base64");
-
-    const uploadsDir = path.join(__dirname, "../public/uploads");
-    if (!fs.existsSync(uploadsDir)) {
-      fs.mkdirSync(uploadsDir, { recursive: true });
-    }
-
-    const fileName = `${prefix}-${Date.now()}-${Math.floor(Math.random() * 100000)}.${ext}`;
-    const filePath = path.join(uploadsDir, fileName);
-    fs.writeFileSync(filePath, buffer);
-
-    return `/uploads/${fileName}`;
-  } catch (err) {
-    console.error(`Error saving ${prefix}:`, err);
-    return null;
-  }
-};
-const saveAvatarIfBase64 = (data) => saveImageIfBase64(data, "avatar");
+import { saveImageIfBase64, saveAvatarIfBase64 } from "../lib/imageUploadHelper.js";
 
 // GET /profile/:id - View profile
 const showProfile = async (req, res) => {
@@ -282,6 +237,7 @@ const showEditProfile = async (req, res) => {
         username: true,
         avatarUrl: true,
         email: true,
+        phone: true,
         bio: true,
         acceptCoffee: true,
         buyMeACoffeeUrl: true,
@@ -499,6 +455,18 @@ const updateCoffeePreference = async (req, res) => {
     const updatedUser = await prisma.user.update({
       where: { id: userId },
       data: dataToUpdate,
+      select: {
+        id: true,
+        username: true,
+        acceptCoffee: true,
+        kbzAccountName: true,
+        kbzPhone: true,
+        waveAccountName: true,
+        wavePhone: true,
+        ayaAccountName: true,
+        ayaPhone: true,
+        otherPayments: true,
+      },
     });
 
     if (req.xhr || req.headers.accept?.includes("application/json")) {

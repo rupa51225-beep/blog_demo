@@ -1,49 +1,24 @@
 import bcrypt from "bcryptjs";
 import prisma from "../lib/prisma.js";
 import { validateAndFormatPhone } from "../lib/phoneHelper.js";
-import fs from "fs";
-import path from "path";
 import crypto from "crypto";
-import { fileURLToPath } from "url";
 import { z } from "zod";
 import { checkLoginRateLimit, recordFailedLogin, resetLoginAttempts, getClientIp } from "../middleware/securityMiddleware.js";
 import { logSecurityEvent } from "../services/securityService.js";
-import { formatBanDuration } from "../lib/contentFilter.js";
+import { formatBanDuration, resolveUserBanStatus } from "../lib/contentFilter.js";
+import { saveAvatarIfBase64 } from "../lib/imageUploadHelper.js";
 
 // Secure memory store for password reset tokens: Map<token, { email: string, expiresAt: number }>
 const passwordResetTokens = new Map();
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const saveAvatarIfBase64 = (avatarData) => {
-  if (!avatarData || typeof avatarData !== "string") return null;
-  const trimmed = avatarData.trim();
-  if (!trimmed.startsWith("data:image/")) {
-    if (trimmed.startsWith("/uploads/") || /^https?:\/\//i.test(trimmed)) {
-      return trimmed;
+export const isSafeReturnTo = (val) => {
+    if (!val || typeof val !== "string") return false;
+    if (!/^\/(?!\/|\\)/.test(val)) return false;
+    try {
+        return new URL(val, "http://localhost").origin === "http://localhost";
+    } catch {
+        return false;
     }
-    return null;
-  }
-  try {
-    const matches = trimmed.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
-    if (!matches) return null;
-    let ext = matches[1].toLowerCase();
-    if (ext === "jpeg") ext = "jpg";
-    // Disallow SVG or executable formats to prevent Stored XSS
-    if (!["jpg", "png", "webp", "gif"].includes(ext)) {
-      return null;
-    }
-    const buffer = Buffer.from(matches[2], "base64");
-    const uploadsDir = path.join(__dirname, "../public/uploads");
-    if (!fs.existsSync(uploadsDir)) fs.mkdirSync(uploadsDir, { recursive: true });
-    const fileName = `avatar-${Date.now()}-${Math.floor(Math.random() * 100000)}.${ext}`;
-    fs.writeFileSync(path.join(uploadsDir, fileName), buffer);
-    return `/uploads/${fileName}`;
-  } catch (err) {
-    console.error("Error saving avatar:", err);
-    return null;
-  }
 };
 
 // GET /auth/register - Show registration page
@@ -53,7 +28,7 @@ const showRegister = (req, res) => {
 // get login
 const showLogin = (req, res) => {
     const returnTo = req.query.returnTo || "";
-    if (returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")) {
+    if (isSafeReturnTo(returnTo)) {
         req.session.returnTo = returnTo;
     }
     res.render("auth/login", {
@@ -196,36 +171,27 @@ const login = async (req, res) => {
             return res.render('auth/login', { message: "Account not found with provided credentials", returnTo, formData });
         }
 
-        if (user.isBanned) {
-            // Check if ban has expired
-            if (user.bannedUntil && new Date() >= new Date(user.bannedUntil)) {
-                await prisma.user.update({
-                    where: { id: user.id },
-                    data: { isBanned: false, bannedUntil: null, banReason: null }
-                });
-                user.isBanned = false;
-            } else {
-                await logSecurityEvent({
-                    eventType: 'Suspicious Login',
-                    actionTaken: 'Banned Account Blocked',
-                    sourceIp: clientIp,
-                    targetUser: user.username,
-                    path: '/auth/login',
-                    severity: 'High',
-                    details: `Banned user (${user.username}) attempted login while under suspension`,
-                });
-                const untilStr = formatBanDuration(user.bannedUntil);
-                const reasonStr = user.banReason ? ` Reason: ${user.banReason}` : "";
-                const banMsg = `Your account is suspended until ${untilStr}.${reasonStr}`;
-                if (wantsJson) {
-                    return res.status(403).json({ success: false, message: banMsg });
-                }
-                return res.render('auth/login', {
-                    message: banMsg,
-                    returnTo,
-                    formData
-                });
+        if (await resolveUserBanStatus(prisma, user)) {
+            await logSecurityEvent({
+                eventType: 'Suspicious Login',
+                actionTaken: 'Banned Account Blocked',
+                sourceIp: clientIp,
+                targetUser: user.username,
+                path: '/auth/login',
+                severity: 'High',
+                details: `Banned user (${user.username}) attempted login while under suspension`,
+            });
+            const untilStr = formatBanDuration(user.bannedUntil);
+            const reasonStr = user.banReason ? ` Reason: ${user.banReason}` : "";
+            const banMsg = `Your account is suspended until ${untilStr}.${reasonStr}`;
+            if (wantsJson) {
+                return res.status(403).json({ success: false, message: banMsg });
             }
+            return res.render('auth/login', {
+                message: banMsg,
+                returnTo,
+                formData
+            });
         }
 
         if (user && (await bcrypt.compare(password, user.password))) {
@@ -266,7 +232,7 @@ const login = async (req, res) => {
                         });
                     }
 
-                    if (returnTo && returnTo.startsWith('/') && !returnTo.startsWith('//')) {
+                    if (isSafeReturnTo(returnTo)) {
                         return res.redirect(returnTo);
                     }
                     // Redirect admins straight to the dashboard
@@ -322,9 +288,15 @@ const forgetPassword = async (req, res) => {
 
     const user = await prisma.user.findUnique({ where: { email: cleanEmail } });
     if (user) {
+        // Prune expired tokens to prevent unbounded memory growth
+        const now = Date.now();
+        for (const [k, v] of passwordResetTokens.entries()) {
+            if (now > v.expiresAt) passwordResetTokens.delete(k);
+        }
+
         // Generate secure 32-byte cryptographic token
         const resetToken = crypto.randomBytes(32).toString("hex");
-        const expiresAt = Date.now() + 15 * 60 * 1000; // 15-minute expiry
+        const expiresAt = now + 15 * 60 * 1000; // 15-minute expiry
         passwordResetTokens.set(resetToken, { email: user.email, expiresAt });
 
         await logSecurityEvent({
@@ -476,6 +448,14 @@ const changePassword = async (req, res) => {
         details: "User password updated securely.",
     });
 
+    if (isSelfService && req.session) {
+        return req.session.destroy((err) => {
+            if (err) console.error("Session destroy error after password change:", err);
+            res.clearCookie("connect.sid");
+            return res.redirect("/auth/login");
+        });
+    }
+
     res.redirect("/auth/login");
 };
 
@@ -494,7 +474,7 @@ const oauthCallback = (req, res) => {
     req.session.role     = user.role;
     req.session.status   = true;
     req.session.save(() => {
-      if (returnTo && returnTo.startsWith("/") && !returnTo.startsWith("//")) {
+      if (isSafeReturnTo(returnTo)) {
         return res.redirect(returnTo);
       }
       if (user.role === "ADMIN") return res.redirect("/admin");

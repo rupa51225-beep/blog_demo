@@ -42,3 +42,6 @@ jobs:
 
       - name: Syntax check entrypoint
         run: node --check app.js
+
+      - name: Run unit tests
+        run: npm test

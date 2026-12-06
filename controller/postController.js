@@ -1,6 +1,6 @@
 import prisma from "../lib/prisma.js";
 import { publishScheduledPosts } from "../lib/scheduler.js";
-import { scanPost, calculateBanDurationMonths, getBanExpiryDate, formatBanDuration } from "../lib/contentFilter.js";
+import { scanPost, calculateBanDurationMonths, getBanExpiryDate, formatBanDuration, resolveUserBanStatus } from "../lib/contentFilter.js";
 import fs from "fs";
 import path from "path";
 import crypto from "crypto";
@@ -8,6 +8,14 @@ import { fileURLToPath } from "url";
 import sanitizeHtml from "sanitize-html";
 import Tesseract from "tesseract.js";
 import { createNotification, notifyFollowersOfPost, notifyAdmins } from "../services/notificationService.js";
+import { saveImageIfBase64 } from "../lib/imageUploadHelper.js";
+import { enrichPost } from "../lib/postHelper.js";
+
+const parsePositiveInt = (val) => {
+    if (val === undefined || val === null || val === "") return null;
+    const n = Number(val);
+    return Number.isInteger(n) && n > 0 ? n : null;
+};
 
 const cleanPostHtml = (dirtyHtml) => {
     if (!dirtyHtml || typeof dirtyHtml !== "string") return "";
@@ -134,105 +142,6 @@ const verifyDigitsWithOCR = async (imageBuffer, digits) => {
         // Fallback gracefully if OCR engine encounters a system error
         return { matched: true, warning: err.message };
     }
-};
-
-const saveImageIfBase64 = (imageData) => {
-    if (!imageData || typeof imageData !== "string") return null;
-    const trimmed = imageData.trim();
-    if (!trimmed.startsWith("data:image/")) {
-        if (trimmed.startsWith("/uploads/") || /^https?:\/\//i.test(trimmed)) {
-            return trimmed;
-        }
-        return null;
-    }
-
-    try {
-        const matches = trimmed.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
-        if (!matches || matches.length !== 3) return null;
-
-        let ext = matches[1].toLowerCase();
-        if (ext === "jpeg") ext = "jpg";
-        // Disallow SVG or executable formats to prevent Stored XSS
-        if (!["jpg", "png", "webp", "gif"].includes(ext)) {
-            return null;
-        }
-        const base64Data = matches[2];
-        const buffer = Buffer.from(base64Data, "base64");
-
-        const uploadsDir = path.join(__dirname, "../public/uploads");
-        if (!fs.existsSync(uploadsDir)) {
-            fs.mkdirSync(uploadsDir, { recursive: true });
-        }
-
-        const fileName = `post-${Date.now()}-${Math.floor(Math.random() * 100000)}.${ext}`;
-        const filePath = path.join(uploadsDir, fileName);
-        fs.writeFileSync(filePath, buffer);
-
-        return `/uploads/${fileName}`;
-    } catch (err) {
-        console.error("Error saving base64 image:", err);
-        return null;
-    }
-};
-
-const enrichPost = (post, currentUserId = null, bookmarkedPostIds = null) => {
-    if (!post) return post;
-
-    // 1. Coffees / Tips
-    const coffeeTips = post.coffeeTips || [];
-    const totalCoffees = coffeeTips.length;
-    const hasGivenCoffee = currentUserId
-        ? coffeeTips.some((t) => t.senderId === currentUserId)
-        : false;
-
-    // 2. Reactions
-    const reactions = post.reactions || [];
-    let clapCount = 0;
-    let repostCount = 0;
-    let isClapped = false;
-    let isReposted = false;
-
-    reactions.forEach((r) => {
-        if (r.type === 'LIKE') {
-            clapCount += (r.count || 1);
-            if (currentUserId && r.authorId === currentUserId) {
-                isClapped = true;
-            }
-        } else if (r.type === 'REPOST') {
-            repostCount += 1;
-            if (currentUserId && r.authorId === currentUserId) {
-                isReposted = true;
-            }
-        }
-    });
-
-    // 3. Comments count
-    const commentCount = (post._count && typeof post._count.comments !== 'undefined')
-        ? post._count.comments
-        : ((post.comments && Array.isArray(post.comments)) ? post.comments.length : 0);
-
-    // 4. Bookmark status
-    const isBookmarked = bookmarkedPostIds
-        ? bookmarkedPostIds.has(post.id)
-        : (typeof post.isBookmarked !== 'undefined' ? post.isBookmarked : false);
-
-    // 5. Reading time
-    const readingTime = post.content
-        ? Math.max(1, Math.ceil(post.content.trim().split(/\s+/).length / 200))
-        : 1;
-
-    return {
-        ...post,
-        totalCoffees,
-        hasGivenCoffee,
-        clapCount,
-        repostCount,
-        commentCount,
-        isClapped,
-        isReposted,
-        isBookmarked,
-        readingTime,
-    };
 };
 
 const listPost = async (req, res) => {
@@ -502,119 +411,126 @@ const resolveTags = async (tagsInput) => {
 
 
 const createPost = async (req, res) => {
-    const { title, content, categoryId, featureImage, tags, scheduledAt, scheduledAtIso, publishMode } = req.body;
-    const authorId = req.session.userId;
-    if (!authorId) {
-        return res.redirect("/auth/login");
-    }
+    try {
+        const { title, content, categoryId, featureImage, tags, scheduledAt, scheduledAtIso, publishMode } = req.body;
+        const authorId = req.session.userId;
+        if (!authorId) {
+            return res.redirect("/auth/login");
+        }
 
-    // Check if user is currently banned
-    const author = await prisma.user.findUnique({
-        where: { id: authorId },
-        select: { id: true, isBanned: true, bannedUntil: true, banReason: true, strikeCount: true }
-    });
+        const cleanTitle = typeof title === "string" ? title.trim() : "";
+        const cleanContent = typeof content === "string" ? content.trim() : "";
+        if (!cleanTitle || !cleanContent) {
+            return res.status(400).send("Title and content are required.");
+        }
 
-    if (author && author.isBanned) {
-        // Auto-unban if ban has expired
-        if (author.bannedUntil && new Date() >= new Date(author.bannedUntil)) {
-            await prisma.user.update({
-                where: { id: authorId },
-                data: { isBanned: false, bannedUntil: null, banReason: null }
-            });
-            author.isBanned = false;
-        } else {
+        const parsedCategoryId = categoryId ? parsePositiveInt(categoryId) : null;
+        if (categoryId && parsedCategoryId === null) {
+            return res.status(400).send("Invalid category ID.");
+        }
+
+        // Check if user is currently banned
+        const author = await prisma.user.findUnique({
+            where: { id: authorId },
+            select: { id: true, isBanned: true, bannedUntil: true, banReason: true, strikeCount: true }
+        });
+
+        if (await resolveUserBanStatus(prisma, author)) {
             const untilStr = formatBanDuration(author.bannedUntil);
             return res.status(403).render("auth/login", {
                 message: `Your account is suspended until ${untilStr}. Publishing new posts is restricted during this ban.`
             });
         }
-    }
 
-    let imageVal = featureImage;
-    if (Array.isArray(imageVal)) {
-        imageVal = imageVal.find(img => img && typeof img === 'string' && img.trim() !== '') || null;
-    }
-
-    const savedImagePath = saveImageIfBase64(imageVal);
-    const tagConnect = await resolveTags(tags);
-
-    // Determine status and scheduled time
-    let status = 'PUBLISHED';
-    let scheduledAtDate = null;
-    let initialCreatedAt = new Date();
-
-    const rawScheduledAt = (scheduledAtIso && scheduledAtIso.trim() !== '') ? scheduledAtIso : scheduledAt;
-    if (publishMode === 'schedule' && rawScheduledAt && rawScheduledAt.trim() !== '') {
-        const parsed = new Date(rawScheduledAt.trim().includes(' ') ? rawScheduledAt.trim().replace(' ', 'T') : rawScheduledAt);
-        if (!isNaN(parsed.getTime())) {
-            scheduledAtDate = parsed;
-            status = 'SCHEDULED';
-            initialCreatedAt = parsed;
+        let imageVal = featureImage;
+        if (Array.isArray(imageVal)) {
+            imageVal = imageVal.find(img => img && typeof img === 'string' && img.trim() !== '') || null;
         }
-    }
 
-    // ── Content Policy Check for Prohibited Words ──────────────────────────────
-    const scanResult = scanPost({ title, content, tags });
-    let isFlagged = false;
-    let flagReason = null;
-    let redirectNotice = "";
+        const savedImagePath = saveImageIfBase64(imageVal, "post");
+        const tagConnect = await resolveTags(tags);
 
-    if (scanResult.hasViolation) {
-        isFlagged = true;
-        flagReason = `Contains prohibited words: ${scanResult.matchedWords.join(", ")}`;
-        // If prohibited words are used: Post is NOT shown publicly, only the person can see it!
-        status = 'DRAFT';
+        // Determine status and scheduled time
+        let status = 'PUBLISHED';
+        let scheduledAtDate = null;
+        let initialCreatedAt = new Date();
 
-        // Ban user for 1 month (1st strike) or 3 months (repeat strike)
-        const currentStrikes = author?.strikeCount || 0;
-        const newStrikes = currentStrikes + 1;
-        const banMonths = calculateBanDurationMonths(currentStrikes);
-        const bannedUntil = getBanExpiryDate(banMonths);
-        const banReason = `Used prohibited words in post (${scanResult.matchedWords.join(", ")}). Banned for ${banMonths} month(s).`;
+        const rawScheduledAt = (scheduledAtIso && scheduledAtIso.trim() !== '') ? scheduledAtIso : scheduledAt;
+        if (publishMode === 'schedule' && rawScheduledAt && rawScheduledAt.trim() !== '') {
+            const parsed = new Date(rawScheduledAt.trim().includes(' ') ? rawScheduledAt.trim().replace(' ', 'T') : rawScheduledAt);
+            if (!isNaN(parsed.getTime())) {
+                scheduledAtDate = parsed;
+                status = 'SCHEDULED';
+                initialCreatedAt = parsed;
+            }
+        }
 
-        await prisma.user.update({
-            where: { id: authorId },
+        // ── Content Policy Check for Prohibited Words ──────────────────────────────
+        const scanResult = scanPost({ title: cleanTitle, content: cleanContent, tags });
+        let isFlagged = false;
+        let flagReason = null;
+        let redirectNotice = "";
+
+        if (scanResult.hasViolation) {
+            isFlagged = true;
+            flagReason = `Contains prohibited words: ${scanResult.matchedWords.join(", ")}`;
+            // If prohibited words are used: Post is NOT shown publicly, only the person can see it!
+            status = 'DRAFT';
+
+            // Ban user for 1 month (1st strike) or 3 months (repeat strike)
+            const currentStrikes = author?.strikeCount || 0;
+            const newStrikes = currentStrikes + 1;
+            const banMonths = calculateBanDurationMonths(currentStrikes);
+            const bannedUntil = getBanExpiryDate(banMonths);
+            const banReason = `Used prohibited words in post (${scanResult.matchedWords.join(", ")}). Banned for ${banMonths} month(s).`;
+
+            await prisma.user.update({
+                where: { id: authorId },
+                data: {
+                    isBanned: true,
+                    bannedUntil,
+                    banReason,
+                    strikeCount: newStrikes
+                }
+            });
+
+            redirectNotice = `?violation=prohibited_words&months=${banMonths}&words=${encodeURIComponent(scanResult.matchedWords.join(", "))}`;
+        }
+
+        const post = await prisma.post.create({
             data: {
-                isBanned: true,
-                bannedUntil,
-                banReason,
-                strikeCount: newStrikes
+                title: cleanTitle,
+                content: cleanPostHtml(cleanContent),
+                authorId,
+                categoryId: parsedCategoryId,
+                featureImage: savedImagePath || null,
+                status,
+                scheduledAt: scheduledAtDate,
+                createdAt: initialCreatedAt,
+                isFlagged,
+                flagReason,
+                ...(tagConnect.length > 0 ? { tags: { connect: tagConnect } } : {})
+            },
+            include: {
+                author: { select: { username: true } }
             }
         });
 
-        redirectNotice = `?violation=prohibited_words&months=${banMonths}&words=${encodeURIComponent(scanResult.matchedWords.join(", "))}`;
-    }
-
-    const post = await prisma.post.create({
-        data: {
-            title,
-            content: cleanPostHtml(content),
-            authorId,
-            categoryId: categoryId ? parseInt(categoryId) : null,
-            featureImage: savedImagePath || null,
-            status,
-            scheduledAt: scheduledAtDate,
-            createdAt: initialCreatedAt,
-            isFlagged,
-            flagReason,
-            ...(tagConnect.length > 0 ? { tags: { connect: tagConnect } } : {})
-        },
-        include: {
-            author: { select: { username: true } }
+        if (post.status === "PUBLISHED" && !post.isFlagged) {
+            await notifyFollowersOfPost({
+                authorId,
+                authorName: post.author?.username || req.session.username || "An author",
+                postId: post.id,
+                postTitle: post.title
+            });
         }
-    });
 
-    if (post.status === "PUBLISHED" && !post.isFlagged) {
-        await notifyFollowersOfPost({
-            authorId,
-            authorName: post.author?.username || req.session.username || "An author",
-            postId: post.id,
-            postTitle: post.title
-        });
+        res.redirect("/profile/" + authorId + redirectNotice);
+    } catch (err) {
+        console.error("createPost error:", err);
+        return res.status(500).send("Failed to create post.");
     }
-
-    res.redirect("/profile/" + authorId + redirectNotice);
-}
+};
 
 // post deatils
 const showPost = async (req, res) => {
@@ -818,110 +734,128 @@ const showPost = async (req, res) => {
     });
 }
 const showEditForm = async (req, res) => {
-    const post = await prisma.post.findUnique({
-        where: { id: parseInt(req.params.id) },
-        include: { tags: true, category: true }
-    });
-    if (!post) {
-        return res.status(404).send("Post not found");
+    try {
+        const postId = parsePositiveInt(req.params.id);
+        if (!postId) {
+            return res.status(404).send("Post not found");
+        }
+        const post = await prisma.post.findUnique({
+            where: { id: postId },
+            include: { tags: true, category: true }
+        });
+        if (!post) {
+            return res.status(404).send("Post not found");
+        }
+        if (post.authorId !== req.session.userId) {
+            return res.status(403).send("You are not authorized to edit this post");
+        }
+        const categories = await prisma.category.findMany({ orderBy: { name: 'asc' } });
+        const tags = await prisma.tag.findMany({ orderBy: { name: 'asc' } });
+        res.render("posts/edit", { post, categories, tags });
+    } catch (err) {
+        console.error("showEditForm error:", err);
+        return res.status(500).send("Failed to load edit form.");
     }
-    if (post.authorId !== req.session.userId) {
-        return res.status(403).send("You are not authorized to edit this post");
-    }
-    const categories = await prisma.category.findMany({ orderBy: { name: 'asc' } });
-    const tags = await prisma.tag.findMany({ orderBy: { name: 'asc' } });
-    res.render("posts/edit", { post, categories, tags });
-}
+};
 
 
 const updatePost = async (req, res) => {
-    const { title, content, categoryId, featureImage, tags } = req.body;
-    const postId = parseInt(req.params.id);
+    try {
+        const { title, content, categoryId, featureImage, tags } = req.body;
+        const postId = parsePositiveInt(req.params.id);
+        if (!postId) return res.status(404).send("Post not found");
 
-    const post = await prisma.post.findUnique({ where: { id: postId } });
-    if (!post) return res.status(404).send("Post not found");
-    if (post.authorId !== req.session.userId) {
-        return res.status(403).send("You are not authorized to edit this post");
-    }
+        const post = await prisma.post.findUnique({ where: { id: postId } });
+        if (!post) return res.status(404).send("Post not found");
+        if (post.authorId !== req.session.userId) {
+            return res.status(403).send("You are not authorized to edit this post");
+        }
 
-    // Check if user is currently banned
-    const author = await prisma.user.findUnique({
-        where: { id: req.session.userId },
-        select: { id: true, isBanned: true, bannedUntil: true, banReason: true, strikeCount: true }
-    });
+        const cleanTitle = typeof title === "string" ? title.trim() : "";
+        const cleanContent = typeof content === "string" ? content.trim() : "";
+        if (!cleanTitle || !cleanContent) {
+            return res.status(400).send("Title and content are required.");
+        }
 
-    if (author && author.isBanned) {
-        if (author.bannedUntil && new Date() >= new Date(author.bannedUntil)) {
-            await prisma.user.update({
-                where: { id: author.id },
-                data: { isBanned: false, bannedUntil: null, banReason: null }
-            });
-            author.isBanned = false;
-        } else {
+        const parsedCategoryId = categoryId ? parsePositiveInt(categoryId) : null;
+        if (categoryId && parsedCategoryId === null) {
+            return res.status(400).send("Invalid category ID.");
+        }
+
+        // Check if user is currently banned
+        const author = await prisma.user.findUnique({
+            where: { id: req.session.userId },
+            select: { id: true, isBanned: true, bannedUntil: true, banReason: true, strikeCount: true }
+        });
+
+        if (await resolveUserBanStatus(prisma, author)) {
             const untilStr = formatBanDuration(author.bannedUntil);
             return res.status(403).send(`Your account is currently suspended until ${untilStr}. Editing posts is disabled.`);
         }
-    }
 
-    let imageVal = featureImage;
-    if (Array.isArray(imageVal)) {
-        imageVal = imageVal.find(img => img && typeof img === 'string' && img.trim() !== '') || null;
-    }
+        let imageVal = featureImage;
+        if (Array.isArray(imageVal)) {
+            imageVal = imageVal.find(img => img && typeof img === 'string' && img.trim() !== '') || null;
+        }
 
-    const savedImagePath = saveImageIfBase64(imageVal);
-    const tagConnect = await resolveTags(tags);
+        const savedImagePath = saveImageIfBase64(imageVal, "post");
+        const tagConnect = await resolveTags(tags);
 
-    // ── Content Policy Check for Prohibited Words on Update ───────────────────
-    const scanResult = scanPost({ title, content, tags });
-    let isFlagged = post.isFlagged;
-    let flagReason = post.flagReason;
-    let status = post.status;
-    let redirectNotice = "";
+        // ── Content Policy Check for Prohibited Words on Update ───────────────────
+        const scanResult = scanPost({ title: cleanTitle, content: cleanContent, tags });
+        let isFlagged = post.isFlagged;
+        let flagReason = post.flagReason;
+        let status = post.status;
+        let redirectNotice = "";
 
-    if (scanResult.hasViolation) {
-        isFlagged = true;
-        flagReason = `Contains prohibited words: ${scanResult.matchedWords.join(", ")}`;
-        // Post is NOT shown publicly, only author can see it
-        status = 'DRAFT';
+        if (scanResult.hasViolation) {
+            isFlagged = true;
+            flagReason = `Contains prohibited words: ${scanResult.matchedWords.join(", ")}`;
+            // Post is NOT shown publicly, only author can see it
+            status = 'DRAFT';
 
-        // Ban author for 1 month or 3 months
-        const currentStrikes = author?.strikeCount || 0;
-        const newStrikes = currentStrikes + 1;
-        const banMonths = calculateBanDurationMonths(currentStrikes);
-        const bannedUntil = getBanExpiryDate(banMonths);
-        const banReason = `Used prohibited words in post update (${scanResult.matchedWords.join(", ")}). Banned for ${banMonths} month(s).`;
+            // Ban author for 1 month or 3 months
+            const currentStrikes = author?.strikeCount || 0;
+            const newStrikes = currentStrikes + 1;
+            const banMonths = calculateBanDurationMonths(currentStrikes);
+            const bannedUntil = getBanExpiryDate(banMonths);
+            const banReason = `Used prohibited words in post update (${scanResult.matchedWords.join(", ")}). Banned for ${banMonths} month(s).`;
 
-        await prisma.user.update({
-            where: { id: author.id },
+            await prisma.user.update({
+                where: { id: author.id },
+                data: {
+                    isBanned: true,
+                    bannedUntil,
+                    banReason,
+                    strikeCount: newStrikes
+                }
+            });
+
+            redirectNotice = `?violation=prohibited_words&months=${banMonths}&words=${encodeURIComponent(scanResult.matchedWords.join(", "))}`;
+        }
+
+        await prisma.post.update({
+            where: { id: postId },
             data: {
-                isBanned: true,
-                bannedUntil,
-                banReason,
-                strikeCount: newStrikes
+                title: cleanTitle,
+                content: cleanPostHtml(cleanContent),
+                categoryId: parsedCategoryId,
+                featureImage: savedImagePath || null,
+                status,
+                isFlagged,
+                flagReason,
+                tags: {
+                    set: tagConnect,
+                }
             }
         });
 
-        redirectNotice = `?violation=prohibited_words&months=${banMonths}&words=${encodeURIComponent(scanResult.matchedWords.join(", "))}`;
+        res.redirect('/profile/' + req.session.userId + redirectNotice);
+    } catch (err) {
+        console.error("updatePost error:", err);
+        return res.status(500).send("Failed to update post.");
     }
-
-    await prisma.post.update({
-        where: { id: postId },
-        data: {
-            title,
-            content: cleanPostHtml(content),
-            categoryId: categoryId ? parseInt(categoryId) : null,
-            featureImage: savedImagePath || null,
-            status,
-            isFlagged,
-            flagReason,
-            tags: {
-                set: tagConnect,
-            }
-        }
-    });
-
-    res.redirect('/profile/' + req.session.userId + redirectNotice);
-}
+};
 
 // ── Toggle follow ─────────────────────────────────────────────────────────
 const toggleFollow = async (req, res) => {
@@ -1147,34 +1081,64 @@ const toggleBookmark = async (req, res) => {
 
 // ── Comments ──────────────────────────────────────────────────────────────
 const createComment = async (req, res) => {
-    const postId = parseInt(req.params.id);
-    const currentUserId = req.session.userId;
-    const content = (req.body.content || "").trim();
-    const parentId = req.body.parentId ? parseInt(req.body.parentId) : null;
+    try {
+        const postId = parsePositiveInt(req.params.id);
+        const currentUserId = req.session.userId;
+        const content = typeof req.body.content === "string" ? req.body.content.trim() : "";
+        const parentId = req.body.parentId ? parsePositiveInt(req.body.parentId) : null;
 
-    if (!currentUserId) {
-        return res.redirect("/auth/login");
-    }
+        if (!currentUserId) {
+            return res.redirect("/auth/login");
+        }
+        if (!postId) {
+            return res.status(404).send("Post not found");
+        }
+        if (req.body.parentId && !parentId) {
+            return res.status(400).send("Invalid parent comment ID");
+        }
 
-    if (!content) {
-        return res.redirect("/posts/" + postId + "#comments");
-    }
-
-    const createdComment = await prisma.comment.create({
-        data: { content, postId, authorId: currentUserId, parentId },
-        include: {
-            author: { select: { username: true } },
-            post: { select: { id: true, title: true, authorId: true } },
-        },
-    });
-
-    const actorName = createdComment.author?.username || req.session.username || "Someone";
-    let parentAuthorId = null;
-    if (parentId) {
-        const parentComment = await prisma.comment.findUnique({
-            where: { id: parentId },
-            select: { authorId: true },
+        const commenter = await prisma.user.findUnique({
+            where: { id: currentUserId },
+            select: { id: true, isBanned: true, bannedUntil: true, banReason: true },
         });
+        if (await resolveUserBanStatus(prisma, commenter)) {
+            const untilStr = formatBanDuration(commenter.bannedUntil);
+            return res.status(403).send(`Your account is suspended until ${untilStr}. Commenting is disabled.`);
+        }
+
+        if (!content) {
+            return res.redirect("/posts/" + postId + "#comments");
+        }
+
+        const postExists = await prisma.post.findUnique({
+            where: { id: postId },
+            select: { id: true },
+        });
+        if (!postExists) {
+            return res.status(404).send("Post not found");
+        }
+
+        let parentComment = null;
+        if (parentId) {
+            parentComment = await prisma.comment.findUnique({
+                where: { id: parentId },
+                select: { id: true, authorId: true, postId: true },
+            });
+            if (!parentComment || parentComment.postId !== postId) {
+                return res.status(400).send("Invalid parent comment");
+            }
+        }
+
+        const createdComment = await prisma.comment.create({
+            data: { content, postId, authorId: currentUserId, parentId },
+            include: {
+                author: { select: { username: true } },
+                post: { select: { id: true, title: true, authorId: true } },
+            },
+        });
+
+        const actorName = createdComment.author?.username || req.session.username || "Someone";
+        let parentAuthorId = null;
         if (parentComment) {
             parentAuthorId = parentComment.authorId;
             await createNotification({
@@ -1187,67 +1151,86 @@ const createComment = async (req, res) => {
                 postId,
             });
         }
-    }
 
-    if (createdComment.post && createdComment.post.authorId !== parentAuthorId) {
-        await createNotification({
-            userId: createdComment.post.authorId,
-            actorId: currentUserId,
-            type: "COMMENT",
-            title: "New comment on your story",
-            message: `${actorName} commented on "${createdComment.post.title}"`,
-            link: `/posts/${postId}#comments`,
-            postId,
-        });
-    }
+        if (createdComment.post && createdComment.post.authorId !== parentAuthorId) {
+            await createNotification({
+                userId: createdComment.post.authorId,
+                actorId: currentUserId,
+                type: "COMMENT",
+                title: "New comment on your story",
+                message: `${actorName} commented on "${createdComment.post.title}"`,
+                link: `/posts/${postId}#comments`,
+                postId,
+            });
+        }
 
-    res.redirect("/posts/" + postId + "#comments");
+        res.redirect("/posts/" + postId + "#comments");
+    } catch (err) {
+        console.error("createComment error:", err);
+        return res.status(500).send("Failed to post comment.");
+    }
 };
 
 const updateComment = async (req, res) => {
-    const commentId = parseInt(req.params.commentId);
-    const currentUserId = req.session.userId;
-    const content = (req.body.content || "").trim();
+    try {
+        const commentId = parsePositiveInt(req.params.commentId);
+        const currentUserId = req.session.userId;
+        const content = typeof req.body.content === "string" ? req.body.content.trim() : "";
 
-    if (!currentUserId) {
-        return res.redirect("/auth/login");
-    }
+        if (!currentUserId) {
+            return res.redirect("/auth/login");
+        }
+        if (!commentId) {
+            return res.status(404).send("Comment not found");
+        }
 
-    const comment = await prisma.comment.findUnique({
-        where: { id: commentId },
-    });
-    if (!comment) return res.redirect("back");
-    if (comment.authorId !== currentUserId) {
-        return res.status(403).send("You are not authorized to edit this comment");
-    }
-
-    if (content) {
-        await prisma.comment.update({
+        const comment = await prisma.comment.findUnique({
             where: { id: commentId },
-            data: { content },
         });
-    }
+        if (!comment) return res.redirect(req.get("Referrer") || "/articles");
+        if (comment.authorId !== currentUserId) {
+            return res.status(403).send("You are not authorized to edit this comment");
+        }
 
-    res.redirect("/posts/" + comment.postId + "#comment-" + commentId);
+        if (content) {
+            await prisma.comment.update({
+                where: { id: commentId },
+                data: { content },
+            });
+        }
+
+        res.redirect("/posts/" + comment.postId + "#comment-" + commentId);
+    } catch (err) {
+        console.error("updateComment error:", err);
+        return res.status(500).send("Failed to update comment.");
+    }
 };
 
 const deleteComment = async (req, res) => {
-    const commentId = parseInt(req.params.commentId);
-    const currentUserId = req.session.userId;
+    try {
+        const commentId = parsePositiveInt(req.params.commentId);
+        const currentUserId = req.session.userId;
 
-    if (!currentUserId) {
-        return res.redirect("/auth/login");
-    }
+        if (!currentUserId) {
+            return res.redirect("/auth/login");
+        }
+        if (!commentId) {
+            return res.status(404).send("Comment not found");
+        }
 
-    const comment = await prisma.comment.findUnique({
-        where: { id: commentId },
-    });
-    if (!comment) return res.redirect("back");
-    if (comment.authorId !== currentUserId) {
-        return res.status(403).send("You are not authorized to delete this comment");
+        const comment = await prisma.comment.findUnique({
+            where: { id: commentId },
+        });
+        if (!comment) return res.redirect(req.get("Referrer") || "/articles");
+        if (comment.authorId !== currentUserId) {
+            return res.status(403).send("You are not authorized to delete this comment");
+        }
+        await prisma.comment.delete({ where: { id: comment.id } });
+        res.redirect("/posts/" + comment.postId + "#comments");
+    } catch (err) {
+        console.error("deleteComment error:", err);
+        return res.status(500).send("Failed to delete comment.");
     }
-    await prisma.comment.delete({ where: { id: comment.id } });
-    res.redirect("/posts/" + comment.postId + "#comments");
 };
 
 const toggleCommentLike = async (req, res) => {
@@ -1305,7 +1288,10 @@ const toggleCommentLike = async (req, res) => {
 
 const deletePost = async (req, res) => {
     try {
-        const postId = parseInt(req.params.id);
+        const postId = parsePositiveInt(req.params.id);
+        if (!postId) {
+            return res.status(404).send("Post not found");
+        }
         const post = await prisma.post.findUnique({
             where: { id: postId }
         });
@@ -1395,7 +1381,13 @@ const giveCoffeeTip = async (req, res) => {
             ? awardType.toUpperCase()
             : "COFFEE";
 
-        const parsedMmk = amountMmk ? parseInt(amountMmk) : (amount ? parseInt(amount) * 2000 : 2000);
+        const parsedMmk = amountMmk ? Number(amountMmk) : (amount ? Number(amount) * 2000 : 2000);
+        if (!Number.isInteger(parsedMmk) || parsedMmk < 100) {
+            return res.status(400).json({
+                success: false,
+                message: "Invalid donation amount. Please enter a valid positive amount (minimum 100 MMK)."
+            });
+        }
         const validPaymentMethod = (paymentMethod || "KPAY").toUpperCase();
 
         // ── 1. Validate 6-digit transaction format ─────────────────────────
