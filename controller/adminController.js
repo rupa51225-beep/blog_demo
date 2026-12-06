@@ -11,6 +11,7 @@ import {
   resetLoginAttempts,
 } from '../middleware/securityMiddleware.js';
 import { createNotification } from '../services/notificationService.js';
+import { invalidateCategoriesCache } from '../lib/categoryCache.js';
 import {
   BACKUP_TABLE_GROUPS,
   createDatabaseBackup,
@@ -1135,9 +1136,12 @@ const getCategories = async (req, res) => {
 
 const createCategory = async (req, res) => {
   const { name } = req.body;
-  const slug = name.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
+  if (!name || !String(name).trim()) return res.redirect('/admin/categories?error=fail');
+  const cleanName = String(name).trim();
+  const slug = cleanName.toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
   try {
-    await prisma.category.create({ data: { name: name.trim(), slug } });
+    await prisma.category.create({ data: { name: cleanName, slug } });
+    invalidateCategoriesCache();
     res.redirect('/admin/categories?success=created');
   } catch (err) {
     res.redirect('/admin/categories?error=exists');
@@ -1151,6 +1155,7 @@ const updateCategory = async (req, res) => {
   const slug = name.trim().toLowerCase().replace(/\s+/g, '-').replace(/[^a-z0-9-]/g, '');
   try {
     await prisma.category.update({ where: { id }, data: { name: name.trim(), slug } });
+    invalidateCategoriesCache();
     res.redirect('/admin/categories?success=updated');
   } catch (err) {
     res.redirect('/admin/categories?error=exists');
@@ -1161,6 +1166,7 @@ const deleteCategory = async (req, res) => {
   const id = parseInt(req.params.id);
   try {
     await prisma.category.delete({ where: { id } });
+    invalidateCategoriesCache();
     res.redirect('/admin/categories?success=deleted');
   } catch (err) {
     res.redirect('/admin/categories?error=fail');

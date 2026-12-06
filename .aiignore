@@ -1,0 +1,21 @@
+# Secrets & environment files
+.env
+.env.*
+*.pem
+*.key
+
+# Dependencies
+node_modules/
+
+# Generated & build outputs
+generated/
+dist/
+build/
+
+# Storage & uploads
+storage/
+
+# Large data / lockfiles / logs
+eng.traineddata
+package-lock.json
+*.log

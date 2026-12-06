@@ -5,6 +5,9 @@ import session from "express-session";
 import passport from "./lib/passport.js";
 import PrismaSessionStore from "./lib/prismaSessionStore.js";
 import { getPhoneInfo } from "./lib/phoneHelper.js";
+import { csrfOriginCheck } from "./lib/csrfOriginCheck.js";
+import { resolveUserBanStatus } from "./lib/contentFilter.js";
+import { getCachedCategories } from "./lib/categoryCache.js";
 import prisma from "./lib/prisma.js";
 import path from "path";
 import { fileURLToPath } from "url";
@@ -15,7 +18,9 @@ app.set("trust proxy", 1);
 
 // middleware
 app.set("view engine", "ejs");
-app.disable("view cache");
+if (process.env.NODE_ENV !== "production") {
+  app.disable("view cache");
+}
 app.set("views", path.join(__dirname, "views"));
 app.use(express.json({ limit: "10mb" }));
 app.use(express.urlencoded({ limit: "10mb", extended: true }));
@@ -75,47 +80,7 @@ app.use(passport.initialize());
 app.use(passport.session());
 
 // ── CSRF Defense-in-Depth (Same-Origin check on state-changing requests) ────
-app.use((req, res, next) => {
-  if (["GET", "HEAD", "OPTIONS"].includes(req.method)) return next();
-  const origin = req.get("origin");
-  const referer = req.get("referer");
-
-  const allowedHosts = new Set();
-  for (const raw of [req.get("host"), req.get("x-forwarded-host")]) {
-    if (!raw) continue;
-    for (const part of raw.split(",")) {
-      const trimmed = part.trim().toLowerCase();
-      if (trimmed) allowedHosts.add(trimmed);
-    }
-  }
-  if (allowedHosts.size === 0) return next();
-
-  const normalizeLocalHost = (h) => {
-    if (process.env.NODE_ENV === "production") return h;
-    return h
-      .replace(/^127\.0\.0\.1(?=:|$)/, "localhost")
-      .replace(/^\[::1\](?=:|$)/, "localhost");
-  };
-
-  const normalizedAllowed = new Set([...allowedHosts].map(normalizeLocalHost));
-
-  const matchesHost = (urlStr) => {
-    try {
-      const parsedHost = normalizeLocalHost(new URL(urlStr).host.toLowerCase());
-      return normalizedAllowed.has(parsedHost);
-    } catch {
-      return false;
-    }
-  };
-
-  if (origin && origin !== "null" && !matchesHost(origin)) {
-    return res.status(403).send("Forbidden: Cross-origin request blocked.");
-  }
-  if ((!origin || origin === "null") && referer && !matchesHost(referer)) {
-    return res.status(403).send("Forbidden: Cross-origin referer blocked.");
-  }
-  return next();
-});
+app.use(csrfOriginCheck);
 
 // middleware to set userId, username, and globalCategories in res.locals for use in views
 app.use(async (req, res, next) => {
@@ -206,13 +171,7 @@ app.use(async (req, res, next) => {
       });
       if (liveUser) {
         // Auto-unban if ban period has expired
-        if (liveUser.isBanned && liveUser.bannedUntil && new Date() >= new Date(liveUser.bannedUntil)) {
-          await prisma.user.update({
-            where: { id: req.session.userId },
-            data: { isBanned: false, bannedUntil: null, banReason: null },
-          });
-          liveUser.isBanned = false;
-        }
+        await resolveUserBanStatus(prisma, liveUser);
         req.session.role = liveUser.role;
         res.locals.role = liveUser.role;
         res.locals.isBanned = liveUser.isBanned;
@@ -220,12 +179,15 @@ app.use(async (req, res, next) => {
         res.locals.banReason = liveUser.banReason;
       }
       res.locals.unreadNotificationsCount = await getUnreadNotificationCount(req.session.userId);
-    } catch (e) {}
+    } catch (e) {
+      console.error("Error loading session user context:", e.message);
+    }
   }
 
   try {
-    res.locals.globalCategories = await prisma.category.findMany({ orderBy: { name: "asc" } });
+    res.locals.globalCategories = await getCachedCategories(prisma);
   } catch (err) {
+    console.error("Error loading global categories:", err.message);
     res.locals.globalCategories = [];
   }
   next();
@@ -279,16 +241,37 @@ import { publishScheduledPosts, runAutoBackupCheck } from "./lib/scheduler.js";
 // ── Auto-publish scheduler ──────────────────────────────────────────────────
 // Run immediately on startup, then every 30 seconds
 publishScheduledPosts();
-setInterval(publishScheduledPosts, 30 * 1000);
+const publishInterval = setInterval(publishScheduledPosts, 30 * 1000);
 
 // ── Database auto-backup scheduler (2x/day) ─────────────────────────────────
 runAutoBackupCheck();
-setInterval(runAutoBackupCheck, 60 * 1000);
+const backupInterval = setInterval(runAutoBackupCheck, 60 * 1000);
 // ────────────────────────────────────────────────────────────────────────────
 
 // ── Seed sample security logs if empty ──────────────────────────────────────
 seedInitialSecurityLogsIfEmpty();
 
-app.listen(PORT, () => {
+const server = app.listen(PORT, () => {
   console.log(`Server is running on http://${HOST}:${PORT}`);
 });
+
+// ── Graceful shutdown ───────────────────────────────────────────────────────
+let isShuttingDown = false;
+const gracefulShutdown = (signal) => {
+  if (isShuttingDown) return;
+  isShuttingDown = true;
+  console.log(`\nReceived ${signal}. Shutting down gracefully...`);
+  clearInterval(publishInterval);
+  clearInterval(backupInterval);
+  server.close(async () => {
+    try {
+      await prisma.$disconnect();
+    } catch (err) {
+      console.error("Error disconnecting Prisma:", err.message);
+    }
+    process.exit(0);
+  });
+};
+
+process.on("SIGINT", () => gracefulShutdown("SIGINT"));
+process.on("SIGTERM", () => gracefulShutdown("SIGTERM"));
